@@ -10,16 +10,18 @@ async def m():
     ctx,p,errs,calls=await open_page(b,URL,1440,900);await p.wait_for_timeout(900)
     await p.click('[data-a="imp"]');await p.wait_for_timeout(200)
     await p.set_input_files("#impf",F);await p.wait_for_timeout(500)
-    ok("匯入「通用規則」" in await p.inner_text("#modal") and "圖片檔 2 張" in await p.inner_text("#modal"),"選檔案：顯示標題、區塊數、圖片數")
+    ok("匯入「通用規則」" in await p.inner_text("#modal") and "圖片檔 1 張" in await p.inner_text("#modal"),"選檔案：顯示標題、區塊數、圖片數")
     n0=len(await p.evaluate("window.__writes"))
     await p.click('[data-a="impnew"]');await p.wait_for_timeout(1500)
     ws=(await p.evaluate("window.__writes"))[n0:]
     imgs=[w for w in ws if w["path"].startswith("statics/s1/guideImgs/")];gs=[w for w in ws if w["path"].startswith("statics/s1/guides/")]
-    ok(len(imgs)==2 and all(w["data"]["data"].startswith("data:image/webp") and w["data"]["by"]=="u2" for w in imgs),"兩張圖片先上傳到 guideImgs")
+    ok(len(imgs)==1 and all(w["data"]["data"].startswith("data:image/webp") and w["data"]["by"]=="u2" for w in imgs),"圖片先上傳到 guideImgs")
     d=gs[-1]["data"] if gs else {}
-    ok(d.get("title")=="通用規則" and d.get("by")=="u2" and sum(1 for x in d["blocks"] if x["t"]=="img")==2 and all(x.get("img") for x in d["blocks"] if x["t"]=="img"),"文章存好，圖片區塊換成圖片 id")
-    ok(await p.locator("article h2").inner_text()=="通用規則" and await p.locator("h3.bh").count()==3,"匯入後直接打開那篇")
-    await p.wait_for_timeout(500);ok(await p.locator("figure.bimg img").count()==2,"圖片顯示")
+    ok(d.get("title")=="通用規則" and d.get("by")=="u2" and sum(1 for x in d["blocks"] if x["t"]=="img")==1 and all(x.get("img") for x in d["blocks"] if x["t"]=="img"),"文章存好，圖片區塊換成圖片 id")
+    ok(await p.locator("article h2").inner_text()=="通用規則" and await p.locator("h3.bh").count()==2,"匯入後直接打開那篇")
+    await p.wait_for_timeout(500);ok(await p.locator("figure.bimg img").count()==1,"圖片顯示")
+    ok(await p.locator('.bul svg.gi[aria-label="傷害降低"]').count()==1 and await p.locator('.bul svg.gi[aria-label="破滅刻印"]').count()==1,"文字裡的 debuff 小圖示")
+    ok(await p.locator('.bp svg.gi-r').count()==8,"MT～D4 的位置小圖示")
     await p.screenshot(path=OUT+"/GI-view.png",full_page=True)
     # 同名：取代
     await p.click('[data-a="imp"]');await p.fill("#impt",T.replace("持續 3 分鐘","持續三分鐘"));await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
@@ -29,6 +31,17 @@ async def m():
     ws=[w for w in await p.evaluate("window.__writes") if w["path"].startswith("statics/s1/guides/")]
     ok(ws[-1]["path"].endswith(gid) and "持續三分鐘" in json.dumps(ws[-1]["data"],ensure_ascii=False) and ws[-1]["data"]["by"]=="u2","取代：寫回同一篇、作者不變")
     ok(await p.locator(".toc a:not(.sub)",has_text="通用規則").count()==1,"取代後目錄還是一篇")
+    # 插入圖示（編輯）、不認得的名稱照原樣顯示
+    await p.click('[data-a="edit"]');await p.wait_for_timeout(300)
+    pb=await p.locator('[data-a="ficon"]').first.get_attribute("data-b")
+    await p.locator(f'textarea[data-b="{pb}"]').click();await p.keyboard.press("End")
+    await p.click(f'[data-a="ficon"][data-b="{pb}"]');await p.wait_for_timeout(200)
+    ok(await p.locator("#modal .icpick button").count()==10,"插入圖示：10 個可選")
+    await p.click('#modal [data-a="ipick"][data-k="H2"]');await p.wait_for_timeout(100)
+    ok((await p.input_value(f'textarea[data-b="{pb}"]')).endswith("{{H2}}"),"插入成 {{H2}}")
+    await p.keyboard.type("{{不存在}}<img src=x onerror=window.__x=1>")
+    await p.click('[data-a="save"]');await p.wait_for_timeout(800)
+    ok("{{不存在}}" in await p.inner_text("main") and await p.evaluate("window.__x") is None,"不認得的圖示名稱照原樣顯示、不會執行 HTML")
     # 壞檔案
     await p.click('[data-a="imp"]');await p.fill("#impt",'{"type":"mit-seed"}');await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
     ok("這不是攻略文章的匯入檔" in await p.inner_text("#toast"),"不是攻略檔：提示")
