@@ -20,7 +20,7 @@ async def m():
     ok(d.get("title")=="通用規則" and d.get("by")=="u2" and sum(1 for x in d["blocks"] if x["t"]=="img")==1 and all(x.get("img") for x in d["blocks"] if x["t"]=="img"),"文章存好，圖片區塊換成圖片 id")
     ok(await p.locator("article h2").inner_text()=="通用規則" and await p.locator("h3.bh").count()==2,"匯入後直接打開那篇")
     await p.wait_for_timeout(500);ok(await p.locator("figure.bimg img").count()==1,"圖片顯示")
-    ok(await p.locator('.bul svg.gi[aria-label="傷害降低"]').count()==1 and await p.locator('.bul svg.gi[aria-label="破滅刻印"]').count()==1,"文字裡的 debuff 小圖示")
+    ok(await p.locator('.bul img.gi[src="icons/status/damage-down.png"]').count()==1 and await p.locator('.bul img.gi[src="icons/status/doom-mark.png"]').count()==1 and await p.locator('.cr',has_text='SQUARE ENIX').count()==1,"文字裡的 debuff 圖示（遊戲原圖）＋頁尾版權聲明")
     ok(await p.locator('.bp svg.gi-r').count()==8,"MT～D4 的位置小圖示")
     await p.screenshot(path=OUT+"/GI-view.png",full_page=True)
     # 同名：取代
