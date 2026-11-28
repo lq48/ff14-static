@@ -100,6 +100,10 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .icpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin:8px 0}
 .icpick button{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:4px 10px;font-size:14px}.icpick .gi{width:24px;height:24px;margin:0}.icpick .gi-st{width:auto;height:30px}.icpick .gi-r{width:34px}
 .cr{margin:60px auto 0;max-width:820px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
+.bimg.al-l img{margin:0}.bimg.al-r img{margin:0 0 0 auto}.bimg.al-l figcaption{text-align:left}.bimg.al-r figcaption{text-align:right}
+.alseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px;flex:none}
+.alseg button{border:0;background:transparent;border-radius:999px;min-height:32px;padding:0 12px;font-size:13px;color:var(--muted)}
+.alseg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 .warnbox{padding:12px 14px;border-radius:12px;background:var(--surface2);color:var(--muted);font-size:14px}
 /* 編輯 */
 .ed-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:14px}
@@ -270,7 +274,7 @@ function cleanBlocks(bs) {
     if (b.t === "h") return { id, t: "h", text: String(b.text || "").slice(0, 120) };
     if (b.t === "p") return { id, t: "p", text: String(b.text || "").slice(0, LIM.text) };
     if (b.t === "ul") return { id, t: "ul", items: (Array.isArray(b.items) ? b.items : []).map(x => String(x || "").slice(0, 400)).filter(x => x.trim()).slice(0, LIM.items) };
-    if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap } : null;
+    if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
     if (b.t === "xp") return xpIs(b.url) ? { id, t: "xp", url: b.url, cap } : null;
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(5, +b.v || 0)), cap } : null;
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), cap } : null;
@@ -388,7 +392,7 @@ function blockView(b) {
   if (b.t === "h") return '<h3 class="bh" id="b-' + esc(b.id) + '">' + esc(b.text) + '<a class="anc" href="#b-' + esc(b.id) + '" aria-label="這一段的連結" data-a="copylink" data-b="' + esc(b.id) + '">#</a></h3>';
   if (b.t === "p") return '<p class="bp blk">' + rich(b.text) + '</p>';
   if (b.t === "ul") return '<ul class="bul blk">' + b.items.map(x => '<li>' + rich(x) + '</li>').join("") + '</ul>';
-  if (b.t === "img") return '<figure class="bimg"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + '</figure>';
+  if (b.t === "img") return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + '</figure>';
   if (b.t === "xp") return '<figure class="bxp"><div class="xpm" data-xp="' + esc(b.id) + '"></div>' + cap + '</figure>';
   if (b.t === "xpref") {
     const r = rowOf(b.row), pl = plans[did] || {};
@@ -429,7 +433,7 @@ function editHTML(g) {
     else if (b.t === "p" || b.t === "ul") {
       h += '<div class="fmt"><button class="btn" data-a="fbold" data-b="' + esc(b.id) + '"><b>粗體</b></button><button class="btn" data-a="flink" data-b="' + esc(b.id) + '">插入連結</button><button class="btn" data-a="ficon" data-b="' + esc(b.id) + '">插入圖示</button></div>';
       h += '<textarea class="f" data-bf="' + (b.t === "p" ? "text" : "items") + '" data-b="' + esc(b.id) + '" maxlength="' + LIM.text + '" placeholder="' + (b.t === "p" ? "內文。**粗體**、[文字](連結)" : "一行一項") + '">' + esc(b.t === "p" ? b.text : b.items.join("\n")) + '</textarea>';
-    } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
+    } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><div class="alseg" role="group" aria-label="圖片位置">' + [["l", "靠左"], ["c", "置中"], ["r", "靠右"]].map(([k, t]) => '<button type="button" data-a="bal" data-b="' + esc(b.id) + '" data-v="' + k + '" aria-pressed="' + ((b.al || "c") === k) + '">' + t + '</button>').join("") + '</div><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
     else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:90px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始">開始</label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
@@ -540,6 +544,7 @@ async function onClick(e) {
   else if (a === "save") save();
   else if (a === "delg") { if (!canAll() || !armed(b, "再按一次刪除這篇")) return; const g = curGuide(); try { await deleteDoc(gRef(g.id)); guides = guides.filter(x => x.id !== g.id); stopEdit(); gid = (myGuides()[0] || {}).id || ""; history.replaceState(null, "", gid ? gHref(gid) : "guide.html?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did)); render(); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.code || er.message)); } }
   else if (a === "bup" || a === "bdown") { const i = draft.blocks.findIndex(x => x.id === b.dataset.b), j = i + (a === "bup" ? -1 : 1); if (i < 0 || j < 0 || j >= draft.blocks.length) return; [draft.blocks[i], draft.blocks[j]] = [draft.blocks[j], draft.blocks[i]]; touch(); render(); const n = document.querySelector('[data-a="' + a + '"][data-b="' + CSS.escape(b.dataset.b) + '"]'); if (n && !n.disabled) n.focus(); }
+  else if (a === "bal") { const x = dB(b.dataset.b); if (!x) return; x.al = b.dataset.v; touch(); b.parentNode.querySelectorAll("button").forEach(y => y.setAttribute("aria-pressed", String(y === b))); }
   else if (a === "bdel") { if (!armed(b, "再按一次")) return; draft.blocks = draft.blocks.filter(x => x.id !== b.dataset.b); touch(); render(); }
   else if (a === "fbold") insertAround(b.dataset.b, "**", "**", "粗體文字");
   else if (a === "ficon") { modal = { k: "icon", b: b.dataset.b }; renderModal(); }
