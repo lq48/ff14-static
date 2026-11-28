@@ -54,7 +54,7 @@ a{color:var(--accent)}
 .tmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:grid}
 .tmenu button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;background:transparent;border-radius:8px;text-align:left;font-size:14px;color:var(--ink)}
 .tmenu button:hover,.tmenu button:focus-visible{background:var(--surface2,var(--bg))}
-.tmenu svg{width:16px;height:16px;flex:none;color:var(--muted)}.tmenu .ck{margin-left:auto;display:inline-flex}.tmenu .ck svg{color:var(--accent)}
+.tmenu svg{width:16px;height:16px;flex:none;color:var(--muted)}.tmenu .ck{margin-left:auto;display:inline-flex}.tmcr{margin:6px 8px 2px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}.tmenu .ck svg{color:var(--accent)}
 .back{font-size:13px;color:var(--muted);text-decoration:none}
 .back:hover{color:var(--accent)}
 h1{font-family:"Noto Serif TC",serif;font-weight:900;font-size:20px;margin:2px 0 0}
@@ -539,7 +539,7 @@ function render(){
     if(duty)it.push('<button type="button" role="menuitemcheckbox" data-a="hpchk" aria-checked="'+hpOn+'" aria-pressed="'+hpOn+'">'+IC.heart+'血量檢查欄位<span class="ck">'+(hpOn?IC.check:"")+'</span></button>');
     it.push('<button type="button" role="menuitem" data-a="skills">'+IC.book+'技能庫</button>');
     if(duty)it.push('<button type="button" role="menuitem" data-a="text">'+IC.doc+'文字小抄</button>');
-    h+='<div class="tmw"><button class="btn tmb" data-a="tools" aria-haspopup="menu" aria-expanded="'+toolsOpen+'">工具 '+IC.down+'</button>'+(toolsOpen?'<div class="tmenu" role="menu">'+it.join("")+'</div>':'')+'</div>';}
+    h+='<div class="tmw"><button class="btn tmb" data-a="tools" aria-haspopup="menu" aria-expanded="'+toolsOpen+'">工具 '+IC.down+'</button>'+(toolsOpen?'<div class="tmenu" role="menu">'+it.join("")+'<p class="tmcr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD.<br>非官方玩家網站，遊戲圖示依素材使用授權使用</p></div>':'')+'</div>';}
   h+='</div></div>';
   if(duty){
     h+='<div class="bar2"><div class="scrollx stg">'+(duty.stages||[]).map((s,i)=>'<button class="tab'+(i===cur?" on":"")+'" data-a="stage" data-i="'+esc(i)+'">'+esc(s.name)+'</button>').join("")+'</div>';
