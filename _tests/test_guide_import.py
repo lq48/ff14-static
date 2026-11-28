@@ -31,6 +31,15 @@ async def m():
     ws=[w for w in await p.evaluate("window.__writes") if w["path"].startswith("statics/s1/guides/")]
     ok(ws[-1]["path"].endswith(gid) and "持續三分鐘" in json.dumps(ws[-1]["data"],ensure_ascii=False) and ws[-1]["data"]["by"]=="u2","取代：寫回同一篇、作者不變")
     ok(await p.locator(".toc a:not(.sub)",has_text="通用規則").count()==1,"取代後目錄還是一篇")
+    ok(await p.locator("figure.bimg.al-l").count()==1,"匯入檔可以指定圖片靠左")
+    # 圖片位置：改成靠右
+    await p.click('[data-a="edit"]');await p.wait_for_timeout(300)
+    await p.click('[data-a="bal"][data-v="r"]');await p.click('[data-a="save"]');await p.wait_for_timeout(800)
+    d2=[w for w in await p.evaluate("window.__writes") if w["path"].startswith("statics/s1/guides/")][-1]["data"]
+    ok([x.get("al") for x in d2["blocks"] if x["t"]=="img"]==["r"],"編輯時可以選靠左／置中／靠右，存進文章")
+    await p.wait_for_timeout(400)
+    fb=await p.locator("figure.bimg").bounding_box();ib=await p.locator("figure.bimg img").bounding_box()
+    ok(abs((fb["x"]+fb["width"])-(ib["x"]+ib["width"]))<2,"靠右：圖片貼齊右邊")
     # 插入圖示（編輯）、不認得的名稱照原樣顯示
     await p.click('[data-a="edit"]');await p.wait_for_timeout(300)
     pb=await p.locator('[data-a="ficon"]').first.get_attribute("data-b")
