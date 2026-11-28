@@ -316,7 +316,7 @@ function render() {
   let h = '<div class="bar"><div class="ttl"><a class="back" href="index.html?team=' + encodeURIComponent(tid) + '">← 回 ' + esc(st.name || "固團") + '</a><div class="ttl2"><h1>攻略法</h1><span class="perm' + (canOwn() ? " ed" : "") + '">' + permTxt() + '</span></div></div><div class="tools">';
   h += '<select class="f" id="dutySel" aria-label="選擇副本"' + (editing ? " disabled" : "") + '>' + (duties.length ? "" : '<option value="">（還沒有副本）</option>') + duties.map(d => '<option value="' + esc(d.id) + '"' + (d.id === did ? " selected" : "") + '>' + esc(d.name) + '</option>').join("") + '</select>';
   if (did) h += '<a class="btn" href="mit.html?team=' + encodeURIComponent(tid) + '&duty=' + encodeURIComponent(did) + '">減傷軸</a>';
-  h += '<span class="sp"></span>' + (canOwn() && did && !editing ? '<button class="btn primary" data-a="newg">' + IC.plus + '新增文章</button>' : "") + '</div></div>';
+  h += '<span class="sp"></span>' + (canOwn() && did && !editing ? '<button class="btn" data-a="imp">匯入文章</button>' : "") + (canOwn() && did && !editing ? '<button class="btn primary" data-a="newg">' + IC.plus + '新增文章</button>' : "") + '</div></div>';
   if (guideErr) { app.innerHTML = h + '<div class="empty">攻略讀取失敗（' + esc(guideErr) + '）。如果是剛開放這個功能，請確認 Firebase 的權限規則已經發布。</div>'; return; }
   const list = myGuides(), g = curGuide();
   const toc = tocHTML(list, g);
@@ -465,12 +465,60 @@ function blankScene() {
   return { nextId: id, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 2 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 } }, steps: [{ objects: objs }] };
 }
 
+/* ===== 匯入文章 =====
+   檔案格式：{type:"guide-article", v:1, title, stage:"階段名稱或 id（可省略）", blocks:[…], images:{名稱: "data:image/…;base64,…"}}
+   區塊格式同文章；圖片區塊寫 {t:"img", file:"名稱", cap} → 匯入時先把圖片上傳，再換成圖片 id
+   同名文章已存在時，可以選「取代那篇」（要有權限改它）或「另存新文章」 */
+function parseImport(txt) {
+  let o; try { o = JSON.parse(txt); } catch (e) { throw new Error("檔案不是正確的格式"); }
+  if (!o || o.type !== "guide-article" || !Array.isArray(o.blocks)) throw new Error("這不是攻略文章的匯入檔");
+  const imgs = o.images && typeof o.images === "object" ? o.images : {};
+  const need = o.blocks.filter(b => b && b.t === "img" && b.file).map(b => String(b.file));
+  need.forEach(k => { if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(imgs[k] || ""))) throw new Error("找不到圖片「" + k + "」或格式不對"); });
+  if (o.blocks.length > LIM.blocks) throw new Error("區塊太多（最多 " + LIM.blocks + " 個）");
+  const sg = String(o.stage || ""), stg = stagesOf(did).find(x => x.id === sg || x.name === sg);
+  return { title: String(o.title || "未命名").trim().slice(0, LIM.title) || "未命名", stage: stg ? stg.id : "", blocks: o.blocks, imgs, need: [...new Set(need)] };
+}
+/* 圖片太大時重新壓縮（data URL → Blob → 壓縮） */
+async function fitImg(data) {
+  if (data.length <= 880000) return data;
+  const blob = await (await fetch(data)).blob();
+  return compress(blob);
+}
+async function doImport(mode) {
+  const im = modal.imp, ex = modal.dup;
+  if (mode === "replace" && !canEdit(ex)) { toast("沒有權限改那篇文章"); return; }
+  modal.busy = true; renderModal();
+  try {
+    const gidNew = mode === "replace" ? ex.id : uid() + uid(), map = {};
+    for (const k of im.need) { const data = await fitImg(im.imgs[k]), id = uid() + uid(); await setDoc(imgRef(id), { gid: gidNew, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; map[k] = id; }
+    const blocks = cleanBlocks(im.blocks.map(b => b && b.t === "img" && b.file ? { ...b, img: map[String(b.file)] } : b));
+    const now = Date.now(), list = myGuides();
+    const data = mode === "replace" ? { did: ex.did, stage: im.stage || ex.stage || "", title: im.title, order: +ex.order || 0, blocks, by: ex.by, createdAt: ex.createdAt || now, updatedAt: now, updatedBy: me.uid }
+      : { did, stage: im.stage, title: im.title, order: list.reduce((m, x) => Math.max(m, +x.order || 0), 0) + 1, blocks, by: me.uid, createdAt: now, updatedAt: now, updatedBy: me.uid };
+    await setDoc(gRef(gidNew), data);
+    guides = guides.filter(x => x.id !== gidNew).concat([{ id: gidNew, ...data }]);
+    gid = gidNew; history.replaceState(null, "", gHref(gid)); closeModal(); render(); scrollTo(0, 0);
+    toast("已匯入「" + im.title + "」" + (im.need.length ? "（含 " + im.need.length + " 張圖片）" : ""));
+  } catch (er) { console.error(er); modal.busy = false; renderModal(); toast("匯入失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.message === "too big" ? "有圖片太大" : er.code || er.message)); }
+}
+async function readImport(txt) {
+  try {
+    const im = parseImport(txt), dup = myGuides().find(g => String(g.title || "").trim() === im.title) || null;
+    modal = { k: "imp2", imp: im, dup }; renderModal();
+  } catch (er) { toast(er.message); }
+}
+
 /* ===== 點擊 ===== */
 async function onClick(e) {
   const b = e.target.closest("[data-a],[data-g]"); if (!b) return;
   if (b.dataset.g != null && !b.dataset.a) { if (editing) { e.preventDefault(); toast("先儲存或取消編輯"); return; } e.preventDefault(); gid = b.dataset.g; history.replaceState(null, "", gHref(gid)); render(); const d = b.closest("details"); if (d) d.open = false; scrollTo(0, 0); return; }
   const a = b.dataset.a;
   if (a === "newg") newGuide();
+  else if (a === "imp") { if (!canOwn()) return; modal = { k: "imp" }; renderModal(); }
+  else if (a === "impgo") { const t = ($("#impt") || {}).value || ""; if (!t.trim()) { toast("先選檔案或貼上內容"); return; } readImport(t); }
+  else if (a === "impnew") { if (!modal.busy) doImport("new"); }
+  else if (a === "imprep") { if (!modal.busy) doImport("replace"); }
   else if (a === "edit") startEdit();
   else if (a === "cancel") { if (dirty && !armed(b, "再按一次放棄變更")) return; stopEdit(); }
   else if (a === "save") save();
@@ -529,6 +577,21 @@ function renderModal() {
   if (!m) { m = document.createElement("div"); m.id = "modal"; m.className = "modal"; document.body.appendChild(m); m.addEventListener("click", ev => { if (ev.target === m) { if (modal && modal.k === "xped" && modal.h && modal.h.dirty()) { toast("還有沒儲存的調整：按「儲存」或「取消」"); return; } closeModal(); return; } onClick(ev); }); }
   const close = '<button class="ib" data-a="mclose" aria-label="關閉" style="float:right">' + IC.x + '</button>';
   if (modal.k === "img") { m.innerHTML = '<div class="sheet img" role="dialog" aria-modal="true" aria-label="圖片">' + close + '<img src="' + esc(modal.src) + '" alt=""></div>'; return; }
+  if (modal.k === "imp") {
+    m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">匯入文章</h2><p class="hint">選 Claude 給你的匯入檔（.json），或把內容整個貼上。會匯入到目前的副本：' + esc(dutyName(did)) + '</p>' +
+      '<label class="btn" style="margin:10px 0">選擇檔案<input type="file" accept=".json,application/json" id="impf" hidden></label><textarea class="f" id="impt" placeholder="或貼上檔案內容" style="min-height:140px"></textarea>' +
+      '<div class="end"><button class="btn" data-a="mclose">取消</button><button class="btn primary" data-a="impgo">下一步</button></div></div>';
+    m.querySelector("#impf").addEventListener("change", async ev => { const f = ev.target.files[0]; if (!f) return; if (f.size > 20e6) { toast("檔案太大"); return; } readImport(await f.text()); });
+    return;
+  }
+  if (modal.k === "imp2") {
+    const im = modal.imp, ex = modal.dup, cnt = {}; im.blocks.forEach(b => { if (b && TYPE_N[b.t]) cnt[b.t] = (cnt[b.t] || 0) + 1; });
+    m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">匯入「' + esc(im.title) + '」</h2>' +
+      '<p class="hint">' + Object.entries(cnt).map(([t, n]) => esc(TYPE_N[t]) + " " + n).join("、") + (im.need.length ? "、圖片檔 " + im.need.length + " 張（會自動上傳）" : "") + '</p>' +
+      (ex ? '<p class="warnbox" style="margin-top:10px">這個副本已經有一篇「' + esc(ex.title) + '」。要取代那篇，還是另存成新文章？</p>' : '') +
+      '<div class="end"><button class="btn" data-a="mclose">取消</button>' + (ex && canEdit(ex) ? '<button class="btn" data-a="imprep"' + (modal.busy ? " disabled" : "") + '>取代那篇</button>' : "") + '<button class="btn primary" data-a="impnew"' + (modal.busy ? " disabled" : "") + '>' + (modal.busy ? "匯入中…" : ex ? "另存新文章" : "匯入") + '</button></div></div>';
+    return;
+  }
   if (modal.k === "video") { m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">加入影片</h2><label class="hint">YouTube 或 Bilibili 影片網址<input class="f" id="vu" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label><div class="row" style="display:flex;gap:8px;margin-top:8px"><label class="hint" style="flex:1">從幾分幾秒開始（可不填，網址裡有 t= 也會自動讀）<input class="f" id="vt" placeholder="3:25"></label></div><label class="hint" style="display:block;margin-top:8px">說明（可不填）<input class="f" id="vc" maxlength="' + LIM.cap + '"></label><div class="end"><button class="btn" data-a="mclose">取消</button><button class="btn primary" data-a="vadd">加入</button></div></div>'; setTimeout(() => $("#vu") && $("#vu").focus(), 0); return; }
   if (modal.k === "xpnew") {
     const rows = ((dutyDoc[did] || {}).stages || []).flatMap(s => (s.rows || []).map(r => ({ ...r, stage: s.name }))).filter(r => rowXp(r.id).length);
