@@ -21,6 +21,8 @@ async def m():
     ok(await lk.count()==1 and "攻略：P1 全攻略 › 暴風破" in await lk.inner_text() and (await lk.get_attribute("href")).endswith("guide.html?team=s1&duty=d1&g=gA#b-hb"),"抽屜最上面：攻略連結，點了跳到那一段")
     ok("攻略" in await row(p,"全體 AOE D").locator("[data-pv]").inner_text(),"表格標籤多「攻略」")
     await p.screenshot(path=OUT+"/GL-mit-drawer.png")
+    gb=p.locator('.bar a.btn',has_text="攻略")
+    ok(await gb.count()==1 and (await gb.get_attribute("href"))=="guide.html?team=s1&duty=d1","上方有「攻略」按鈕，直接到這個副本的攻略頁")
     # 文章被刪掉
     await p.evaluate(W,{"path":["statics","s1","mit","d1"],"data":{"rows":{"r1":{"gl":[{"g":"nope"}],"note":"x"}}},"merge":True});await p.wait_for_timeout(600)
     await row(p,"全體 AOE A").locator(".cm .n").click();await p.wait_for_timeout(500)
@@ -47,6 +49,7 @@ async def m():
     ctx,p,errs,calls=await open_page(b,"mit.html?mock=plain&team=s1&duty=d1",1440,900,init="localStorage.setItem('mitView','grid');");await p.wait_for_timeout(900)
     await p.evaluate(W,{"path":["statics","s1","mit","d1"],"data":{"rows":{"r4":{"gl":[{"g":"gA","b":"hb"}]}}},"merge":True});await p.wait_for_timeout(700)
     ok(await p.locator("#gw .glk").count()==0 and "攻略" not in (await row(p,"全體 AOE D").inner_text()),"沒有攻略法權限：不顯示攻略連結")
+    ok(await p.locator('.bar a.btn',has_text="攻略").count()==0,"沒有攻略法權限：沒有「攻略」按鈕")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # 手機清單
     ctx,p,errs,calls=await open_page(b,"mit.html?mock=owner&team=s1&duty=d1",390,800,init="localStorage.setItem('mitView','list');");await p.wait_for_timeout(900)
