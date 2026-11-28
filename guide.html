@@ -83,7 +83,7 @@ main{padding:18px 24px 80px;min-width:0}
 .gl.ext{background:none;padding:0;text-decoration:underline;text-underline-offset:2px;font-weight:400;white-space:normal}
 figure{margin:0 0 16px}
 figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
-.bimg img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:12px;cursor:zoom-in}
+.bimg img{display:block;max-width:100%;max-height:520px;width:auto;height:auto;margin:0 auto;border-radius:12px;cursor:zoom-in}
 .bimg .ld{display:block;height:160px;border-radius:12px;background:var(--surface2)}
 .bxp{max-width:520px;margin:0 auto 16px}
 .bxp .ref{font-size:13px;margin-top:4px;text-align:center}
@@ -96,6 +96,9 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .vplay .vsrc{position:absolute;top:12px;left:14px;font-weight:900;color:#4fc3f7;font-size:18px}
 .vplay .vt{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.7);border-radius:6px;padding:2px 8px;font-size:13px;font-variant-numeric:tabular-nums}
 .bl{margin:-4px 0 12px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gi{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.25em;margin:0 .15em}.gi.gi-r{width:1.8em}
+.icpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin:8px 0}
+.icpick button{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:4px 10px;font-size:14px}.icpick .gi{width:24px;height:24px;margin:0}.icpick .gi-r{width:34px}
 .warnbox{padding:12px 14px;border-radius:12px;background:var(--surface2);color:var(--muted);font-size:14px}
 /* 編輯 */
 .ed-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:14px}
@@ -201,18 +204,28 @@ function linkHref(t) {
   if (/^https:\/\/[^\s"<>]+$/i.test(t)) { const u = safeUrl(t); if (u && u !== "#") return { href: u, cls: "gl ext", kind: "ext", ext: true }; }
   return null;
 }
+/* ===== 文字裡的小圖示：{{傷害降低}}、{{MT}}… =====
+   全部是網站自己畫的向量圖（不是遊戲或別人的圖），放在字的前後一起排 */
+const RB = (t, c) => '<svg viewBox="0 0 30 20" class="gi gi-r" role="img" aria-label="' + t + '"><rect x=".5" y=".5" width="29" height="19" rx="5" fill="' + c + '" stroke="#1a1410" stroke-opacity=".5"/><text x="15" y="14.3" text-anchor="middle" font-size="11.5" font-weight="900" fill="#fff" font-family="system-ui,sans-serif">' + t + '</text></svg>';
+const GICON = {
+  "傷害降低": '<svg viewBox="0 0 20 20" class="gi" role="img" aria-label="傷害降低"><rect x="1" y="1" width="18" height="18" rx="4" fill="#5b2d7a"/><path d="M4 6.5l3 4 3-5 3 5 3-4-1 7.5H5z" fill="#e9c8ff" stroke="#2b1240" stroke-width=".8" stroke-linejoin="round" transform="rotate(180 10 10)"/></svg>',
+  "破滅刻印": '<svg viewBox="0 0 20 20" class="gi" role="img" aria-label="破滅刻印"><rect x="1" y="1" width="18" height="18" rx="4" fill="#24356b"/><circle cx="10" cy="11" r="5.6" fill="none" stroke="#ff5a5a" stroke-width="1.6"/><path d="M10 4.2v8.2M6.8 9.4l3.2 3.4 3.2-3.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  MT: RB("MT", "#2f5fb8"), ST: RB("ST", "#2f5fb8"), H1: RB("H1", "#2e8746"), H2: RB("H2", "#2e8746"),
+  D1: RB("D1", "#b23b2a"), D2: RB("D2", "#b23b2a"), D3: RB("D3", "#b23b2a"), D4: RB("D4", "#b23b2a")
+};
+const iconize = escd => escd.replace(/\{\{([^{}\n]{1,12})\}\}/g, (all, k) => GICON[k] || all);
 function rich(s) {
   s = String(s || "").slice(0, LIM.text);
   let out = "", i = 0;
   const re = /\*\*([^*\n]{1,200})\*\*|\[([^\]\n]{1,120})\]\(([^)\s]{1,400})\)/g;
   let m;
   while ((m = re.exec(s))) {
-    out += esc(s.slice(i, m.index));
-    if (m[1] != null) out += "<b>" + esc(m[1]) + "</b>";
+    out += iconize(esc(s.slice(i, m.index)));
+    if (m[1] != null) out += "<b>" + iconize(esc(m[1])) + "</b>";
     else { const L = linkHref(m[3]); out += L ? '<a class="' + L.cls + '" href="' + esc(L.href) + '"' + (L.ext ? ' target="_blank" rel="noopener noreferrer"' : "") + ">" + esc(m[2]) + "</a>" : esc(m[2]); }
     i = re.lastIndex;
   }
-  return out + esc(s.slice(i));
+  return out + iconize(esc(s.slice(i)));
 }
 
 /* ===== 影片：YouTube、Bilibili，從指定秒數開始 ===== */
@@ -411,7 +424,7 @@ function editHTML(g) {
       '<button class="ib" data-a="bdel" data-b="' + esc(b.id) + '" aria-label="刪除這個區塊">' + IC.x + '</button></div>';
     if (b.t === "h") h += '<input class="f" data-bf="text" data-b="' + esc(b.id) + '" value="' + esc(b.text) + '" maxlength="120" placeholder="例：暴風破">';
     else if (b.t === "p" || b.t === "ul") {
-      h += '<div class="fmt"><button class="btn" data-a="fbold" data-b="' + esc(b.id) + '"><b>粗體</b></button><button class="btn" data-a="flink" data-b="' + esc(b.id) + '">插入連結</button></div>';
+      h += '<div class="fmt"><button class="btn" data-a="fbold" data-b="' + esc(b.id) + '"><b>粗體</b></button><button class="btn" data-a="flink" data-b="' + esc(b.id) + '">插入連結</button><button class="btn" data-a="ficon" data-b="' + esc(b.id) + '">插入圖示</button></div>';
       h += '<textarea class="f" data-bf="' + (b.t === "p" ? "text" : "items") + '" data-b="' + esc(b.id) + '" maxlength="' + LIM.text + '" placeholder="' + (b.t === "p" ? "內文。**粗體**、[文字](連結)" : "一行一項") + '">' + esc(b.t === "p" ? b.text : b.items.join("\n")) + '</textarea>';
     } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
@@ -526,6 +539,8 @@ async function onClick(e) {
   else if (a === "bup" || a === "bdown") { const i = draft.blocks.findIndex(x => x.id === b.dataset.b), j = i + (a === "bup" ? -1 : 1); if (i < 0 || j < 0 || j >= draft.blocks.length) return; [draft.blocks[i], draft.blocks[j]] = [draft.blocks[j], draft.blocks[i]]; touch(); render(); const n = document.querySelector('[data-a="' + a + '"][data-b="' + CSS.escape(b.dataset.b) + '"]'); if (n && !n.disabled) n.focus(); }
   else if (a === "bdel") { if (!armed(b, "再按一次")) return; draft.blocks = draft.blocks.filter(x => x.id !== b.dataset.b); touch(); render(); }
   else if (a === "fbold") insertAround(b.dataset.b, "**", "**", "粗體文字");
+  else if (a === "ficon") { modal = { k: "icon", b: b.dataset.b }; renderModal(); }
+  else if (a === "ipick") { insertAround(modal.b, "", "", "{{" + b.dataset.k + "}}"); closeModal(); }
   else if (a === "flink") { modal = { k: "link", b: b.dataset.b, tab: "mit" }; renderModal(); }
   else if (a === "add") {
     const t = b.dataset.t;
@@ -577,6 +592,7 @@ function renderModal() {
   if (!m) { m = document.createElement("div"); m.id = "modal"; m.className = "modal"; document.body.appendChild(m); m.addEventListener("click", ev => { if (ev.target === m) { if (modal && modal.k === "xped" && modal.h && modal.h.dirty()) { toast("還有沒儲存的調整：按「儲存」或「取消」"); return; } closeModal(); return; } onClick(ev); }); }
   const close = '<button class="ib" data-a="mclose" aria-label="關閉" style="float:right">' + IC.x + '</button>';
   if (modal.k === "img") { m.innerHTML = '<div class="sheet img" role="dialog" aria-modal="true" aria-label="圖片">' + close + '<img src="' + esc(modal.src) + '" alt=""></div>'; return; }
+  if (modal.k === "icon") { m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">插入圖示</h2><div class="icpick">' + Object.keys(GICON).map(k => '<button data-a="ipick" data-k="' + esc(k) + '">' + GICON[k] + '<span>' + esc(k) + '</span></button>').join("") + '</div><p class="hint">文字裡會寫成 {{名稱}}，顯示時變成圖示。</p></div>'; return; }
   if (modal.k === "imp") {
     m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">匯入文章</h2><p class="hint">選 Claude 給你的匯入檔（.json），或把內容整個貼上。會匯入到目前的副本：' + esc(dutyName(did)) + '</p>' +
       '<label class="btn" style="margin:10px 0">選擇檔案<input type="file" accept=".json,application/json" id="impf" hidden></label><textarea class="f" id="impt" placeholder="或貼上檔案內容" style="min-height:140px"></textarea>' +
