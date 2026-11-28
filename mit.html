@@ -50,6 +50,7 @@ a{color:var(--accent)}
 .bar2{display:flex;flex-direction:column;gap:6px}
 @media (min-width:1000px){.bar1{flex-wrap:nowrap}.bar1 .tools{flex:1;flex-wrap:nowrap;justify-content:flex-end}.bar2{flex-direction:row;align-items:center;gap:16px}.bar2 .stg{flex:none;max-width:55%}.bar2 .scrollx:last-child{flex:1;min-width:0}}
 .tmw{position:relative}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:6px}a.btn svg{width:15px;height:15px}
 .tmb{display:inline-flex;align-items:center;gap:4px}.tmb svg{width:14px;height:14px}
 .tmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:grid}
 .tmenu button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;background:transparent;border-radius:8px;text-align:left;font-size:14px;color:var(--ink)}
@@ -531,7 +532,7 @@ function render(){
     '<div class="ttl2"><h1>減傷軸</h1><span class="sub">'+(duty?'Lv'+esc(duty.level)+'・'+dSlots().length+' 人':'')+'</span><span class="perm'+(editTxt!=="僅檢視"?" ed":"")+'">'+esc(editTxt)+'</span></div></div><div class="tools">';
   h+='<select class="f duty" id="dutySel" aria-label="選擇副本">'+(duties.length?"":'<option value="">（還沒有副本）</option>')+duties.map(d=>'<option value="'+esc(d.id)+'"'+(d.id===did?" selected":"")+'>'+esc(d.name)+'</option>').join("")+'</select>';
   if(duty)h+='<div class="vseg" role="group" aria-label="檢視方式"><button type="button" data-a="vmode" data-v="list" aria-pressed="'+(vmode==="list")+'">我的減傷</button><button type="button" data-a="vmode" data-v="grid" aria-pressed="'+(vmode==="grid")+'">完整時間軸'+(canAll()||canSlot(mySlot())?'（編輯）':'')+'</button></div>';
-  h+='<span class="sp"></span><button class="btn" data-a="io">匯出／匯入</button>';
+  h+='<span class="sp"></span>'+(tid&&gView()?'<a class="btn" href="guide.html?team='+encodeURIComponent(tid)+(did?'&duty='+encodeURIComponent(did):'')+'">'+IC.book+'攻略</a>':'')+'<button class="btn" data-a="io">匯出／匯入</button>';
   {const it=[];
     if(isOwner)it.push('<button type="button" role="menuitem" data-a="dutyset">'+IC.cog+'副本設定</button>');
     if(tid&&duty)it.push('<button type="button" role="menuitem" data-a="comp">'+IC.users+'陣容</button>');
