@@ -36,9 +36,10 @@ async def m():
     await p.click('[data-a="fsave"]');await p.wait_for_timeout(600)
     ws=[w for w in await p.evaluate("__writes") if w["path"].startswith("events/") and "/rsvp/" not in w["path"]]
     d=ws[-1]["data"] if ws else {}
-    s0=(d.get("slots") or [{}])[0]
+    # 存檔時候選時間會依日期排序；星期日跑測試時「下個星期日」就是今天，會排在「下個星期六」前面，所以用有填結束時間的那個來檢查
+    ss=d.get("slots") or [{}];s0=next((s for s in ss if s.get("te")),ss[0])
     ok(s0.get("te")=="23:30" and s0.get("t")=="21:00","候選時間存了結束時間 te："+str(s0))
-    first=await p.evaluate("(s=>{const[y,m,dd]=s.d.split('-').map(Number);const[h,mi]=s.t.split(':').map(Number);return new Date(y,m-1,dd,h,mi).getTime();})(arguments[0])".replace("arguments[0]",__import__("json").dumps(s0))) if s0 else 0
+    first=await p.evaluate("(s=>{const[y,m,dd]=s.d.split('-').map(Number);const[h,mi]=s.t.split(':').map(Number);return new Date(y,m-1,dd,h,mi).getTime();})(arguments[0])".replace("arguments[0]",__import__("json").dumps(ss[0]))) if ss[0] else 0
     ok(isinstance(d.get("due"),(int,float)) and abs(d["due"]-(first-3*3600e3))<1000,"due＝最早的候選時間往前 3 小時")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]))
     # 不設定 → due=0
