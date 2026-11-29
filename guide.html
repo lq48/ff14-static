@@ -274,6 +274,11 @@ function stageIdx(s) { const i = stagesOf(did).findIndex(x => x.id === s); retur
 const curGuide = () => guides.find(g => g.id === gid && g.did === did) || null;
 const userName = u => { const x = users[u] || {}; return x.nick || x.dcName || "成員"; };
 async function loadUser(u) { if (!u || users[u]) return; users[u] = {}; try { const s = await getDoc(doc(db, "users", u)); if (s.exists()) { users[u] = s.data(); render(); } } catch (e) { } }
+/* 站位圖區塊可以有好幾個版本（例：AC／13／BD／24），上面會出現切換按鈕；舊資料只有 url 一張 */
+function xpEntries(b) {
+  const xs = Array.isArray(b.xs) ? b.xs : (b.url ? [{ label: "站位圖", url: b.url }] : []);
+  return xs.filter(x => x && xpIs(x.url)).slice(0, 8).map(x => ({ label: String(x.label || "站位圖").slice(0, 12), url: x.url }));
+}
 function cleanBlocks(bs) {
   return (Array.isArray(bs) ? bs : []).slice(0, LIM.blocks).filter(b => b && typeof b === "object" && typeof b.t === "string").map(b => {
     const id = MIT_ID.test(b.id || "") ? b.id : uid(), cap = String(b.cap || "").slice(0, LIM.cap);
@@ -281,7 +286,7 @@ function cleanBlocks(bs) {
     if (b.t === "p") return { id, t: "p", text: String(b.text || "").slice(0, LIM.text) };
     if (b.t === "ul") return { id, t: "ul", items: (Array.isArray(b.items) ? b.items : []).map(x => String(x || "").slice(0, 400)).filter(x => x.trim()).slice(0, LIM.items) };
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
-    if (b.t === "xp") return xpIs(b.url) ? { id, t: "xp", url: b.url, cap } : null;
+    if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap } : null; }
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(5, +b.v || 0)), cap } : null;
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
@@ -415,7 +420,7 @@ const xpState = {};
 function mountAll() {
   const g = curGuide(); if (!g) return;
   const bs = editing && draft ? draft.blocks : cleanBlocks(g.blocks);
-  document.querySelectorAll("[data-xp]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xp); if (!b || !xpIs(b.url)) return; mountOne(el, b.id, [{ label: "站位圖", url: b.url }]); });
+  document.querySelectorAll("[data-xp]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xp); if (!b) return; const xs = xpEntries(b); if (xs.length) mountOne(el, b.id, xs); });
   document.querySelectorAll("[data-xpr]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpr); if (!b) return; const xs = rowXp(b.row); if (!xs.length) return; mountOne(el, b.id, xs, Math.min(b.v || 0, xs.length - 1)); });
 }
 function mountOne(el, key, entries, v0) {
@@ -665,13 +670,14 @@ function renderModal() {
   }
 }
 function openXpEditor(bid) {
-  const b = dB(bid); if (!b || !xpIs(b.url)) return;
+  const b = dB(bid), xs = b ? xpEntries(b) : []; if (!xs.length) return;
+  const v = Math.min((xpState[bid] || {}).v || 0, xs.length - 1);
   modal = { k: "xped", b: bid };
   let m = $("#modal"); if (!m) { renderModal(); m = $("#modal"); }
-  m.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-label="調整站位"><h2>調整站位</h2><div class="xpm"></div></div>';
-  modal.h = xpMount(m.querySelector(".xpm"), [{ label: "站位圖", url: b.url }], { ...xpOpts(), me: "", edit: true, v: 0, i: 0,
+  m.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-label="調整站位"><h2>調整站位' + (xs.length > 1 ? '<span class="hint" style="margin-left:8px">' + esc(xs[v].label) + '</span>' : "") + '</h2><div class="xpm"></div></div>';
+  modal.h = xpMount(m.querySelector(".xpm"), xs, { ...xpOpts(), me: "", edit: true, v, i: 0,
     onClose: () => closeModal(), onError: () => toast("存檔失敗，請再試一次"),
-    onSave: async url => { if (!xpIs(url)) throw new Error("站位圖太大或格式不對"); const x = dB(bid); if (x) { x.url = url; touch(); } closeModal(); render(); toast("站位圖已更新（記得按「儲存」）"); } });
+    onSave: async url => { if (!xpIs(url)) throw new Error("站位圖太大或格式不對"); const x = dB(bid); if (x) { const ys = xpEntries(x); if (ys[v]) { ys[v] = { ...ys[v], url }; x.xs = ys; delete x.url; touch(); } } closeModal(); render(); toast("站位圖已更新（記得按「儲存」）"); } });
 }
 
 /* ===== 啟動 ===== */
