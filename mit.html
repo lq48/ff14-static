@@ -338,7 +338,7 @@ import { JOBS as JOBS_ALL, jobIcon, safeUrl } from "./common.js?v=5";
 import { hpCheck, hpCfg, aoeOf, parseDmg, fmtN, AOE, ROLE_N, HP_DEF, CHAIN_DEF, TANK_MIT_DEF } from "./mit-hp.js?v=3";
 import { undoToast } from "./ui.js?v=1";
 import { xpIs } from "./xivplan.js?v=2";
-import { xpMount, xpThumb } from "./xp-render.js?v=8";
+import { xpMount, xpThumb } from "./xp-render.js?v=10";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -449,12 +449,12 @@ const stage=()=>duty&&duty.stages&&duty.stages[cur];
 const rows=()=>(stage()&&stage().rows)||[];
 const prow=id=>((plan.rows||{})[id])||{};
 /* ===== 站位圖（xivplan）與各位置的走法 =====
-   plan.rows[id].xp：[{label, url}]（全員版的 xivplan 分享連結，最多 6 個）
+   plan.rows[id].xp：[{label, url}]（全員版的 xivplan 分享連結，最多 8 個）
    plan.rows[id].rn：{MT:"…", ST:"…"}（每個位置一句話）
    看的人是誰：上方「只看」選了某個位置就用那個，否則用自己在固團的位置 */
 const SLOTS8=["MT","ST","H1","H2","D1","D2","D3","D4"];
 const viewSlot=()=>dSlots().includes(filt)?filt:mySlot();
-const xpOf=p=>(Array.isArray(p.xp)?p.xp:[]).filter(x=>x&&typeof x==="object"&&xpIs(x.url)).slice(0,6);
+const xpOf=p=>(Array.isArray(p.xp)?p.xp:[]).filter(x=>x&&typeof x==="object"&&xpIs(x.url)).slice(0,8);
 function rnOf(p){const o={},r=p.rn&&typeof p.rn==="object"?p.rn:{};SLOTS8.forEach(k=>{if(typeof r[k]==="string"&&r[k].trim())o[k]=r[k].trim().slice(0,200);});return o;}
 function rnHTML(p,slot){const rn=rnOf(p);return slot&&rn[slot]?'<p class="rnme"><b>你（'+esc(slot)+'）</b>'+esc(rn[slot])+'</p>':'';}
 /* 站位圖直接畫在網站裡（xp-render.js）；有設定職業的位置用職業圖示，沒有就用位置文字 */
@@ -762,7 +762,7 @@ function renderDrawer(){
           h+='<div class="fld"><span>相關攻略</span>'+gl.map((x,i)=>{const n=glInfo(x);return'<div class="lk"><span>'+IC.book+esc(n?n.title+(n.head?" › "+n.head:"")+(n.missingHead?"（段落已刪除）":""):"（文章已刪除）")+'</span><button class="ib" aria-label="移除這個攻略連結" data-a="gldel" data-i="'+i+'">'+IC.x+'</button></div>';}).join("")+
             (gl.length<3?(opts.length?'<div class="two"><select class="f" id="glSel" aria-label="選擇攻略的段落"><option value="">選擇文章或段落…</option>'+opts.map(o=>'<option value="'+esc(o.v)+'">'+esc(o.t)+'</option>').join("")+'</select><button class="btn" data-a="gladd">連到攻略</button></div>':'<p class="hint">這個副本還沒有攻略文章。</p>'):'')+'</div>';}
         h+='<div class="fld"><span>站位圖</span>'+xs.map((x,i)=>'<div class="lk xpl"><span>'+IC.map+esc(x.label||"站位圖")+'</span><button class="ib" aria-label="刪除站位圖 '+esc(x.label||"")+'" data-a="xpdel" data-i="'+i+'">'+IC.x+'</button></div>').join("")+
-          (xs.length<6?'<div class="two"><input class="f" id="xpL" placeholder="名稱，例：火" maxlength="20"><input class="f" id="xpU" placeholder="xivplan 分享連結" inputmode="url"></div><button class="btn" data-a="xpadd">新增站位圖</button>':'')+
+          (xs.length<8?'<div class="two"><input class="f" id="xpL" placeholder="名稱，例：火" maxlength="20"><input class="f" id="xpU" placeholder="xivplan 分享連結" inputmode="url"></div><button class="btn" data-a="xpadd">新增站位圖</button>':'')+
           '<p class="hint">在 xivplan 畫好全員版，按「Share」複製連結貼上；網站會自己畫出來，每個人看到自己的位置。</p></div>';
         h+='<details class="fld rned"'+(Object.keys(rn).length?' open':'')+'><summary>各位置的走法<small>每個人會看到自己那句</small></summary><div class="rngrid">'+SLOTS8.map(k=>{const j=compOf(k);return'<label><small>'+k+(j&&JOB[j]?' '+jobIcon(j,14):'')+'</small><input class="f" data-rn="'+k+'" value="'+esc(rn[k]||"")+'" maxlength="200"></label>';}).join("")+'</div></details>';
         h+='<label class="fld"><span>本團解法</span><textarea class="f" data-p="note" placeholder="例：分攤去 A 點，坦克站王前面">'+esc(p.note||"")+'</textarea></label>';
@@ -858,7 +858,7 @@ function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;const a=b.
   else if(a==="xpopen"){const xs=xpOf(prow(b.dataset.r));if(!xs.length)return;modal={k:"xp",r:b.dataset.r,s:b.querySelector("[data-s]")?b.querySelector("[data-s]").dataset.s:""};renderModal();}
   else if(a==="xpadd"&&canAll()){const L=($("#xpL").value||"").trim().slice(0,20),U=($("#xpU").value||"").trim();
     if(!xpIs(U)){toast("請貼 xivplan 的分享連結（https://xivplan.netlify.app/#/plan/…）");return;}
-    setP(sel,{xp:[...xpOf(prow(sel)),{label:L||"站位圖",url:U}].slice(0,6)});renderDrawer();renderGrid();toast("已加入站位圖");}
+    setP(sel,{xp:[...xpOf(prow(sel)),{label:L||"站位圖",url:U}].slice(0,8)});renderDrawer();renderGrid();toast("已加入站位圖");}
   else if(a==="xpdel"&&canAll()){const i=+b.dataset.i,xs=xpOf(prow(sel));if(!armed(b,"再按一次刪除"))return;xs.splice(i,1);setP(sel,{xp:xs.length?xs:null});renderDrawer();renderGrid();}
   else if(a==="drtab"){drTab=b.dataset.k;drTabPick=true;renderDrawer();const t=document.querySelector('#dr [data-a="drtab"][data-k="'+drTab+'"]');if(t)t.focus();}
   else if(a==="dclose"){sel=null;renderDrawer();renderGrid();}
@@ -1127,7 +1127,7 @@ function importStrat(o,b){if(!tid||!canAll()){toast("要從固團頁面進來，
   if(!armed(b,"再按一次匯入"))return;
   (Array.isArray(o.rows)?o.rows:[]).forEach(x=>{if(!x||typeof x!=="object")return;const r=all.find(r=>r.kind!=="head"&&String(r.t||"")===String(x.t||"")&&String(r.mech||"")===String(x.mech||""));
     if(!r){miss.push((x.t||"")+" "+(x.mech||""));return;}
-    const patch={};const xs=(Array.isArray(x.xp)?x.xp:[]).filter(y=>y&&xpIs(y.url)).slice(0,6).map(y=>({label:String(y.label||"站位圖").slice(0,20),url:y.url}));if(xs.length)patch.xp=xs;
+    const patch={};const xs=(Array.isArray(x.xp)?x.xp:[]).filter(y=>y&&xpIs(y.url)).slice(0,8).map(y=>({label:String(y.label||"站位圖").slice(0,20),url:y.url}));if(xs.length)patch.xp=xs;
     const rn=rnOf({rn:x.rn});if(Object.keys(rn).length)patch.rn=rn;if(Object.keys(patch).length){setP(r.id,patch);n++;}});
   closeModal();render();toast(n?"已匯入 "+n+" 個機制的站位圖與走法"+(miss.length?"（找不到："+miss.join("、")+"）":""):"找不到對應的機制："+miss.join("、"));}
 async function importStage(o,b){
