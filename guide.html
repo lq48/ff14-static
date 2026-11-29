@@ -112,6 +112,9 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .eb{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;margin-bottom:10px}
 .eb-h{display:flex;align-items:center;gap:6px;margin-bottom:8px}
 .eb-h b{font-size:12.5px;color:var(--muted)}
+.dragh{width:26px;height:30px;display:inline-grid;place-items:center;cursor:grab;color:var(--muted);border-radius:6px;flex:none}.dragh:hover{background:var(--surface2)}.dragh svg{width:16px;height:16px;fill:currentColor}
+.eb.dragging{opacity:.4}
+.eb.dropb{box-shadow:0 -3px 0 0 var(--accent)}.eb.dropa{box-shadow:0 3px 0 0 var(--accent)}
 .eb-h .sp{flex:1}
 .ib{width:34px;height:34px;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .ib svg{width:15px;height:15px}.ib:disabled{opacity:.35}
@@ -251,9 +254,12 @@ function parseT(t) {
   return 0;
 }
 const fmtT = s => { s = Math.max(0, Math.floor(+s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+/* 片段：s＝從幾秒開始、e＝到幾秒停（YouTube 會自動停；Bilibili 的播放器不支援停止時間，只顯示「看到幾分幾秒」） */
+const vEnd = b => { const s = Math.max(0, Math.floor(+b.s || 0)), e = Math.floor(+b.e || 0); return e > s ? e : 0; };
+function vRange(b) { const s = Math.max(0, Math.floor(+b.s || 0)), e = vEnd(b); return e ? fmtT(s) + "–" + fmtT(e) : s ? "從 " + fmtT(s) : ""; }
 function videoSrc(b) {
-  const s = Math.max(0, Math.floor(+b.s || 0));
-  if (b.src === "yt" && /^[A-Za-z0-9_-]{11}$/.test(b.vid || "")) return "https://www.youtube-nocookie.com/embed/" + b.vid + "?rel=0" + (s ? "&start=" + s : "");
+  const s = Math.max(0, Math.floor(+b.s || 0)), e = vEnd(b);
+  if (b.src === "yt" && /^[A-Za-z0-9_-]{11}$/.test(b.vid || "")) return "https://www.youtube-nocookie.com/embed/" + b.vid + "?rel=0" + (s ? "&start=" + s : "") + (e ? "&end=" + e : "");
   if (b.src === "bili" && /^BV[0-9A-Za-z]{10}$/.test(b.vid || "")) return "https://player.bilibili.com/player.html?bvid=" + b.vid + "&page=" + Math.max(1, Math.min(999, +b.p || 1)) + (s ? "&t=" + s : "") + "&autoplay=0&high_quality=1";
   return "";
 }
@@ -277,7 +283,7 @@ function cleanBlocks(bs) {
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
     if (b.t === "xp") return xpIs(b.url) ? { id, t: "xp", url: b.url, cap } : null;
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(5, +b.v || 0)), cap } : null;
-    if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), cap } : null;
+    if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
   }).filter(Boolean);
 }
@@ -401,7 +407,7 @@ function blockView(b) {
     return '<figure class="bxp">' + (rowXp(b.row).length ? '<div class="xpm" data-xpr="' + esc(b.id) + '"></div>' : '<div class="warnbox">減傷軸上這一列已經沒有站位圖了。</div>') + ref + cap + '</figure>';
   }
   /* 影片：先放封面，按播放才載入播放器（一篇很多影片時不會一次載入好幾個播放器） */
-  if (b.t === "video") { const src = videoSrc(b); return src ? '<figure><div class="vid"><button class="vplay" data-a="vplay" data-src="' + esc(src) + '" data-title="' + esc(b.cap || "攻略影片") + '" aria-label="播放影片' + (b.cap ? "：" + esc(b.cap) : "") + (b.s ? "（從 " + fmtT(b.s) + " 開始）" : "") + '">' + (b.src === "yt" ? '<img src="https://i.ytimg.com/vi/' + esc(b.vid) + '/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="vsrc">bilibili</span>') + '<span class="vbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>' + (b.s ? '<span class="vt">從 ' + fmtT(b.s) + '</span>' : "") + '</button></div>' + (b.cap || b.s ? '<figcaption>' + esc(b.cap || "") + (b.s ? (b.cap ? "・" : "") + "從 " + fmtT(b.s) + " 開始" : "") + '</figcaption>' : "") + '</figure>' : ""; }
+  if (b.t === "video") { const src = videoSrc(b); return src ? '<figure><div class="vid"><button class="vplay" data-a="vplay" data-src="' + esc(src) + '" data-title="' + esc(b.cap || "攻略影片") + '" aria-label="播放影片' + (b.cap ? "：" + esc(b.cap) : "") + (vRange(b) ? "（" + vRange(b) + "）" : "") + '">' + (b.src === "yt" ? '<img src="https://i.ytimg.com/vi/' + esc(b.vid) + '/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="vsrc">bilibili</span>') + '<span class="vbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>' + (vRange(b) ? '<span class="vt">' + vRange(b) + '</span>' : "") + '</button></div>' + (b.cap || vRange(b) ? '<figcaption>' + esc(b.cap || "") + (vRange(b) ? (b.cap ? "・" : "") + (vEnd(b) ? "片段 " + vRange(b) + (b.src === "bili" ? "（看到 " + fmtT(vEnd(b)) + " 就好）" : "") : vRange(b) + " 開始") : "") + '</figcaption>' : "") + '</figure>' : ""; }
   return "";
 }
 /* 站位圖播放器：重畫時保留步驟 */
@@ -425,7 +431,7 @@ function editHTML(g) {
     (canAll() ? '<button class="btn danger" data-a="delg">刪除這篇</button>' : "") + '<button class="btn" data-a="cancel">取消</button><button class="btn primary" data-a="save"' + (saving ? " disabled" : "") + '>' + (saving ? "儲存中…" : "儲存") + '</button></div>';
   h += '<div class="ed-top"><label>標題<input class="f ed-title" data-f="title" maxlength="' + LIM.title + '" value="' + esc(d.title) + '"></label><label>階段<select class="f" data-f="stage"><option value="">其他</option>' + stagesOf(did).map(s => '<option value="' + esc(s.id) + '"' + (s.id === d.stage ? " selected" : "") + '>' + esc(s.name) + '</option>').join("") + '</select></label></div>';
   d.blocks.forEach((b, i) => {
-    h += '<div class="eb" data-bid="' + esc(b.id) + '"><div class="eb-h"><b>' + TYPE_N[b.t] + '</b><span class="sp"></span>' +
+    h += '<div class="eb" data-bid="' + esc(b.id) + '"><div class="eb-h"><span class="dragh" draggable="true" data-drag="' + esc(b.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><b>' + TYPE_N[b.t] + '</b><span class="sp"></span>' +
       '<button class="ib" data-a="bup" data-b="' + esc(b.id) + '" aria-label="上移"' + (i ? "" : " disabled") + '>' + IC.up + '</button>' +
       '<button class="ib" data-a="bdown" data-b="' + esc(b.id) + '" aria-label="下移"' + (i < n - 1 ? "" : " disabled") + '>' + IC.down + '</button>' +
       '<button class="ib" data-a="bdel" data-b="' + esc(b.id) + '" aria-label="刪除這個區塊">' + IC.x + '</button></div>';
@@ -436,7 +442,7 @@ function editHTML(g) {
     } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><div class="alseg" role="group" aria-label="圖片位置">' + [["l", "靠左"], ["c", "置中"], ["r", "靠右"]].map(([k, t]) => '<button type="button" data-a="bal" data-b="' + esc(b.id) + '" data-v="' + k + '" aria-pressed="' + ((b.al || "c") === k) + '">' + t + '</button>').join("") + '</div><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
-    else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:90px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始">開始</label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
+    else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始"></label><label class="hint">到<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="e" data-b="' + esc(b.id) + '" value="' + (vEnd(b) ? fmtT(vEnd(b)) : "") + '" placeholder="結尾" inputmode="numeric" aria-label="到幾分幾秒結束（可不填）"></label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
     h += '</div>';
   });
   h += '<div class="addbar"><span class="hint" style="align-self:center">新增：</span>' + [["h", "小標題"], ["p", "文字"], ["ul", "條列"], ["img", "圖片"], ["xpnew", "站位圖"], ["video", "影片"]].map(([k, t]) => '<button class="btn" data-a="add" data-t="' + k + '">' + IC.plus + t + '</button>').join("") + '<input type="file" accept="image/*" multiple id="up" hidden></div>';
@@ -567,7 +573,7 @@ async function onClick(e) {
   else if (a === "ltab") { modal.tab = b.dataset.t; renderModal(); }
   else if (a === "lpick") { insertAround(modal.b, "[", "](" + b.dataset.v + ")", b.dataset.l); closeModal(); }
   else if (a === "lurl") { const u = ($("#lu").value || "").trim(), l = ($("#ll").value || "").trim() || u; if (!/^https:\/\/\S+$/i.test(u)) { toast("請貼 https:// 開頭的網址"); return; } insertAround(modal.b, "[", "](" + u + ")", l.replace(/[\[\]]/g, "")); closeModal(); }
-  else if (a === "vadd") { const v = parseVideo($("#vu").value); if (!v) { toast("請貼 YouTube 或 Bilibili 的影片網址"); return; } const t = ($("#vt").value || "").trim(); if (t) v.s = parseT(t); draft.blocks.push({ id: uid(), t: "video", ...v, cap: ($("#vc").value || "").trim().slice(0, LIM.cap) }); touch(); closeModal(); render(); }
+  else if (a === "vadd") { const v = parseVideo($("#vu").value); if (!v) { toast("請貼 YouTube 或 Bilibili 的影片網址"); return; } const t = ($("#vt").value || "").trim(); if (t) v.s = parseT(t); const te = ($("#ve").value || "").trim(); v.e = te ? parseT(te) : 0; if (v.e && v.e <= v.s) { toast("結束時間要比開始時間晚"); return; } draft.blocks.push({ id: uid(), t: "video", ...v, cap: ($("#vc").value || "").trim().slice(0, LIM.cap) }); touch(); closeModal(); render(); }
   else if (a === "xpblank") { try { const url = await xpEncode(blankScene()); const nb = { id: uid(), t: "xp", url, cap: "" }; draft.blocks.push(nb); touch(); closeModal(); render(); openXpEditor(nb.id); } catch (er) { console.error(er); toast("建立失敗"); } }
   else if (a === "xppaste") { const u = ($("#xu").value || "").trim(); if (!xpIs(u)) { toast("請貼 xivplan 的分享連結"); return; } draft.blocks.push({ id: uid(), t: "xp", url: u, cap: "" }); touch(); closeModal(); render(); }
   else if (a === "xpref") { draft.blocks.push({ id: uid(), t: "xpref", row: b.dataset.r, v: +b.dataset.v || 0, cap: "" }); touch(); closeModal(); render(); }
@@ -579,6 +585,7 @@ function onInput(e) {
     const b = dB(t.dataset.b); if (!b) return;
     if (t.dataset.bf === "items") b.items = t.value.split("\n").slice(0, LIM.items);
     else if (t.dataset.bf === "s") b.s = parseT(t.value);
+    else if (t.dataset.bf === "e") b.e = t.value.trim() ? parseT(t.value) : 0;
     else b[t.dataset.bf] = t.value;
     touch();
     if (b.t === "h") { const tc = document.querySelector('.toc a.sub[href="#b-' + CSS.escape(b.id) + '"]'); if (tc) tc.textContent = b.text; }
@@ -592,6 +599,27 @@ async function onUpload(files) {
   }
   render(); toast("已上傳");
 }
+
+/* ===== 拖曳區塊調整順序（按住左邊的點點拖；鍵盤或手機用上下按鈕）===== */
+let dragId = null;
+function dropTarget(y) {
+  const els = [...document.querySelectorAll(".eb[data-bid]")].filter(x => x.dataset.bid !== dragId);
+  for (const el of els) { const r = el.getBoundingClientRect(); if (y < r.top + r.height / 2) return { el, before: true }; }
+  return els.length ? { el: els[els.length - 1], before: false } : null;
+}
+function clearDrop() { document.querySelectorAll(".eb.dropb,.eb.dropa").forEach(x => x.classList.remove("dropb", "dropa")); }
+document.addEventListener("dragstart", e => { const h = e.target.closest && e.target.closest("[data-drag]"); if (!h || !draft) return; dragId = h.dataset.drag; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragId); } catch (er) { } const eb = h.closest(".eb"); if (eb) { e.dataTransfer.setDragImage(eb, 20, 20); setTimeout(() => eb.classList.add("dragging"), 0); } });
+document.addEventListener("dragover", e => { if (!dragId) return; e.preventDefault(); if (e.clientY < 70) scrollBy(0, -18); else if (e.clientY > innerHeight - 70) scrollBy(0, 18); e.dataTransfer.dropEffect = "move"; const t = dropTarget(e.clientY); clearDrop(); if (t) t.el.classList.add(t.before ? "dropb" : "dropa"); });
+document.addEventListener("drop", e => {
+  if (!dragId || !draft) return; e.preventDefault(); const t = dropTarget(e.clientY); clearDrop();
+  const id = dragId; dragId = null; if (!t) { render(); return; }
+  const b = dB(id), rest = draft.blocks.filter(x => x.id !== id), j = rest.findIndex(x => x.id === t.el.dataset.bid);
+  if (!b || j < 0) { render(); return; }
+  rest.splice(t.before ? j : j + 1, 0, b);
+  if (rest.map(x => x.id).join() !== draft.blocks.map(x => x.id).join()) { draft.blocks = rest; touch(); }
+  render();
+});
+document.addEventListener("dragend", () => { if (dragId) { dragId = null; clearDrop(); document.querySelectorAll(".eb.dragging").forEach(x => x.classList.remove("dragging")); } });
 
 /* ===== 視窗 ===== */
 function closeModal() { const m = $("#modal"); if (m) m.remove(); modal = null; }
@@ -616,7 +644,7 @@ function renderModal() {
       '<div class="end"><button class="btn" data-a="mclose">取消</button>' + (ex && canEdit(ex) ? '<button class="btn" data-a="imprep"' + (modal.busy ? " disabled" : "") + '>取代那篇</button>' : "") + '<button class="btn primary" data-a="impnew"' + (modal.busy ? " disabled" : "") + '>' + (modal.busy ? "匯入中…" : ex ? "另存新文章" : "匯入") + '</button></div></div>';
     return;
   }
-  if (modal.k === "video") { m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">加入影片</h2><label class="hint">YouTube 或 Bilibili 影片網址<input class="f" id="vu" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label><div class="row" style="display:flex;gap:8px;margin-top:8px"><label class="hint" style="flex:1">從幾分幾秒開始（可不填，網址裡有 t= 也會自動讀）<input class="f" id="vt" placeholder="3:25"></label></div><label class="hint" style="display:block;margin-top:8px">說明（可不填）<input class="f" id="vc" maxlength="' + LIM.cap + '"></label><div class="end"><button class="btn" data-a="mclose">取消</button><button class="btn primary" data-a="vadd">加入</button></div></div>'; setTimeout(() => $("#vu") && $("#vu").focus(), 0); return; }
+  if (modal.k === "video") { m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">加入影片</h2><label class="hint">YouTube 或 Bilibili 影片網址<input class="f" id="vu" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label><div class="row" style="display:flex;gap:8px;margin-top:8px"><label class="hint" style="flex:1">從（可不填，網址有 t= 會自動讀）<input class="f" id="vt" placeholder="3:25"></label><label class="hint" style="flex:1">到（可不填）<input class="f" id="ve" placeholder="4:10"></label></div><p class="hint" style="margin-top:6px">YouTube 播到結束時間會自動停；Bilibili 不支援自動停，會顯示「看到幾分幾秒就好」。</p><label class="hint" style="display:block;margin-top:8px">說明（可不填）<input class="f" id="vc" maxlength="' + LIM.cap + '"></label><div class="end"><button class="btn" data-a="mclose">取消</button><button class="btn primary" data-a="vadd">加入</button></div></div>'; setTimeout(() => $("#vu") && $("#vu").focus(), 0); return; }
   if (modal.k === "xpnew") {
     const rows = ((dutyDoc[did] || {}).stages || []).flatMap(s => (s.rows || []).map(r => ({ ...r, stage: s.name }))).filter(r => rowXp(r.id).length);
     m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">加入站位圖</h2>' +
