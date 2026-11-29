@@ -56,8 +56,16 @@ async def m():
     ok("這不是攻略文章的匯入檔" in await p.inner_text("#toast"),"不是攻略檔：提示")
     await p.fill("#impt",json.dumps({"type":"guide-article","title":"x","blocks":[{"t":"img","file":"nope"}]}));await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
     ok("找不到圖片「nope」" in await p.inner_text("#toast"),"缺圖片：提示")
-    await p.fill("#impt",json.dumps({"type":"guide-article","title":"x","blocks":[],"images":{}}).replace('"blocks":[]','"blocks":[{"t":"img","file":"a"}]').replace('"images":{}','"images":{"a":"javascript:alert(1)"}'));await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
-    ok("格式不對" in await p.inner_text("#toast"),"圖片不是 data:image：拒絕")
+    await p.fill("#impt",json.dumps({"type":"guide-article","title":"x","blocks":[{"t":"img","file":"a"}],"images":{"a":"javascript:alert(1)"}}));await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
+    ok("找不到圖片「a」或格式不對" in await p.inner_text("#toast") and await p.locator('[data-a="impnew"]').count()==0,"圖片不是 data:image：拒絕")
+    # 減傷軸站位圖用「時間＋機制」指定 → 換成列 id
+    await p.fill("#impt",json.dumps({"type":"guide-article","title":"連動","blocks":[{"t":"xpref","at":"9:99","mech":"不存在"}]},ensure_ascii=False));await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
+    ok("減傷軸找不到「9:99 不存在」" in await p.inner_text("#toast"),"減傷軸找不到那一列：提示")
+    await p.fill("#impt",json.dumps({"type":"guide-article","title":"連動","blocks":[{"t":"xpref","at":"1:10","mech":"全體 AOE D","v":1,"cap":"x"}]},ensure_ascii=False));await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
+    n0=len(await p.evaluate("window.__writes"));await p.click('[data-a="impnew"]');await p.wait_for_timeout(1200)
+    gs=[w for w in (await p.evaluate("window.__writes"))[n0:] if w["path"].startswith("statics/s1/guides/")]
+    xb=gs[-1]["data"]["blocks"][0] if gs else {}
+    ok(xb.get("t")=="xpref" and xb.get("row")=="r4" and xb.get("v")==1 and "at" not in xb and "mech" not in xb,"減傷軸站位圖：換成那一列的 id（r4）")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # 一般成員看不到匯入
     ctx,p,errs,calls=await open_page(b,"guide.html?mock=plain&team=s1&duty=d1",1440,900);await p.wait_for_timeout(700)

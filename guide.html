@@ -287,7 +287,7 @@ function cleanBlocks(bs) {
     if (b.t === "ul") return { id, t: "ul", items: (Array.isArray(b.items) ? b.items : []).map(x => String(x || "").slice(0, 400)).filter(x => x.trim()).slice(0, LIM.items) };
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
     if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap } : null; }
-    if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(5, +b.v || 0)), cap } : null;
+    if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap } : null;
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
   }).filter(Boolean);
@@ -499,6 +499,7 @@ function blankScene() {
 /* ===== 匯入文章 =====
    檔案格式：{type:"guide-article", v:1, title, stage:"階段名稱或 id（可省略）", blocks:[…], images:{名稱: "data:image/…;base64,…"}}
    區塊格式同文章；圖片區塊寫 {t:"img", file:"名稱", cap} → 匯入時先把圖片上傳，再換成圖片 id
+   減傷軸站位圖寫 {t:"xpref", at:"0:56", mech:"暴風破", v:版本} → 換成那一列的 id
    同名文章已存在時，可以選「取代那篇」（要有權限改它）或「另存新文章」 */
 function parseImport(txt) {
   let o; try { o = JSON.parse(txt); } catch (e) { throw new Error("檔案不是正確的格式"); }
@@ -507,6 +508,14 @@ function parseImport(txt) {
   const need = o.blocks.filter(b => b && b.t === "img" && b.file).map(b => String(b.file));
   need.forEach(k => { if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(imgs[k] || ""))) throw new Error("找不到圖片「" + k + "」或格式不對"); });
   if (o.blocks.length > LIM.blocks) throw new Error("區塊太多（最多 " + LIM.blocks + " 個）");
+  /* 減傷軸站位圖可以用時間＋機制名稱指定：{t:"xpref", at:"0:56", mech:"暴風破", v} → 換成那一列的 id，和減傷軸連動 */
+  const allRows = ((dutyDoc[did] || {}).stages || []).flatMap(s => (s.rows || []).filter(r => r.kind !== "head"));
+  o.blocks = o.blocks.map(b => {
+    if (!b || b.t !== "xpref" || b.row) return b;
+    const r = allRows.find(r => String(r.t || "") === String(b.at || "") && String(r.mech || "") === String(b.mech || ""));
+    if (!r) throw new Error("減傷軸找不到「" + String(b.at || "") + " " + String(b.mech || "") + "」");
+    const { at, mech, ...rest } = b; return { ...rest, row: r.id };
+  });
   const sg = String(o.stage || ""), stg = stagesOf(did).find(x => x.id === sg || x.name === sg);
   return { title: String(o.title || "未命名").trim().slice(0, LIM.title) || "未命名", stage: stg ? stg.id : "", blocks: o.blocks, imgs, need: [...new Set(need)] };
 }
