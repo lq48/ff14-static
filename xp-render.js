@@ -232,10 +232,10 @@ function partyOf(st) {
 
 const PLAY = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>';
 const PAUSE = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor"/></svg>';
-const CSS = `.xpv{display:grid;gap:8px}
+const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.xpv-seg{display:inline-flex;background:var(--surface2,#eee);border-radius:999px;padding:3px;gap:2px}
-.xpv-seg button{border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;min-height:36px;min-width:52px;padding:0 14px;border-radius:999px;color:var(--muted,#666);cursor:pointer}
+.xpv-seg{display:inline-flex;flex-wrap:wrap;max-width:100%;background:var(--surface2,#eee);border-radius:20px;padding:3px;gap:2px}
+.xpv-seg button{border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;min-height:36px;min-width:52px;padding:0 14px;white-space:nowrap;border-radius:999px;color:var(--muted,#666);cursor:pointer}
 .xpv-seg button[aria-pressed=true]{background:var(--surface,#fff);color:var(--ink,#222);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .xpv-me{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--muted,#666);cursor:pointer;min-height:36px}
 .xpv-me input{width:18px;height:18px;accent-color:#c9a400;margin:0}
