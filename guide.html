@@ -64,6 +64,9 @@ select.f{width:auto;max-width:100%}
 .toc a{display:block;padding:6px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.4}
 .toc a:hover{background:var(--surface2)}
 .toc a.on{background:var(--surface2);font-weight:700}
+.toc a.top{font-weight:800;margin:2px 0}
+.toc a.top::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0;vertical-align:middle}
+.toc a.top + h5{margin-top:16px}
 .toc a.sub{padding:4px 8px 4px 20px;font-size:13px;color:var(--muted)}
 .toc .newg{margin:12px 6px 0;width:calc(100% - 12px)}
 .tocm{display:none}
@@ -303,7 +306,8 @@ const imgRef = id => doc(db, "statics", tid, "guideImgs", id);
 const dutyName = d => (duties.find(x => x.id === d) || {}).name || "";
 const stagesOf = d => ((dutyDoc[d] || {}).stages || []).map(s => ({ id: s.id, name: s.name || "" }));
 const myGuides = () => guides.filter(g => g.did === did).sort((a, b) => (stageIdx(a.stage) - stageIdx(b.stage)) || ((+a.order || 0) - (+b.order || 0)) || String(a.title).localeCompare(String(b.title), "zh-Hant"));
-function stageIdx(s) { const i = stagesOf(did).findIndex(x => x.id === s); return i < 0 ? 999 : i; }
+/* 不分階段的文章（例：通用規則）排在最上面，和各階段並列 */
+function stageIdx(s) { const i = stagesOf(did).findIndex(x => x.id === s); return i < 0 ? -1 : i; }
 const curGuide = () => guides.find(g => g.id === gid && g.did === did) || null;
 const userName = u => { const x = users[u] || {}; return x.nick || x.dcName || "成員"; };
 async function loadUser(u) { if (!u || users[u]) return; users[u] = {}; try { const s = await getDoc(doc(db, "users", u)); if (s.exists()) { users[u] = s.data(); render(); } } catch (e) { } }
@@ -438,7 +442,7 @@ function tocHTML(list, g) {
     /* 調整順序：同一個階段裡拖曳或用 ↑↓（只有能編輯全部的人；存的是每篇的 order） */
     h += '<p class="sorthint">拖曳或按 ↑↓ 調整順序，只能在同一個階段裡移動，改了就存。</p>';
     list.forEach((x, i) => {
-      const sn = (stagesOf(did).find(s => s.id === x.stage) || {}).name || "其他";
+      const sn = (stagesOf(did).find(s => s.id === x.stage) || {}).name || "不分階段";
       if (sn !== last) { h += '<h5>' + esc(sn) + '</h5>'; last = sn; }
       const sk = y => y.stage || "", up = i > 0 && sk(list[i - 1]) === sk(x), dn = i < list.length - 1 && sk(list[i + 1]) === sk(x);
       h += '<div class="tg" data-tg="' + esc(x.id) + '" data-st="' + esc(x.stage || "") + '"><span class="dragh" draggable="true" data-gdrag="' + esc(x.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><span class="tt">' + esc(x.title || "未命名") + '</span>'
@@ -447,10 +451,12 @@ function tocHTML(list, g) {
     return h + '<div class="sortbar"><button class="btn" data-a="sorttime">依標題時間排序</button><button class="btn primary" data-a="sortdone">完成</button></div>';
   }
   list.forEach(x => {
-    const sn = (stagesOf(did).find(s => s.id === x.stage) || {}).name || "其他";
-    if (sn !== last) { h += '<h5>' + esc(sn) + '</h5>'; last = sn; }
-    const on = g && x.id === g.id;
-    h += '<a href="' + esc(gHref(x.id)) + '" data-g="' + esc(x.id) + '"' + (on ? ' class="on" aria-current="page"' : "") + '>' + esc(x.title || "未命名") + '</a>';
+    const st = stagesOf(did).find(s => s.id === x.stage), sn = st ? st.name : "";
+    /* 有階段的：先出階段小標；不分階段的：本身就是大項目，不加小標 */
+    if (sn && sn !== last) h += '<h5>' + esc(sn) + '</h5>';
+    last = sn;
+    const on = g && x.id === g.id, cls = [sn ? "" : "top", on ? "on" : ""].filter(Boolean).join(" ");
+    h += '<a href="' + esc(gHref(x.id)) + '" data-g="' + esc(x.id) + '"' + (cls ? ' class="' + cls + '"' : "") + (on ? ' aria-current="page"' : "") + '>' + esc(x.title || "未命名") + '</a>';
     if (on) ((editing && draft ? draft.blocks : x.blocks) || []).filter(b => b.t === "h" && String(b.text || "").trim()).forEach(b => { h += '<a class="sub" href="#b-' + esc(b.id) + '">' + esc(b.text) + '</a>'; });
   });
   if (canAll() && !editing && list.length > 1) h += '<div class="sortbar"><button class="btn" data-a="sortg">調整順序</button></div>';
@@ -606,7 +612,7 @@ function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
     (canAll() ? '<button class="btn danger" data-a="delg">刪除這篇</button>' : "") + '<button class="btn" data-a="cancel">取消</button><button class="btn primary" data-a="save"' + (saving ? " disabled" : "") + '>' + (saving ? "儲存中…" : "儲存") + '</button></div>';
-  h += '<div class="ed-top"><label>標題<input class="f ed-title" data-f="title" maxlength="' + LIM.title + '" value="' + esc(d.title) + '"></label><label>階段<select class="f" data-f="stage"><option value="">其他</option>' + stagesOf(did).map(s => '<option value="' + esc(s.id) + '"' + (s.id === d.stage ? " selected" : "") + '>' + esc(s.name) + '</option>').join("") + '</select></label></div>';
+  h += '<div class="ed-top"><label>標題<input class="f ed-title" data-f="title" maxlength="' + LIM.title + '" value="' + esc(d.title) + '"></label><label>階段<select class="f" data-f="stage"><option value="">不分階段（目錄最上面）</option>' + stagesOf(did).map(s => '<option value="' + esc(s.id) + '"' + (s.id === d.stage ? " selected" : "") + '>' + esc(s.name) + '</option>').join("") + '</select></label></div>';
   d.blocks.forEach((b, i) => {
     h += '<div class="eb" data-bid="' + esc(b.id) + '"><div class="eb-h"><span class="dragh" draggable="true" data-drag="' + esc(b.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><b>' + TYPE_N[b.t] + '</b><span class="sp"></span>' +
       '<button class="ib" data-a="bup" data-b="' + esc(b.id) + '" aria-label="上移"' + (i ? "" : " disabled") + '>' + IC.up + '</button>' +

@@ -29,6 +29,11 @@ async def m():
     await p.click('[data-a="imp"]');await p.fill("#impt",json.dumps({"type":"guide-article","title":"樂園絕技 0:35","blocks":[{"t":"p","text":"y"}]},ensure_ascii=False))
     await p.click('[data-a="impgo"]');await p.wait_for_timeout(300);await p.click('[data-a="impnew"]');await p.wait_for_timeout(1200)
     ok(await toc(p)==["暴風破 0:15","樂園絕技 0:35","暴風破 0:56","通用規則"],"匯入：依標題時間插入 "+str(await toc(p)))
+    # 不分階段的文章排在最上面，當成大項目（沒有「其他」小標）
+    g4=G("g9","二王打法 0:10",1);g4["data"]["stage"]="st1";await p.evaluate(W,g4);await p.wait_for_timeout(700)
+    tt=await p.evaluate("[...document.querySelectorAll('nav.toc > *')].map(e=>e.tagName+':'+e.textContent.trim()+':'+e.className)")
+    first=[x for x in tt if x.startswith("A:")][0]; h5=[x for x in tt if x.startswith("H5:")]
+    ok(h5==["H5:一王:"] and tt.index(h5[0])>tt.index([x for x in tt if "通用規則" in x][0]) and "top" in [x for x in tt if "通用規則" in x][0],"不分階段的排最上面、是大項目，沒有「其他」小標 "+str(tt[:6]))
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # 只能編輯自己的：沒有調整順序
     ctx,p,errs,calls=await open_page(b,URL.format("plain"),1440,900);await p.wait_for_timeout(900)
