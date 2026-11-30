@@ -113,6 +113,11 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .bimg .ld{display:block;height:160px;border-radius:12px;background:var(--surface2)}
 .bxp{max-width:520px;margin:0 auto 16px}
 .bsw{max-width:520px;margin:0 auto 16px;padding:14px;border-radius:16px;background:var(--surface2)}
+.bsw .pk button .no{margin-left:4px;font-size:16px}
+.bfof .fel{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.bfof .fel button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);font-weight:800;cursor:pointer}
+.bfof .fel button.thunder{background:#dbe8ff;color:#1f3f8a}.bfof .fel button.fire{background:#ffe1cf;color:#9a3a10}
+.bfof .fel .btn{margin-left:auto;border-radius:999px}
 .bsw .pk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
 .bsw .pk button{min-height:40px;border-radius:10px;border:2px solid transparent;background:var(--surface,#fff);font-weight:800;font-size:15px;color:#fff;cursor:pointer}
 .bsw .pk button[aria-pressed=true]{border-color:#ffd23f;box-shadow:0 0 0 2px #0d1220 inset;outline:3px solid #ffd23f;outline-offset:1px}
@@ -185,6 +190,7 @@ import { mountNav } from "./nav.js?v=2";
 import { safeUrl } from "./common.js?v=5";
 import { xpIs, xpEncode } from "./xivplan.js?v=2";
 import { xpMount } from "./xp-render.js?v=14";
+import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -359,6 +365,7 @@ function cleanBlocks(bs) {
     if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap, ...sideOf(b) } : null; }
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap, ...sideOf(b) } : null;
     if (b.t === "swap") { const gs = swapGroups(b); return gs ? { id, t: "swap", gs, cap } : null; }
+    if (b.t === "fof") { const pr = Array.isArray(b.prio) ? b.prio.map(String) : []; return { id, t: "fof", prio: pr.length === 8 && new Set(pr).size === 8 && pr.every(x => SLOTS.includes(x)) ? pr : FOF_PRIO.slice(), cap }; }
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
   }).filter(Boolean);
@@ -531,6 +538,7 @@ function blockView(b) {
     if (pl.err) return '<figure class="bxp"><div class="warnbox">這張站位圖來自減傷軸，你目前沒有減傷軸的檢視權限。</div>' + ref + cap + '</figure>';
     return '<figure class="bxp">' + (rowXp(b.row).length ? '<div class="xpm" data-xpr="' + esc(b.id) + '"></div>' : '<div class="warnbox">減傷軸上這一列已經沒有站位圖了。</div>') + ref + cap + '</figure>';
   }
+  if (b.t === "fof") return '<figure class="bsw bfof"><div data-fof="' + esc(b.id) + '">' + fofInner(b) + '</div>' + cap + '</figure>';
   if (b.t === "swap") return '<figure class="bsw"><div data-sw="' + esc(b.id) + '">' + swapInner(b) + '</div>' + cap + '</figure>';
   /* 影片：先放封面，按播放才載入播放器（一篇很多影片時不會一次載入好幾個播放器） */
   if (b.t === "video") { const src = videoSrc(b); return src ? '<figure><div class="vid"><button class="vplay" data-a="vplay" data-src="' + esc(src) + '" data-title="' + esc(b.cap || "攻略影片") + '" aria-label="播放影片' + (b.cap ? "：" + esc(b.cap) : "") + (vRange(b) ? "（" + vRange(b) + "）" : "") + '">' + (b.src === "yt" ? '<img src="https://i.ytimg.com/vi/' + esc(b.vid) + '/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="vsrc">bilibili</span>') + '<span class="vbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>' + (vRange(b) ? '<span class="vt">' + vRange(b) + '</span>' : "") + '</button></div>' + (b.cap || vRange(b) ? '<figcaption>' + esc(b.cap || "") + (vRange(b) ? (b.cap ? "・" : "") + (vEnd(b) ? "片段 " + vRange(b) + (b.src === "bili" ? "（看到 " + fmtT(vEnd(b)) + " 就好）" : "") : vRange(b) + " 開始") : "") + '</figcaption>' : "") + '</figure>' : ""; }
@@ -573,15 +581,46 @@ async function swapScene(b) {
   if (r.mv) steps.push(step(r.at, r.mv[0] + " 和 " + r.mv[1] + " 交換", "示意：以東側安全為例"));
   return xpEncode({ nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 1 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: "/arena/e11.svg" }, steps });
 }
+/* 罪壤斷連線小工具：依序點 4 個被連線的人、設定每條火／雷 → 每個人去哪＋完整站位圖 */
+const fofSt = {};
+const NUMS = ["①", "②", "③", "④"];
+function fofOf(id) { return fofSt[id] || (fofSt[id] = { picks: [], els: ["thunder", "thunder", "thunder", "thunder"] }); }
+function fofInner(b) {
+  const f = fofOf(b.id);
+  let h = '<p class="hint">依序點被連線的 4 個人（①→④），再點一次取消：</p><div class="pk" role="group" aria-label="被連線的人">' + SLOTS.map(k => { const i = f.picks.indexOf(k); return '<button type="button" data-a="fofpk" data-b="' + esc(b.id) + '" data-k="' + k + '" aria-pressed="' + (i >= 0) + '" style="background:' + ROLE_C[k] + '">' + k + '<span class="no">' + (i >= 0 ? NUMS[i] : "") + '</span></button>'; }).join("") + '</div>';
+  h += '<div class="fel" role="group" aria-label="每條線的屬性">' + NUMS.map((n, i) => '<button type="button" data-a="fofel" data-b="' + esc(b.id) + '" data-i="' + i + '" class="' + f.els[i] + '" aria-label="第 ' + (i + 1) + ' 條線：' + (f.els[i] === "fire" ? "火" : "雷") + '，按一下切換">' + n + ' ' + (f.els[i] === "fire" ? "火" : "雷") + '</button>').join("") + '<button type="button" class="btn" data-a="fofrnd" data-b="' + esc(b.id) + '">隨機出題</button></div>';
+  return h + '<div class="res" aria-live="polite">' + fofRes(b) + '</div><div class="xpm" data-xpfof="' + esc(b.id) + '"></div>';
+}
+function fofRes(b) {
+  const f = fofOf(b.id), I = k => GICON[k] || esc(k);
+  if (f.picks.length < 4) return '<span class="hint">還要再點 ' + (4 - f.picks.length) + ' 位。</span>';
+  const pl = fofPlan(f.picks, b.prio), E = i => (f.els[i] === "fire" ? "火" : "雷");
+  return '<b>西側（D）</b>：①' + I(f.picks[0]) + '（' + E(0) + '）貼王、③' + I(f.picks[2]) + '（' + E(2) + '）在外側；補位 ' + I(pl.west.north) + ' 北、' + I(pl.west.south) + ' 南'
+    + '<br><b>東側（B）</b>：②' + I(f.picks[1]) + '（' + E(1) + '）貼王、④' + I(f.picks[3]) + '（' + E(3) + '）在外側；補位 ' + I(pl.east.north) + ' 北、' + I(pl.east.south) + ' 南';
+}
+function fofRefresh(b) {
+  const fig = document.querySelector('[data-fof="' + CSS.escape(b.id) + '"]'); if (!fig) return;
+  const f = fofOf(b.id);
+  fig.querySelectorAll(".pk [data-k]").forEach(x => { const i = f.picks.indexOf(x.dataset.k); x.setAttribute("aria-pressed", String(i >= 0)); x.querySelector(".no").textContent = i >= 0 ? NUMS[i] : ""; });
+  fig.querySelectorAll(".fel [data-i]").forEach(x => { const i = +x.dataset.i, e = f.els[i]; x.className = e; x.textContent = NUMS[i] + " " + (e === "fire" ? "火" : "雷"); x.setAttribute("aria-label", "第 " + (i + 1) + " 條線：" + (e === "fire" ? "火" : "雷") + "，按一下切換"); });
+  fig.querySelector(".res").innerHTML = fofRes(b);
+  const el = fig.querySelector("[data-xpfof]"); if (el) mountFof(el, b);
+}
+async function mountFof(el, b) {
+  const f = fofOf(b.id);
+  if (f.picks.length < 4) { el._tok = (el._tok || 0) + 1; el.innerHTML = ""; return; }
+  return mountScene(el, "fof:" + b.id, f.picks.join(",") + "|" + f.els.join(","), fofScene(f.picks, f.els, b.prio), "示意");
+}
 /* 換圖時先在隱藏的新框裡畫好，再換掉舊的：高度不會先縮掉（畫面不會跳），連點也不會被慢的舊圖蓋過 */
-async function mountSwap(el, b) {
+async function mountSwap(el, b) { return mountScene(el, "sw:" + b.id, (swapPick[b.id] || []).join(","), null, "示意", () => swapScene(b)); }
+async function mountScene(el, key, sig, sc, label, mk) {
   const tok = (el._tok || 0) + 1; el._tok = tok;
-  const url = await swapScene(b), key = "sw:" + b.id, picks = (swapPick[b.id] || []).join(",");
+  const url = mk ? await mk() : await xpEncode(sc);
   if (el._tok !== tok) return;
   const s = xpState[key] || (xpState[key] = { v: 0, i: 0, mine: false });
-  if (s.p !== picks) { s.p = picks; s.i = 0; }
+  if (s.p !== sig) { s.p = sig; s.i = 0; }
   const c = document.createElement("div"); c.hidden = true; el.appendChild(c);
-  xpMount(c, [{ label: "示意", url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
+  xpMount(c, [{ label, url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
   for (let t = 0; t < 150 && !c.querySelector("svg"); t++) await new Promise(r => setTimeout(r, 20));
   if (el._tok !== tok || !c.querySelector("svg")) { c.remove(); return; }
   [...el.children].forEach(x => { if (x !== c) x.remove(); }); c.hidden = false;
@@ -592,6 +631,7 @@ function mountAll() {
   const g = curGuide(); if (!g) return;
   const bs = editing && draft ? draft.blocks : cleanBlocks(g.blocks);
   document.querySelectorAll("[data-xp]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xp); if (!b) return; const xs = xpEntries(b); if (xs.length) mountOne(el, b.id, xs); });
+  document.querySelectorAll("[data-xpfof]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpfof); if (b && b.t === "fof") mountFof(el, b); });
   document.querySelectorAll("[data-xpsw]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpsw); if (b && b.t === "swap") mountSwap(el, b); });
   document.querySelectorAll("[data-xpr]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpr); if (!b) return; const xs = rowXp(b.row); if (!xs.length) return; mountOne(el, b.id, xs, Math.min(b.v || 0, xs.length - 1)); });
 }
@@ -607,7 +647,7 @@ function mountOne(el, key, entries, v0) {
 }
 
 /* ===== 編輯 ===== */
-const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具" };
+const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具" };
 function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
@@ -626,6 +666,7 @@ function editHTML(g) {
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
     if ((b.t === "xp" || b.t === "xpref")) h += '<div class="row"><label class="hint"><input type="checkbox" data-bf="side" data-b="' + esc(b.id) + '"' + (b.side ? " checked" : "") + '> 桌機時固定在右邊，和下面的區塊並排</label><label class="hint">並排<input class="f" style="width:64px;display:inline-block;margin:0 4px" inputmode="numeric" data-bf="n" data-b="' + esc(b.id) + '" value="' + esc(b.n || "") + '" placeholder="到下個小標題">個區塊</label></div>';
+    if (b.t === "fof") h += '<p class="hint">罪壤斷連線小工具（優先級 ' + b.prio.join(" ") + '）。設定只能用匯入修改。</p>';
     if (b.t === "swap") h += '<p class="hint">換組小工具：' + b.gs.map(g => esc(g.n) + "（" + g.m.join(">") + "，換 " + g.sw + "）").join("、") + '。設定只能用匯入修改。</p>';
     else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始"></label><label class="hint">到<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="e" data-b="' + esc(b.id) + '" value="' + (vEnd(b) ? fmtT(vEnd(b)) : "") + '" placeholder="結尾" inputmode="numeric" aria-label="到幾分幾秒結束（可不填）"></label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
     h += '</div>';
@@ -747,6 +788,14 @@ async function onClick(e) {
     if (!stuck && (r.top < 60 || r.bottom > innerHeight)) fig.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     fig.classList.remove("flash"); void fig.offsetWidth; fig.classList.add("flash");
     return;
+  }
+  if (a === "fofpk" || a === "fofel" || a === "fofrnd") {
+    const id = b.dataset.b, g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id); if (!blk) return;
+    const f = fofOf(id);
+    if (a === "fofpk") { const k = b.dataset.k; f.picks = f.picks.includes(k) ? f.picks.filter(x => x !== k) : f.picks.length < 4 ? [...f.picks, k] : f.picks; }
+    else if (a === "fofel") { const i = +b.dataset.i; f.els[i] = f.els[i] === "fire" ? "thunder" : "fire"; }
+    else { const pool = SLOTS.slice(); f.picks = []; while (f.picks.length < 4) f.picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); f.els = f.els.map(() => Math.random() < .5 ? "fire" : "thunder"); }
+    fofRefresh(blk); return;
   }
   if (a === "swpk") {
     const id = b.dataset.b, k = b.dataset.k, cur = (swapPick[id] || []).filter(x => x !== k);
