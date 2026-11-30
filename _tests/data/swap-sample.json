@@ -1,0 +1,1 @@
+{"type": "guide-article", "v": 1, "title": "換組", "blocks": [{"t": "swap", "gs": [{"n": "TH 組", "m": ["MT", "ST", "H1", "H2"], "sw": "D1", "at": ["MT", "ST", "H1", "H2"]}, {"n": "DPS 組", "m": ["D1", "D2", "D3", "D4"], "sw": "MT", "at": ["D3", "D2", "D4", "D1"]}], "cap": "換組"}]}
