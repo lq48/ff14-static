@@ -34,6 +34,11 @@ function captions(sc, step) {
   out.sort((a, b) => b.y - a.y);
   return out.map(x => x.t).filter(Boolean);
 }
+/* 步驟按鈕：上面是第幾步，有時間的話下面小字標時間 */
+export function stepHTML(sc, i) {
+  const c = captions(sc, sc.steps[i] || {}), m = (c[0] || "").match(/^(\d{1,2}:\d{2})/);
+  return '<b>' + (i + 1) + '</b>' + (m ? '<small>' + m[1] + '</small>' : "");
+}
 export function stepLabel(sc, i) {
   const c = captions(sc, sc.steps[i] || {}), m = (c[0] || "").match(/^(\d{1,2}:\d{2})/);
   return m ? m[1] : "第 " + (i + 1) + " 步";
@@ -206,14 +211,8 @@ function spread(P, prev) {
   });
   return pos;
 }
-/* 兩點之間的路徑：都離中心夠遠就繞著中心走弧線（像繞王走位），否則直線 */
+/* 兩點之間的路徑：直線（實際走位多半走直線） */
 function lerp(a, b, t) {
-  const ra = Math.hypot(a[0], a[1]), rb = Math.hypot(b[0], b[1]);
-  if (ra > 40 && rb > 40) {
-    const aa = Math.atan2(a[1], a[0]); let d = Math.atan2(b[1], b[0]) - aa;
-    while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    if (Math.abs(d) < 2.2) { const an = aa + d * t, r = ra + (rb - ra) * t; return [r * Math.cos(an), r * Math.sin(an)]; }
-  }
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 /* 軌跡：上一步位置 → 這一步位置的細虛線，起點留一個淡淡的小點 */
@@ -253,7 +252,8 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-cap small{display:block;font-weight:400;color:var(--muted,#666);font-size:13.5px}
 .xpv-nav{display:flex;gap:4px;align-items:center}
 .xpv-nav .xpv-steps{display:flex;gap:4px;flex:1;min-width:0}
-.xpv-nav .xpv-steps button{flex:1;min-width:0;min-height:40px;border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:10px;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted,#666);cursor:pointer;font-variant-numeric:tabular-nums;padding:0 2px;overflow:hidden;white-space:nowrap}
+.xpv-nav .xpv-steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1;flex:1;min-width:0;min-height:44px;border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:10px;font:inherit;font-size:13.5px;font-weight:700;color:var(--muted,#666);cursor:pointer;font-variant-numeric:tabular-nums;padding:0 2px;overflow:hidden;white-space:nowrap}
+.xpv-nav .xpv-steps button b{font-size:15px}.xpv-nav .xpv-steps button small{font-size:10.5px;font-weight:600;opacity:.8}
 .xpv-nav .xpv-steps button[aria-current=step]{background:var(--ink,#222);border-color:var(--ink,#222);color:var(--surface,#fff)}
 .xpv-nav .xpv-play{display:grid;place-items:center}.xpv-nav .xpv-play[aria-pressed=true]{background:var(--ink,#222);color:var(--surface,#fff);border-color:var(--ink,#222)}
 .xpv-nav .xpv-arr{width:38px;min-height:40px;border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:10px;cursor:pointer;color:var(--ink,#222);font-size:18px;line-height:1;flex:none}
@@ -354,7 +354,7 @@ export function xpMount(el, entries, opts = {}) {
   function buildEdit() {
     const sc = st.sc, vb = viewBox(sc), n = sc.steps.length, caps = captions(sc, sc.steps[st.i]);
     let h = '<div class="xpv-edit"><div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g><g class="atts"></g></svg></div>';
-    h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '">' + esc(stepLabel(sc, k)) + '</button>').join("") + '</div></div></div>';
+    h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div></div>';
     h += '<div class="xpv-side"><p class="hint"><b>' + esc(entries[st.v].label || "站位圖") + '・第 ' + (st.i + 1) + ' 步</b><br>拖曳隊員或場地標記調整位置；靠近別人或自己前後步的位置會自動對齊（按住 Shift 不對齊）。選取隊員後也可以用方向鍵微調。</p>';
     h += '<label>這一步的標題<input data-xcap="0" maxlength="60" value="' + esc(caps[0] || "") + '" placeholder="例：0:17 第 2 下"></label>';
     h += '<label>補充說明<input data-xcap="1" maxlength="60" value="' + esc(caps[1] || "") + '"></label>';
@@ -381,7 +381,7 @@ export function xpMount(el, entries, opts = {}) {
     if (me) h += '<label class="xpv-me"><input type="checkbox" data-xme' + (st.mine ? " checked" : "") + '>只看我（' + esc(me) + '）</label>';
     h += '</div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="img" aria-label="站位圖"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g></svg></div>';
     h += '<p class="xpv-cap" aria-live="polite"></p>';
-    if (n > 1) h += '<div class="xpv-nav"><button type="button" class="xpv-arr xpv-play" data-xp aria-label="自動播放">' + PLAY + '</button><button type="button" class="xpv-arr" data-xs="-1" aria-label="上一步">‹</button><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '">' + esc(stepLabel(sc, k)) + '</button>').join("") + '</div><button type="button" class="xpv-arr" data-xs="1" aria-label="下一步">›</button></div>';
+    if (n > 1) h += '<div class="xpv-nav"><button type="button" class="xpv-arr xpv-play" data-xp aria-label="自動播放">' + PLAY + '</button><button type="button" class="xpv-arr" data-xs="-1" aria-label="上一步">‹</button><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div><button type="button" class="xpv-arr" data-xs="1" aria-label="下一步">›</button></div>';
     h += '<div class="xpv-foot"><span>' + (un.length ? "有部分內容這裡沒畫出來，" : "") + (opts.onEdit && typeof matchMedia === "function" && matchMedia("(pointer:fine)").matches && innerWidth >= 900 ? '<button type="button" class="xpv-edbtn" data-xedit>調整站位</button>' : "") + '</span><a href="' + esc(entries[st.v].url) + '" target="_blank" rel="noopener noreferrer">在 xivplan 開啟</a></div>';
     cancelAnimationFrame(st.raf); el.innerHTML = h; st.me = me; st.tok = new Map(); st.pos = new Map();
     draw(true);
@@ -523,7 +523,7 @@ export function xpMount(el, entries, opts = {}) {
     const t = e.target; if (!opts.edit || t.dataset.xcap == null) return;
     if (!t.dataset.snapped) { snap(); t.dataset.snapped = "1"; }
     setCaption(st.sc, st.sc.steps[st.i], +t.dataset.xcap, t.value);
-    const b = el.querySelectorAll("[data-xi]")[st.i]; if (b) b.textContent = stepLabel(st.sc, st.i);
+    const b = el.querySelectorAll("[data-xi]")[st.i]; if (b) b.innerHTML = stepHTML(st.sc, st.i);
     const u = el.querySelector('[data-xe="undo"]'); if (u) u.disabled = !st.undo.length;
   }
   /* 自動播放：每步停 1.8 秒，最後一步多停一下再從頭 */
