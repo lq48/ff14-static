@@ -524,14 +524,17 @@ function blockView(b) {
 const swapPick = {};
 const ROLE_C = { MT: "#3E6690", ST: "#3E6690", H1: "#2F6B4E", H2: "#2F6B4E", D1: "#A8402B", D2: "#A8402B", D3: "#A8402B", D4: "#A8402B" };
 function swapInner(b) {
+  const picks = swapPick[b.id] || [];
+  const h = '<p class="hint">點選兩位被連線的人：</p><div class="pk" role="group" aria-label="被連線的人">' + SLOTS.map(k => '<button type="button" data-a="swpk" data-b="' + esc(b.id) + '" data-k="' + k + '" aria-pressed="' + picks.includes(k) + '" style="background:' + ROLE_C[k] + '">' + k + '</button>').join("") + '</div>';
+  return h + '<div class="res" aria-live="polite">' + swapRes(b) + '</div><div class="xpm" data-xpsw="' + esc(b.id) + '"></div>';
+}
+function swapRes(b) {
   const picks = swapPick[b.id] || [], gs = b.gs, r = swapResult(gs, picks), I = k => GICON[k] || esc(k);
-  let h = '<p class="hint">點選兩位被連線的人：</p><div class="pk" role="group" aria-label="被連線的人">' + SLOTS.map(k => '<button type="button" data-a="swpk" data-b="' + esc(b.id) + '" data-k="' + k + '" aria-pressed="' + picks.includes(k) + '" style="background:' + ROLE_C[k] + '">' + k + '</button>').join("") + '</div>';
-  h += '<div class="res" aria-live="polite">';
+  let h = "";
   if (picks.length < 2) h += '<span class="hint">還要再選 ' + (2 - picks.length) + ' 位。</span>';
   else if (!r.mv) h += I(picks[0]) + ' ' + I(picks[1]) + ' 不同組，<b>不用換</b>。';
   else h += I(picks[0]) + ' ' + I(picks[1]) + ' 都在 ' + esc(gs[r.gi].n) + ' → ' + I(r.mv[0]) + ' 和 ' + I(r.mv[1]) + ' <b>交換</b>。';
-  h += '<br>' + gs.map((g, i) => esc(g.n) + '：' + r.at[i].map(k => picks.includes(k) ? '<b>' + I(k) + '</b>' : I(k)).join(" ")).join("<br>") + '</div>';
-  return h + '<div class="xpm" data-xpsw="' + esc(b.id) + '"></div>';
+  return h + '<br>' + gs.map((g, i) => esc(g.n) + '：' + r.at[i].map(k => picks.includes(k) ? '<b>' + I(k) + '</b>' : I(k)).join(" ")).join("<br>");
 }
 /* 示意站位圖：兩組 2×2，連線從場地西南、東南拉到被點名的人；要換的話第 2 步換位置 */
 async function swapScene(b) {
@@ -555,11 +558,18 @@ async function swapScene(b) {
   if (r.mv) steps.push(step(r.at, r.mv[0] + " 和 " + r.mv[1] + " 交換", "示意：以東側安全為例"));
   return xpEncode({ nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 1 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: "/arena/e11.svg" }, steps });
 }
+/* 換圖時先在隱藏的新框裡畫好，再換掉舊的：高度不會先縮掉（畫面不會跳），連點也不會被慢的舊圖蓋過 */
 async function mountSwap(el, b) {
+  const tok = (el._tok || 0) + 1; el._tok = tok;
   const url = await swapScene(b), key = "sw:" + b.id, picks = (swapPick[b.id] || []).join(",");
+  if (el._tok !== tok) return;
   const s = xpState[key] || (xpState[key] = { v: 0, i: 0, mine: false });
   if (s.p !== picks) { s.p = picks; s.i = 0; }
-  xpMount(el, [{ label: "示意", url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
+  const c = document.createElement("div"); c.hidden = true; el.appendChild(c);
+  xpMount(c, [{ label: "示意", url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
+  for (let t = 0; t < 150 && !c.querySelector("svg"); t++) await new Promise(r => setTimeout(r, 20));
+  if (el._tok !== tok || !c.querySelector("svg")) { c.remove(); return; }
+  [...el.children].forEach(x => { if (x !== c) x.remove(); }); c.hidden = false;
 }
 /* 站位圖播放器：重畫時保留步驟 */
 const xpState = {};
@@ -721,7 +731,12 @@ async function onClick(e) {
     const id = b.dataset.b, k = b.dataset.k, cur = (swapPick[id] || []).filter(x => x !== k);
     swapPick[id] = cur.length === (swapPick[id] || []).length ? [...cur, k].slice(-2) : cur;
     const g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id), fig = document.querySelector('[data-sw="' + CSS.escape(id) + '"]');
-    if (blk && fig) { fig.innerHTML = swapInner(blk); const el = fig.querySelector("[data-xpsw]"); if (el) mountSwap(el, blk); const nb = fig.querySelector('.pk [data-k="' + k + '"]'); if (nb) nb.focus(); }
+    if (blk && fig) {
+      /* 只更新按鈕狀態和結果文字，不整塊重畫（整塊重畫會讓高度瞬間縮掉、畫面往上跳） */
+      fig.querySelectorAll(".pk [data-k]").forEach(x => x.setAttribute("aria-pressed", String((swapPick[id] || []).includes(x.dataset.k))));
+      const res = fig.querySelector(".res"); if (res) res.innerHTML = swapRes(blk);
+      const el = fig.querySelector("[data-xpsw]"); if (el) mountSwap(el, blk);
+    }
     return;
   }
   if (a === "newg") newGuide();
