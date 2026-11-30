@@ -75,6 +75,14 @@ select.f{width:auto;max-width:100%}
 .toc .sorthint{font-size:12px;color:var(--muted);margin:6px 6px 0}
 main{padding:18px 24px 80px;min-width:0}
 .art{max-width:820px;margin:0 auto}
+.art.wide{max-width:1180px}
+.sg{display:flex;flex-direction:column;gap:12px}
+.sg-f{order:-1}.sg-f .bxp{max-width:520px;scroll-margin-top:70px}
+@media (min-width:1150px){.sg{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:24px;align-items:start}.sg-f{order:0;position:sticky;top:72px}.sg-f .bxp{max-width:none;margin:0}}
+.stepl{display:inline-flex;align-items:center;gap:3px;border:0;border-radius:999px;padding:1px 9px 1px 7px;margin:0 2px;background:#3a2a22;color:#fff;font:inherit;font-size:.86em;font-weight:800;cursor:pointer;vertical-align:1px;white-space:nowrap}
+.stepl::before{content:"▶";font-size:.7em}
+.stepl:hover{background:var(--accent)}.stepl:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bxp.flash{animation:flash 1s}@keyframes flash{0%{box-shadow:0 0 0 4px #ffd23f}100%{box-shadow:0 0 0 0 transparent}}
 .art>h2{font-family:"Noto Serif TC",serif;font-size:26px;margin:0}
 .meta{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px;margin:6px 0 18px;flex-wrap:wrap}
 .meta .sp{flex:1}
@@ -221,6 +229,8 @@ function linkHref(t) {
   t = String(t || "").trim();
   let m = t.match(/^mit:([A-Za-z0-9_-]{1,40})$/);
   if (m) return { href: "mit.html?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did) + "&row=" + encodeURIComponent(m[1]), cls: "gl", kind: "mit", id: m[1] };
+  m = t.match(/^step:(\d{1,2})$/);
+  if (m && +m[1] >= 1) return { kind: "step", n: +m[1] };
   m = t.match(/^g:([A-Za-z0-9_-]{1,40})(?:#([A-Za-z0-9_-]{1,40}))?$/);
   if (m) return { href: "guide.html?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did) + "&g=" + encodeURIComponent(m[1]) + (m[2] ? "#b-" + m[2] : ""), cls: "gl", kind: "g", id: m[1], b: m[2] || "" };
   if (/^https:\/\/[^\s"<>]+$/i.test(t)) { const u = safeUrl(t); if (u && u !== "#") return { href: u, cls: "gl ext", kind: "ext", ext: true }; }
@@ -246,7 +256,7 @@ function rich(s) {
   while ((m = re.exec(s))) {
     out += iconize(esc(s.slice(i, m.index)));
     if (m[1] != null) out += "<b>" + iconize(esc(m[1])) + "</b>";
-    else { const L = linkHref(m[3]); out += L ? '<a class="' + L.cls + '" href="' + esc(L.href) + '"' + (L.ext ? ' target="_blank" rel="noopener noreferrer"' : "") + ">" + esc(m[2]) + "</a>" : esc(m[2]); }
+    else { const L = linkHref(m[3]); if (L && L.kind === "step") { out += '<button type="button" class="stepl" data-a="stepgo" data-n="' + L.n + '" aria-label="站位圖跳到第 ' + L.n + ' 步：' + esc(m[2]) + '">' + esc(m[2]) + '</button>'; } else out += L ? '<a class="' + L.cls + '" href="' + esc(L.href) + '"' + (L.ext ? ' target="_blank" rel="noopener noreferrer"' : "") + ">" + esc(m[2]) + "</a>" : esc(m[2]); }
     i = re.lastIndex;
   }
   return out + iconize(esc(s.slice(i)));
@@ -320,6 +330,12 @@ function swapResult(gs, picks) {
   at[gi][a] = partner; at[oi][b] = mover;
   return { at, mv: [mover, partner], gi };
 }
+/* 站位圖「固定在右邊」：桌機時和下面 n 個區塊並排（沒填＝到下一個小標題為止） */
+function sideOf(b) {
+  if (!b.side) return {};
+  const n = Math.floor(+b.n || 0);
+  return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
+}
 function cleanBlocks(bs) {
   return (Array.isArray(bs) ? bs : []).slice(0, LIM.blocks).filter(b => b && typeof b === "object" && typeof b.t === "string").map(b => {
     const id = MIT_ID.test(b.id || "") ? b.id : uid(), cap = String(b.cap || "").slice(0, LIM.cap);
@@ -327,8 +343,8 @@ function cleanBlocks(bs) {
     if (b.t === "p") return { id, t: "p", text: String(b.text || "").slice(0, LIM.text) };
     if (b.t === "ul") return { id, t: "ul", items: (Array.isArray(b.items) ? b.items : []).map(x => String(x || "").slice(0, 400)).filter(x => x.trim()).slice(0, LIM.items) };
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
-    if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap } : null; }
-    if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap } : null;
+    if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap, ...sideOf(b) } : null; }
+    if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap, ...sideOf(b) } : null;
     if (b.t === "swap") { const gs = swapGroups(b); return gs ? { id, t: "swap", gs, cap } : null; }
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
@@ -473,7 +489,18 @@ function viewHTML(g) {
   let h = '<article class="art"><h2>' + esc(g.title || "未命名") + '</h2><div class="meta"><span>' + esc(userName(g.by)) + ' 寫' + (g.updatedAt ? "・" + new Date(g.updatedAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " 更新" : "") + '</span><span class="sp"></span>' + (canEdit(g) ? '<button class="btn" data-a="edit">' + IC.edit + '編輯</button>' : "") + '</div>';
   h += blHTML(BL[""]);
   if (!bs.length) h += '<p class="hint">這篇還沒有內容。</p>';
-  bs.forEach(b => { h += blockView(b) + (b.t === "h" ? blHTML(BL[b.id]) : ""); });
+  const one = b => blockView(b) + (b.t === "h" ? blHTML(BL[b.id]) : "");
+  let wide = false;
+  for (let i = 0; i < bs.length; i++) {
+    const b = bs[i];
+    if ((b.t === "xp" || b.t === "xpref") && b.side) {
+      let j = i + 1; const end = b.n ? Math.min(bs.length, i + 1 + b.n) : bs.length;
+      while (j < end && !(b.n == null && bs[j].t === "h")) j++;
+      if (j > i + 1) { wide = true; h += '<div class="sg"><div class="sg-t">' + bs.slice(i + 1, j).map(one).join("") + '</div><div class="sg-f">' + one(b) + '</div></div>'; i = j - 1; continue; }
+    }
+    h += one(b);
+  }
+  if (wide) h = h.replace('<article class="art">', '<article class="art wide">');
   return h + '</article>';
 }
 function blockView(b) {
@@ -567,7 +594,8 @@ function editHTML(g) {
     } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><div class="alseg" role="group" aria-label="圖片位置">' + [["l", "靠左"], ["c", "置中"], ["r", "靠右"]].map(([k, t]) => '<button type="button" data-a="bal" data-b="' + esc(b.id) + '" data-v="' + k + '" aria-pressed="' + ((b.al || "c") === k) + '">' + t + '</button>').join("") + '</div><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
-    else if (b.t === "swap") h += '<p class="hint">換組小工具：' + b.gs.map(g => esc(g.n) + "（" + g.m.join(">") + "，換 " + g.sw + "）").join("、") + '。設定只能用匯入修改。</p>';
+    if ((b.t === "xp" || b.t === "xpref")) h += '<div class="row"><label class="hint"><input type="checkbox" data-bf="side" data-b="' + esc(b.id) + '"' + (b.side ? " checked" : "") + '> 桌機時固定在右邊，和下面的區塊並排</label><label class="hint">並排<input class="f" style="width:64px;display:inline-block;margin:0 4px" inputmode="numeric" data-bf="n" data-b="' + esc(b.id) + '" value="' + esc(b.n || "") + '" placeholder="到下個小標題">個區塊</label></div>';
+    if (b.t === "swap") h += '<p class="hint">換組小工具：' + b.gs.map(g => esc(g.n) + "（" + g.m.join(">") + "，換 " + g.sw + "）").join("、") + '。設定只能用匯入修改。</p>';
     else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始"></label><label class="hint">到<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="e" data-b="' + esc(b.id) + '" value="' + (vEnd(b) ? fmtT(vEnd(b)) : "") + '" placeholder="結尾" inputmode="numeric" aria-label="到幾分幾秒結束（可不填）"></label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
     h += '</div>';
   });
@@ -675,6 +703,20 @@ async function onClick(e) {
   const b = e.target.closest("[data-a],[data-g]"); if (!b) return;
   if (b.dataset.g != null && !b.dataset.a) { if (editing) { e.preventDefault(); toast("先儲存或取消編輯"); return; } e.preventDefault(); gid = b.dataset.g; history.replaceState(null, "", gHref(gid)); render(); const d = b.closest("details"); if (d) d.open = false; scrollTo(0, 0); return; }
   const a = b.dataset.a;
+  if (a === "stepgo") {
+    /* 跳到站位圖的第 n 步：同一組並排的那張；沒有的話用下面最近的一張，再沒有就用上面的 */
+    const sg = b.closest(".sg");
+    let fig = sg ? sg.querySelector(".sg-f .bxp") : null;
+    if (!fig) { const all = [...document.querySelectorAll(".art .bxp")]; fig = all.find(f => b.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) || all.reverse().find(f => b.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING) || null; }
+    if (!fig) { toast("這篇找不到站位圖"); return; }
+    const btn = fig.querySelector('.xpv-steps [data-xi="' + (+b.dataset.n - 1) + '"]');
+    if (!btn) { toast("站位圖沒有第 " + b.dataset.n + " 步"); return; }
+    btn.click();
+    const r = fig.getBoundingClientRect(), stuck = sg && getComputedStyle(fig.closest(".sg-f")).position === "sticky";
+    if (!stuck && (r.top < 60 || r.bottom > innerHeight)) fig.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    fig.classList.remove("flash"); void fig.offsetWidth; fig.classList.add("flash");
+    return;
+  }
   if (a === "swpk") {
     const id = b.dataset.b, k = b.dataset.k, cur = (swapPick[id] || []).filter(x => x !== k);
     swapPick[id] = cur.length === (swapPick[id] || []).length ? [...cur, k].slice(-2) : cur;
@@ -737,6 +779,8 @@ function onInput(e) {
     if (t.dataset.bf === "items") b.items = t.value.split("\n").slice(0, LIM.items);
     else if (t.dataset.bf === "s") b.s = parseT(t.value);
     else if (t.dataset.bf === "e") b.e = t.value.trim() ? parseT(t.value) : 0;
+    else if (t.dataset.bf === "side") { if (t.checked) b.side = true; else { delete b.side; delete b.n; } }
+    else if (t.dataset.bf === "n") { const n = Math.floor(+t.value); if (n >= 1 && n <= 40) b.n = n; else delete b.n; }
     else b[t.dataset.bf] = t.value;
     touch();
     if (b.t === "h") { const tc = document.querySelector('.toc a.sub[href="#b-' + CSS.escape(b.id) + '"]'); if (tc) tc.textContent = b.text; }
