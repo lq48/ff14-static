@@ -67,6 +67,12 @@ select.f{width:auto;max-width:100%}
 .toc a.sub{padding:4px 8px 4px 20px;font-size:13px;color:var(--muted)}
 .toc .newg{margin:12px 6px 0;width:calc(100% - 12px)}
 .tocm{display:none}
+.toc .tg{display:flex;align-items:center;gap:4px;padding:2px 2px 2px 0;border-radius:8px;font-size:14px;line-height:1.3}
+.toc .tg .tt{flex:1;min-width:0;overflow-wrap:anywhere}
+.toc .tg .ib{width:30px;height:30px}
+.toc .tg.dragging{opacity:.4}.toc .tg.dropb{box-shadow:0 -2px 0 var(--accent)}.toc .tg.dropa{box-shadow:0 2px 0 var(--accent)}
+.toc .sortbar{display:grid;gap:6px;margin:12px 6px 0}.toc .sortbar .btn{width:100%}
+.toc .sorthint{font-size:12px;color:var(--muted);margin:6px 6px 0}
 main{padding:18px 24px 80px;min-width:0}
 .art{max-width:820px;margin:0 auto}
 .art>h2{font-family:"Noto Serif TC",serif;font-size:26px;margin:0}
@@ -169,6 +175,7 @@ const qs = new URLSearchParams(location.search);
 const tid = qs.get("team") || "";
 let did = qs.get("duty") || "", gid = qs.get("g") || "";
 let me = null, isOwner = false, st = null, members = {}, users = {}, duties = [], dutyDoc = {}, guides = [], plans = {}, ready = { guides: false, duties: false };
+let sorting = false, gDrag = null;
 let editing = false, draft = null, dirty = false, saving = false, modal = null, toastT = null, guideErr = "", armT = null;
 const imgCache = {};
 const $ = s => document.querySelector(s);
@@ -367,6 +374,18 @@ function render() {
 function tocHTML(list, g) {
   if (!list.length) return '<p class="hint" style="padding:6px">還沒有文章</p>' + (canOwn() && did && !editing ? '<button class="btn newg" data-a="newg">' + IC.plus + '新增文章</button>' : "");
   let h = "", last = null;
+  if (sorting && canAll() && !editing) {
+    /* 調整順序：同一個階段裡拖曳或用 ↑↓（只有能編輯全部的人；存的是每篇的 order） */
+    h += '<p class="sorthint">拖曳或按 ↑↓ 調整順序，只能在同一個階段裡移動，改了就存。</p>';
+    list.forEach((x, i) => {
+      const sn = (stagesOf(did).find(s => s.id === x.stage) || {}).name || "其他";
+      if (sn !== last) { h += '<h5>' + esc(sn) + '</h5>'; last = sn; }
+      const sk = y => y.stage || "", up = i > 0 && sk(list[i - 1]) === sk(x), dn = i < list.length - 1 && sk(list[i + 1]) === sk(x);
+      h += '<div class="tg" data-tg="' + esc(x.id) + '" data-st="' + esc(x.stage || "") + '"><span class="dragh" draggable="true" data-gdrag="' + esc(x.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><span class="tt">' + esc(x.title || "未命名") + '</span>'
+        + '<button class="ib" data-a="gup" data-id="' + esc(x.id) + '" aria-label="上移「' + esc(x.title || "") + '」"' + (up ? "" : " disabled") + '>' + IC.up + '</button><button class="ib" data-a="gdn" data-id="' + esc(x.id) + '" aria-label="下移「' + esc(x.title || "") + '」"' + (dn ? "" : " disabled") + '>' + IC.down + '</button></div>';
+    });
+    return h + '<div class="sortbar"><button class="btn" data-a="sorttime">依標題時間排序</button><button class="btn primary" data-a="sortdone">完成</button></div>';
+  }
   list.forEach(x => {
     const sn = (stagesOf(did).find(s => s.id === x.stage) || {}).name || "其他";
     if (sn !== last) { h += '<h5>' + esc(sn) + '</h5>'; last = sn; }
@@ -374,6 +393,7 @@ function tocHTML(list, g) {
     h += '<a href="' + esc(gHref(x.id)) + '" data-g="' + esc(x.id) + '"' + (on ? ' class="on" aria-current="page"' : "") + '>' + esc(x.title || "未命名") + '</a>';
     if (on) ((editing && draft ? draft.blocks : x.blocks) || []).filter(b => b.t === "h" && String(b.text || "").trim()).forEach(b => { h += '<a class="sub" href="#b-' + esc(b.id) + '">' + esc(b.text) + '</a>'; });
   });
+  if (canAll() && !editing && list.length > 1) h += '<div class="sortbar"><button class="btn" data-a="sortg">調整順序</button></div>';
   return h;
 }
 const gHref = (id, b) => "guide.html?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did) + "&g=" + encodeURIComponent(id) + (b ? "#b-" + b : "");
@@ -390,6 +410,29 @@ function blHTML(ids) {
   return '<p class="bl">減傷軸連到這裡：' + rs.map(r => '<a class="gl" href="' + esc(linkHref("mit:" + r.id).href) + '">' + esc((r.t ? r.t + " " : "") + (r.mech || "")) + '</a>').join(" ") + '</p>';
 }
 const secs = t => { const m = String(t || "").match(/^(\d+):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+/* 標題裡的時間（例：「暴風破 0:56」→ 56 秒）；沒有就是 null */
+const tSec = t => { const m = String(t || "").match(/(?:^|[^\d:])(\d{1,2}):(\d{2})(?![\d:])/); return m ? +m[1] * 60 + +m[2] : null; };
+/* 新文章的 order：同階段裡依標題時間插到對的位置；沒有時間就排最後 */
+function orderFor(stage, title) {
+  const all = myGuides(), max = all.reduce((m, x) => Math.max(m, +x.order || 0), 0), T = tSec(title);
+  if (T == null) return max + 1;
+  const same = all.filter(x => (x.stage || "") === (stage || "")), k = same.findIndex(x => { const t = tSec(x.title); return t == null || t > T; });
+  if (k < 0) return max + 1;
+  const nx = +same[k].order || 0;
+  return k === 0 ? nx - 1 : ((+same[k - 1].order || 0) + nx) / 2;
+}
+/* 依目前畫面順序重新編號，只寫有變的那幾篇 */
+async function saveOrder(list) {
+  const ch = []; list.forEach((g, i) => { if ((+g.order || 0) !== i + 1) ch.push([g, i + 1]); });
+  if (!ch.length) { render(); return; }
+  const old = ch.map(([g]) => [g, g.order]); ch.forEach(([g, o]) => { g.order = o; }); render();
+  try { for (const [g, o] of ch) await setDoc(gRef(g.id), { order: o }, { merge: true }); toast("已更新順序"); }
+  catch (er) { console.error(er); old.forEach(([g, o]) => { g.order = o; }); render(); toast("順序儲存失敗：" + (er.code || er.message)); }
+}
+function moveGuide(id, to) {
+  const list = myGuides(), i = list.findIndex(x => x.id === id), j = to; if (i < 0 || j < 0 || j >= list.length || (list[j].stage || "") !== (list[i].stage || "")) return;
+  const [g] = list.splice(i, 1); list.splice(j, 0, g); saveOrder(list);
+}
 function viewHTML(g) {
   const bs = cleanBlocks(g.blocks), BL = backlinks(g);
   let h = '<article class="art"><h2>' + esc(g.title || "未命名") + '</h2><div class="meta"><span>' + esc(userName(g.by)) + ' 寫' + (g.updatedAt ? "・" + new Date(g.updatedAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " 更新" : "") + '</span><span class="sp"></span>' + (canEdit(g) ? '<button class="btn" data-a="edit">' + IC.edit + '編輯</button>' : "") + '</div>';
@@ -535,7 +578,7 @@ async function doImport(mode) {
     const blocks = cleanBlocks(im.blocks.map(b => b && b.t === "img" && b.file ? { ...b, img: map[String(b.file)] } : b));
     const now = Date.now(), list = myGuides();
     const data = mode === "replace" ? { did: ex.did, stage: im.stage || ex.stage || "", title: im.title, order: +ex.order || 0, blocks, by: ex.by, createdAt: ex.createdAt || now, updatedAt: now, updatedBy: me.uid }
-      : { did, stage: im.stage, title: im.title, order: list.reduce((m, x) => Math.max(m, +x.order || 0), 0) + 1, blocks, by: me.uid, createdAt: now, updatedAt: now, updatedBy: me.uid };
+      : { did, stage: im.stage, title: im.title, order: orderFor(im.stage, im.title), blocks, by: me.uid, createdAt: now, updatedAt: now, updatedBy: me.uid };
     await setDoc(gRef(gidNew), data);
     guides = guides.filter(x => x.id !== gidNew).concat([{ id: gidNew, ...data }]);
     gid = gidNew; history.replaceState(null, "", gHref(gid)); closeModal(); render(); scrollTo(0, 0);
@@ -556,6 +599,15 @@ async function onClick(e) {
   const a = b.dataset.a;
   if (a === "newg") newGuide();
   else if (a === "imp") { if (!canOwn()) return; modal = { k: "imp" }; renderModal(); }
+  else if (a === "sortg") { if (!canAll() || editing) return; sorting = true; render(); }
+  else if (a === "sortdone") { sorting = false; render(); }
+  else if (a === "gup" || a === "gdn") { if (!canAll()) return; const i = myGuides().findIndex(x => x.id === b.dataset.id); moveGuide(b.dataset.id, i + (a === "gup" ? -1 : 1)); }
+  else if (a === "sorttime") {
+    if (!canAll()) return;
+    const list = myGuides(), out = [];
+    const sk = y => y.stage || ""; list.forEach(x => { if (!out.some(y => sk(y) === sk(x))) { const grp = list.filter(y => sk(y) === sk(x)), tm = grp.filter(y => tSec(y.title) != null).sort((p, q) => tSec(p.title) - tSec(q.title)); out.push(...tm, ...grp.filter(y => tSec(y.title) == null)); } });
+    saveOrder(out);
+  }
   else if (a === "impgo") { const t = ($("#impt") || {}).value || ""; if (!t.trim()) { toast("先選檔案或貼上內容"); return; } readImport(t); }
   else if (a === "impnew") { if (!modal.busy) doImport("new"); }
   else if (a === "imprep") { if (!modal.busy) doImport("replace"); }
@@ -633,6 +685,24 @@ document.addEventListener("drop", e => {
   if (rest.map(x => x.id).join() !== draft.blocks.map(x => x.id).join()) { draft.blocks = rest; touch(); }
   render();
 });
+/* 目錄排序拖曳（同階段） */
+function gDropTarget(y) {
+  const src = document.querySelector('.toc .tg[data-tg="' + CSS.escape(gDrag) + '"]'); if (!src) return null;
+  const els = [...document.querySelectorAll('.toc .tg[data-tg]')].filter(x => x.dataset.tg !== gDrag && x.dataset.st === src.dataset.st);
+  for (const el of els) { const r = el.getBoundingClientRect(); if (y < r.top + r.height / 2) return { el, before: true }; }
+  return els.length ? { el: els[els.length - 1], before: false } : null;
+}
+function gClear() { document.querySelectorAll(".toc .tg.dropb,.toc .tg.dropa").forEach(x => x.classList.remove("dropb", "dropa")); }
+document.addEventListener("dragstart", e => { const h = e.target.closest && e.target.closest("[data-gdrag]"); if (!h || !sorting) return; gDrag = h.dataset.gdrag; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", gDrag); } catch (er) { } const tg = h.closest(".tg"); if (tg) { e.dataTransfer.setDragImage(tg, 10, 10); setTimeout(() => tg.classList.add("dragging"), 0); } });
+document.addEventListener("dragover", e => { if (!gDrag) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; const t = gDropTarget(e.clientY); gClear(); if (t) t.el.classList.add(t.before ? "dropb" : "dropa"); });
+document.addEventListener("drop", e => {
+  if (!gDrag) return; e.preventDefault(); const t = gDropTarget(e.clientY); gClear(); const id = gDrag; gDrag = null;
+  if (!t || !canAll()) { render(); return; }
+  const list = myGuides(), g = list.find(x => x.id === id), rest = list.filter(x => x.id !== id), j = rest.findIndex(x => x.id === t.el.dataset.tg);
+  if (!g || j < 0) { render(); return; }
+  rest.splice(t.before ? j : j + 1, 0, g); saveOrder(rest);
+});
+document.addEventListener("dragend", () => { if (gDrag) { gDrag = null; gClear(); document.querySelectorAll(".toc .tg.dragging").forEach(x => x.classList.remove("dragging")); } });
 document.addEventListener("dragend", () => { if (dragId) { dragId = null; clearDrop(); document.querySelectorAll(".eb.dragging").forEach(x => x.classList.remove("dragging")); } });
 
 /* ===== 視窗 ===== */
