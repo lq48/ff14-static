@@ -338,7 +338,7 @@ import { JOBS as JOBS_ALL, jobIcon, safeUrl } from "./common.js?v=5";
 import { hpCheck, hpCfg, aoeOf, parseDmg, fmtN, AOE, ROLE_N, HP_DEF, CHAIN_DEF, TANK_MIT_DEF } from "./mit-hp.js?v=3";
 import { undoToast } from "./ui.js?v=1";
 import { xpIs } from "./xivplan.js?v=2";
-import { xpMount, xpThumb } from "./xp-render.js?v=10";
+import { xpMount, xpThumb } from "./xp-render.js?v=11";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -665,7 +665,7 @@ function renderGrid(){
     h+='<td class="ct">'+tt+'</td><td class="cm"><button class="mb" data-a="open" data-r="'+esc(r.id)+'"><span class="n">'+esc(r.mech||"")+'</span><span class="meta">';
     if(r.tag)h+='<span class="pill t-'+esc(r.tag)+'">'+esc(r.tag)+'</span>';if(r.ctag)h+='<span class="pill c">'+esc(r.ctag)+'</span>';
     {const nx=xpOf(p).length,nr=Object.keys(rnOf(p)).length,ng=gView()?glOf(p).filter(glInfo).length:0;
-    if(p.note||(p.imgs||[]).length||(p.links||[]).length||nx||nr||ng)h+='<span class="pill x pv" data-pv="'+esc(r.id)+'" title="看攻略">'+IC.map+[ng?"攻略":"",nx?"站位圖 "+xpOf(p).map(x=>esc(String(x.label||"").slice(0,8))).filter(Boolean).slice(0,3).join("・"):"",nr?"走法":"",p.note?"解法":"",(p.imgs||[]).length?"圖 "+p.imgs.length:"",(p.links||[]).length?"連結 "+p.links.length:""].filter(Boolean).join("・")+'</span>';}
+    if(p.note||(p.imgs||[]).length||(p.links||[]).length||nx||nr||ng)h+='<span class="pill x pv" data-pv="'+esc(r.id)+'" title="看攻略">'+IC.map+[ng?"攻略":"",nx?"站位圖 "+xpOf(p).map(x=>String(x.label||"").split("・")[0].slice(0,8)).filter((x,i,a)=>x&&a.indexOf(x)===i).slice(0,3).map(esc).join("・"):"",nr?"走法":"",p.note?"解法":"",(p.imgs||[]).length?"圖 "+p.imgs.length:"",(p.links||[]).length?"連結 "+p.links.length:""].filter(Boolean).join("・")+'</span>';}
     const hs=r.hits||[],sp=hitSpan(r);h+='</span>'+(hs.length&&!hpOn?'<span class="dm">'+hs.map(x=>dIco(x.dtype)+'<span>'+esc(x.dmg||(DTYPE[x.dtype]?DTYPE[x.dtype].n:""))+(+x.n>1?"×"+(+x.n):"")+'</span>').join('<span class="arr">→</span>')+(sp?'<span>（'+sp+' 秒內）</span>':'')+'</span>':'')+(r.desc?'<span class="desc">'+esc(r.desc)+'</span>':'')+'</button></td>'+hpCellsHTML(r,H);}
     const tb=T[r.id+"|B"]||{},tp=T[r.id+"|P"]||{};
     h+='<td class="cell first'+(caR?" ed":"")+(tb.act&&!tb.use&&tb.v==="120"?" act-b120":"")+'" '+(caR?'data-a="bcell" ':'')+'data-r="'+esc(r.id)+'" title="'+esc(p.burst?p.burst+" 爆發"+(ca?"（點一下切換）":""):tb.act&&tb.v==="120"?"120 爆發中，剩約 "+Math.round(tb.left)+" 秒":ca?"點一下標 120，再點變 60":"")+'">'+(p.burst?'<span class="bx b'+esc(p.burst)+'">'+esc(p.burst)+'</span>':'')+'</td>';

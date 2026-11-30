@@ -236,6 +236,7 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .xpv-seg{display:inline-flex;flex-wrap:wrap;max-width:100%;background:var(--surface2,#eee);border-radius:20px;padding:3px;gap:2px}
 .xpv-seg button{border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;min-height:36px;min-width:52px;padding:0 14px;white-space:nowrap;border-radius:999px;color:var(--muted,#666);cursor:pointer}
+.xpv-lv{display:grid;gap:6px;justify-items:start;min-width:0}
 .xpv-seg button[aria-pressed=true]{background:var(--surface,#fff);color:var(--ink,#222);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .xpv-me{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--muted,#666);cursor:pointer;min-height:36px}
 .xpv-me input{width:18px;height:18px;accent-color:#c9a400;margin:0}
@@ -326,6 +327,15 @@ function setCaption(sc, step, which, text) {
 }
 
 /* 掛上播放器。回傳 {destroy} */
+/* 版本標籤都寫成「A・B」且第一段至少兩種、每一種都有兩個以上 → 分兩層按鈕 */
+function levels(entries) {
+  if (entries.length < 4) return null;
+  const parts = entries.map(e => String(e.label || "").split("・"));
+  if (parts.some(p => p.length !== 2 || !p[0] || !p[1])) return null;
+  const tops = [...new Set(parts.map(p => p[0]))];
+  if (tops.length < 2 || tops.some(t => parts.filter(p => p[0] === t).length < 2)) return null;
+  return { tops, parts };
+}
 export function xpMount(el, entries, opts = {}) {
   css();
   const st = { v: Math.min(opts.v || 0, entries.length - 1), i: opts.i || 0, mine: opts.mine !== false, sc: null, owners: null, gen: 0 };
@@ -361,7 +371,13 @@ export function xpMount(el, entries, opts = {}) {
     const me = opts.me && slots.has(opts.me) ? opts.me : "";
     const un = xpUnsupported(sc);
     let h = '<div class="xpv-top">';
-    if (entries.length > 1) h += '<div class="xpv-seg" role="group" aria-label="版本">' + entries.map((e, k) => '<button type="button" data-xv="' + k + '" aria-pressed="' + (k === st.v) + '">' + esc(e.label || "站位圖") + '</button>').join("") + '</div>';
+    const lv = levels(entries);
+    if (lv) {
+      /* 兩層版本：標籤寫成「火・AC」→ 先選火／雷，再選安全區 */
+      const [a0, b0] = lv.parts[st.v];
+      h += '<div class="xpv-lv">' + '<div class="xpv-seg" role="group" aria-label="版本">' + lv.tops.map(t => { const k = lv.parts.findIndex(p => p[0] === t && p[1] === b0), k2 = k >= 0 ? k : lv.parts.findIndex(p => p[0] === t); return '<button type="button" data-xv="' + k2 + '" aria-pressed="' + (t === a0) + '">' + esc(t) + '</button>'; }).join("") + '</div>'
+        + '<div class="xpv-seg" role="group" aria-label="' + esc(a0) + ' 的版本">' + lv.parts.map((p, k) => p[0] === a0 ? '<button type="button" data-xv="' + k + '" aria-pressed="' + (k === st.v) + '">' + esc(p[1]) + '</button>' : "").join("") + '</div></div>';
+    } else if (entries.length > 1) h += '<div class="xpv-seg" role="group" aria-label="版本">' + entries.map((e, k) => '<button type="button" data-xv="' + k + '" aria-pressed="' + (k === st.v) + '">' + esc(e.label || "站位圖") + '</button>').join("") + '</div>';
     if (me) h += '<label class="xpv-me"><input type="checkbox" data-xme' + (st.mine ? " checked" : "") + '>只看我（' + esc(me) + '）</label>';
     h += '</div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="img" aria-label="站位圖"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g></svg></div>';
     h += '<p class="xpv-cap" aria-live="polite"></p>';
