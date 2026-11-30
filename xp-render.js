@@ -118,6 +118,13 @@ function zone(o) {
   return "";
 }
 function arrowSVG(o, mine) {
+  /* 粗箭頭（寬度 16 以上）：半透明色塊，用來表示擊退、推動等範圍效果 */
+  if (!mine && num(o.width, 0) >= 16) {
+    const x = num(o.x), y = -num(o.y), L = Math.max(10, num(o.length, 40)), b = num(o.rotation), w = num(o.width), hd = Math.min(L * .45, w * 1.1);
+    const [ux, uy] = dir(b, 1), px = -uy, py = ux, P = (d, s) => [(x + ux * d + px * s).toFixed(1), (y + uy * d + py * s).toFixed(1)].join(" ");
+    const c = col(o.color, "#ffd23f");
+    return `<path class="xa big" d="M${P(0, w / 2)}L${P(L - hd, w / 2)}L${P(L - hd, w)}L${P(L, 0)}L${P(L - hd, -w)}L${P(L - hd, -w / 2)}L${P(0, -w / 2)}Z" fill="${c}" fill-opacity="${Math.min(.6, op(o)).toFixed(2)}" stroke="${c}" stroke-opacity=".9" stroke-width="2" stroke-linejoin="round"/>`;
+  }
   /* 箭頭終點通常就是隊員現在的位置，會被圖示蓋住：終點縮到圖示邊緣；自己的箭頭起點畫一個虛線圈（上一步站的地方） */
   const x = num(o.x), y = -num(o.y), L0 = Math.max(4, num(o.length, 40)), b = num(o.rotation), L = L0 > 40 ? L0 - 23 : L0;
   const [dx, dy] = dir(b, L), w = mine ? 5 : 3.5, c = mine ? ME_RING : col(o.color, "#ffffff"), hd = w * 2.6;
@@ -176,12 +183,28 @@ export function xpUnsupported(sc) {
   return [...s];
 }
 
-/* 一個步驟的「靜態層」：範圍、標記、王、箭頭、場內文字（隊員另外畫，才能做移動動畫） */
-function layerSVG(sc, i, me, owners) {
-  const st = sc.steps[i] || { objects: [] }, objs = st.objects || [];
+/* 連線：終點落在某個隊員身上的「線」→ 當成連線，畫成一條細線，隊員移動時跟著走 */
+function tethersOf(step) {
+  const P = [...partyOf(step).entries()], out = [];
+  (step.objects || []).forEach(o => {
+    if (!o || o.type !== "line") return;
+    const r = num(o.rotation) * Math.PI / 180, L = num(o.length, 100), ex = num(o.x) + L * Math.sin(r), ey = num(o.y) + L * Math.cos(r);
+    let best = null, bd = 24; P.forEach(([k, p]) => { const d = Math.hypot(num(p.x) - ex, num(p.y) - ey); if (d < bd) { bd = d; best = k; } });
+    if (best) out.push({ o, k: best });
+  });
+  return out;
+}
+function tetherSVG(o, k, to) {
+  const w = Math.max(1.5, Math.min(4, num(o.width, 3)));
+  return `<line class="tl" data-k="${esc(k)}" x1="${num(o.x)}" y1="${-num(o.y)}" x2="${to[0].toFixed(1)}" y2="${to[1].toFixed(1)}" stroke="${col(o.color, "#ffd23f")}" stroke-width="${w}" stroke-linecap="round" opacity="${Math.max(.6, op(o))}"/>`;
+}
+/* 一個步驟的「靜態層」：範圍、標記、王、箭頭、場內文字（隊員另外畫，才能做移動動畫）；live＝連線另外畫（會跟著動） */
+function layerSVG(sc, i, me, owners, live) {
+  const st = sc.steps[i] || { objects: [] }, objs = st.objects || [], T = tethersOf(st), TO = new Set(T.map(t => t.o)), P = partyOf(st);
   let z = "", mk = "", en = "", ar = "", tx = "";
+  if (!live) T.forEach(t => { const p = P.get(t.k); z += tetherSVG(t.o, t.k, [num(p.x), -num(p.y)]); });
   objs.forEach(o => {
-    if (!o) return;
+    if (!o || TO.has(o)) return;
     if (o.type === "circle" && o.hollow && /^#ffe14a$/i.test(o.color || "")) return; // 舊版「只看自己」連結裡的黃圈：交給播放器畫
     if (["circle", "cone", "donut", "rect", "line"].includes(o.type)) z += zone(o);
     else if (o.type === "marker") mk += markerSVG(o);
@@ -393,9 +416,10 @@ export function xpMount(el, entries, opts = {}) {
     cancelAnimationFrame(st.raf);
     if (!moves.length) return;
     const t0 = performance.now(), D = 900, ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const TL = new Map(); el.querySelectorAll(".teth .tl").forEach(l => { const a = TL.get(l.dataset.k) || []; a.push(l); TL.set(l.dataset.k, a); });
     const frame = now => {
       const t = Math.min(1, (now - t0) / D), e = ease(t);
-      moves.forEach(([k, g, a, b]) => { const p = lerp(a, b, e); place(g, p); st.pos.set(k, p); });
+      moves.forEach(([k, g, a, b]) => { const p = lerp(a, b, e); place(g, p); st.pos.set(k, p); (TL.get(k) || []).forEach(l => { l.setAttribute("x2", p[0].toFixed(1)); l.setAttribute("y2", p[1].toFixed(1)); }); });
       if (t < 1) st.raf = requestAnimationFrame(frame);
     };
     st.raf = requestAnimationFrame(frame);
@@ -404,7 +428,7 @@ export function xpMount(el, entries, opts = {}) {
     const sc = st.sc, step = sc.steps[st.i], me = st.mine && !opts.edit ? st.me : "", svg = el.querySelector(".xpv-stage svg");
     if (opts.edit) first = true;
     const lay = svg.querySelector(".lay"), nl = document.createElementNS(NS, "g");
-    nl.setAttribute("class", "lay"); nl.innerHTML = layerSVG(sc, st.i, me, st.owners); lay.replaceWith(nl);
+    nl.setAttribute("class", "lay"); nl.innerHTML = layerSVG(sc, st.i, me, st.owners, true); lay.replaceWith(nl);
     const pty = svg.querySelector(".pty"), P = partyOf(step), XY = spread(P, st.i > 0 ? partyOf(sc.steps[st.i - 1]) : null), seen = new Set(), moves = [];
     /* 軌跡：和上一步比，有移動的人畫細虛線；只看我時只畫自己的 */
     let tr = "";
@@ -430,6 +454,8 @@ export function xpMount(el, entries, opts = {}) {
       g.setAttribute("aria-label", slot || "");
     });
     st.tok.forEach((g, k) => { if (!seen.has(k)) g.style.opacity = 0; });
+    let tg = svg.querySelector(".teth"); if (!tg) { tg = document.createElementNS(NS, "g"); tg.setAttribute("class", "teth"); pty.before(tg); }
+    tg.innerHTML = tethersOf(step).map(t => { const p = st.pos.get(t.k) || XY.get(t.k); return p ? tetherSVG(t.o, t.k, p) : ""; }).join("");
     animate(moves);
     if (opts.edit) drawAtts(svg, step);
     const c = captions(sc, step), cap = el.querySelector(".xpv-cap");
