@@ -92,6 +92,13 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .bimg img{display:block;max-width:100%;max-height:520px;width:auto;height:auto;margin:0 auto;border-radius:12px;cursor:zoom-in}
 .bimg .ld{display:block;height:160px;border-radius:12px;background:var(--surface2)}
 .bxp{max-width:520px;margin:0 auto 16px}
+.bsw{max-width:520px;margin:0 auto 16px;padding:14px;border-radius:16px;background:var(--surface2)}
+.bsw .pk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
+.bsw .pk button{min-height:40px;border-radius:10px;border:2px solid transparent;background:var(--surface,#fff);font-weight:800;font-size:15px;color:#fff;cursor:pointer}
+.bsw .pk button[aria-pressed=true]{border-color:#ffd23f;box-shadow:0 0 0 2px #0d1220 inset;outline:3px solid #ffd23f;outline-offset:1px}
+.bsw .pk button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bsw .res{font-size:15px;line-height:1.7;margin-bottom:8px}.bsw .res .gi{vertical-align:-3px}
+.bsw .hint{margin:0}
 .bxp .ref{font-size:13px;margin-top:4px;text-align:center}
 .vid{position:relative;max-width:680px;margin:0 auto;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
 .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -157,7 +164,7 @@ import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=2";
 import { safeUrl } from "./common.js?v=5";
 import { xpIs, xpEncode } from "./xivplan.js?v=2";
-import { xpMount } from "./xp-render.js?v=13";
+import { xpMount } from "./xp-render.js?v=14";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -286,6 +293,33 @@ function xpEntries(b) {
   const xs = Array.isArray(b.xs) ? b.xs : (b.url ? [{ label: "站位圖", url: b.url }] : []);
   return xs.filter(x => x && xpIs(x.url)).slice(0, 8).map(x => ({ label: String(x.label || "站位圖").slice(0, 12), url: x.url }));
 }
+/* 換組小工具：兩組，每組 4 人（m＝換出去的順位，前面的先換；sw＝要和另一組的誰換；at＝示意圖 2×2 的位置順序） */
+const SLOTS = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
+function swapGroups(b) {
+  const gs = Array.isArray(b.gs) ? b.gs.slice(0, 2) : [];
+  if (gs.length !== 2) return null;
+  const out = gs.map(g => ({ n: String((g && g.n) || "").slice(0, 12), m: (Array.isArray(g && g.m) ? g.m : []).map(String), sw: String((g && g.sw) || ""), at: (Array.isArray(g && g.at) ? g.at : []).map(String) }));
+  const all = out.flatMap(g => g.m);
+  if (new Set(all).size !== 8 || all.some(x => !SLOTS.includes(x))) return null;
+  for (let i = 0; i < 2; i++) {
+    const g = out[i], o = out[1 - i];
+    if (!o.m.includes(g.sw)) return null;
+    if (g.at.length !== 4 || g.at.some(x => !g.m.includes(x)) || new Set(g.at).size !== 4) g.at = g.m.slice();
+    if (!g.n) g.n = i ? "第二組" : "第一組";
+  }
+  return out;
+}
+/* 選兩個人 → 誰要換、換完的兩組 */
+function swapResult(gs, picks) {
+  const at = gs.map(g => g.at.slice());
+  if (picks.length !== 2) return { at, mv: null };
+  const gi = gs.findIndex(g => picks.every(p => g.m.includes(p)));
+  if (gi < 0) return { at, mv: null, ok: true };
+  const g = gs[gi], mover = g.m.find(x => picks.includes(x)), partner = g.sw, oi = 1 - gi;
+  const a = at[gi].indexOf(mover), b = at[oi].indexOf(partner);
+  at[gi][a] = partner; at[oi][b] = mover;
+  return { at, mv: [mover, partner], gi };
+}
 function cleanBlocks(bs) {
   return (Array.isArray(bs) ? bs : []).slice(0, LIM.blocks).filter(b => b && typeof b === "object" && typeof b.t === "string").map(b => {
     const id = MIT_ID.test(b.id || "") ? b.id : uid(), cap = String(b.cap || "").slice(0, LIM.cap);
@@ -295,6 +329,7 @@ function cleanBlocks(bs) {
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
     if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap } : null; }
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap } : null;
+    if (b.t === "swap") { const gs = swapGroups(b); return gs ? { id, t: "swap", gs, cap } : null; }
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
   }).filter(Boolean);
@@ -454,9 +489,50 @@ function blockView(b) {
     if (pl.err) return '<figure class="bxp"><div class="warnbox">這張站位圖來自減傷軸，你目前沒有減傷軸的檢視權限。</div>' + ref + cap + '</figure>';
     return '<figure class="bxp">' + (rowXp(b.row).length ? '<div class="xpm" data-xpr="' + esc(b.id) + '"></div>' : '<div class="warnbox">減傷軸上這一列已經沒有站位圖了。</div>') + ref + cap + '</figure>';
   }
+  if (b.t === "swap") return '<figure class="bsw"><div data-sw="' + esc(b.id) + '">' + swapInner(b) + '</div>' + cap + '</figure>';
   /* 影片：先放封面，按播放才載入播放器（一篇很多影片時不會一次載入好幾個播放器） */
   if (b.t === "video") { const src = videoSrc(b); return src ? '<figure><div class="vid"><button class="vplay" data-a="vplay" data-src="' + esc(src) + '" data-title="' + esc(b.cap || "攻略影片") + '" aria-label="播放影片' + (b.cap ? "：" + esc(b.cap) : "") + (vRange(b) ? "（" + vRange(b) + "）" : "") + '">' + (b.src === "yt" ? '<img src="https://i.ytimg.com/vi/' + esc(b.vid) + '/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="vsrc">bilibili</span>') + '<span class="vbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>' + (vRange(b) ? '<span class="vt">' + vRange(b) + '</span>' : "") + '</button></div>' + (b.cap || vRange(b) ? '<figcaption>' + esc(b.cap || "") + (vRange(b) ? (b.cap ? "・" : "") + (vEnd(b) ? "片段 " + vRange(b) + (b.src === "bili" ? "（看到 " + fmtT(vEnd(b)) + " 就好）" : "") : vRange(b) + " 開始") : "") + '</figcaption>' : "") + '</figure>' : ""; }
   return "";
+}
+const swapPick = {};
+const ROLE_C = { MT: "#3E6690", ST: "#3E6690", H1: "#2F6B4E", H2: "#2F6B4E", D1: "#A8402B", D2: "#A8402B", D3: "#A8402B", D4: "#A8402B" };
+function swapInner(b) {
+  const picks = swapPick[b.id] || [], gs = b.gs, r = swapResult(gs, picks), I = k => GICON[k] || esc(k);
+  let h = '<p class="hint">點選兩位被連線的人：</p><div class="pk" role="group" aria-label="被連線的人">' + SLOTS.map(k => '<button type="button" data-a="swpk" data-b="' + esc(b.id) + '" data-k="' + k + '" aria-pressed="' + picks.includes(k) + '" style="background:' + ROLE_C[k] + '">' + k + '</button>').join("") + '</div>';
+  h += '<div class="res" aria-live="polite">';
+  if (picks.length < 2) h += '<span class="hint">還要再選 ' + (2 - picks.length) + ' 位。</span>';
+  else if (!r.mv) h += I(picks[0]) + ' ' + I(picks[1]) + ' 不同組，<b>不用換</b>。';
+  else h += I(picks[0]) + ' ' + I(picks[1]) + ' 都在 ' + esc(gs[r.gi].n) + ' → ' + I(r.mv[0]) + ' 和 ' + I(r.mv[1]) + ' <b>交換</b>。';
+  h += '<br>' + gs.map((g, i) => esc(g.n) + '：' + r.at[i].map(k => picks.includes(k) ? '<b>' + I(k) + '</b>' : I(k)).join(" ")).join("<br>") + '</div>';
+  return h + '<div class="xpm" data-xpsw="' + esc(b.id) + '"></div>';
+}
+/* 示意站位圖：兩組 2×2，連線從場地西南、東南拉到被點名的人；要換的話第 2 步換位置 */
+async function swapScene(b) {
+  const picks = swapPick[b.id] || [], gs = b.gs, r = swapResult(gs, picks);
+  let n = 1; const id = () => n++;
+  const P = (deg, rr) => [+(rr * Math.sin(deg * Math.PI / 180)).toFixed(1), +(rr * Math.cos(deg * Math.PI / 180)).toFixed(1)];
+  const MK = [["A", 0, "circle", "#f13b66"], ["1", 45, "square", "#f13b66"], ["B", 90, "circle", "#e1dc5d"], ["2", 135, "square", "#e1dc5d"], ["C", 180, "circle", "#65b3ea"], ["3", 225, "square", "#65b3ea"], ["D", 270, "circle", "#e291e6"], ["4", 315, "square", "#e291e6"]];
+  const marks = () => MK.map(([nm, deg, sh, c]) => { const [x, y] = P(deg, 150); return { type: "marker", id: id(), name: nm, image: "/marker/waymark_" + nm.toLowerCase() + ".png", shape: sh, color: c, x, y, width: 34, height: 34, rotation: 0, opacity: 70 }; });
+  const OFF = [[-17, 17], [17, 17], [-17, -17], [17, -17]], C = [[110, 60], [110, -60]];
+  const pos = at => { const m = {}; at.forEach((ks, gi) => ks.forEach((k, j) => { m[k] = [C[gi][0] + OFF[j][0], C[gi][1] + OFF[j][1]]; })); return m; };
+  const SW = P(225, 300), SE = P(135, 300);
+  const step = (at, t1, t2) => {
+    const ps = pos(at), o = marks();
+    picks.forEach((k, i) => { const [ax, ay] = i ? SE : SW, [bx, by] = ps[k]; o.push({ type: "line", id: id(), x: ax, y: ay, length: +Math.hypot(bx - ax, by - ay).toFixed(1), width: 3, rotation: +((Math.atan2(bx - ax, by - ay) * 180 / Math.PI + 360) % 360).toFixed(1), color: "#ffd23f", opacity: 100 }); });
+    SLOTS.forEach(k => o.push({ type: "party", id: id(), name: k, image: "", x: ps[k][0], y: ps[k][1], width: 30, height: 30, rotation: 0, opacity: 100 }));
+    o.push({ type: "text", id: id(), text: t1, x: 0, y: 282, rotation: 0, style: "outline", stroke: "#000000", fontSize: 22, align: "center", color: "#ffffff", opacity: 100 });
+    o.push({ type: "text", id: id(), text: t2, x: 0, y: -282, rotation: 0, style: "outline", stroke: "#000000", fontSize: 17, align: "center", color: "#ffe9a8", opacity: 100 });
+    return { objects: o };
+  };
+  const base = gs.map(g => g.at.slice()), steps = [step(base, "原本的分組", "示意：以東側安全為例")];
+  if (r.mv) steps.push(step(r.at, r.mv[0] + " 和 " + r.mv[1] + " 交換", "示意：以東側安全為例"));
+  return xpEncode({ nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 1 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: "/arena/e11.svg" }, steps });
+}
+async function mountSwap(el, b) {
+  const url = await swapScene(b), key = "sw:" + b.id, picks = (swapPick[b.id] || []).join(",");
+  const s = xpState[key] || (xpState[key] = { v: 0, i: 0, mine: false });
+  if (s.p !== picks) { s.p = picks; s.i = 0; }
+  xpMount(el, [{ label: "示意", url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
 }
 /* 站位圖播放器：重畫時保留步驟 */
 const xpState = {};
@@ -464,6 +540,7 @@ function mountAll() {
   const g = curGuide(); if (!g) return;
   const bs = editing && draft ? draft.blocks : cleanBlocks(g.blocks);
   document.querySelectorAll("[data-xp]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xp); if (!b) return; const xs = xpEntries(b); if (xs.length) mountOne(el, b.id, xs); });
+  document.querySelectorAll("[data-xpsw]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpsw); if (b && b.t === "swap") mountSwap(el, b); });
   document.querySelectorAll("[data-xpr]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpr); if (!b) return; const xs = rowXp(b.row); if (!xs.length) return; mountOne(el, b.id, xs, Math.min(b.v || 0, xs.length - 1)); });
 }
 function mountOne(el, key, entries, v0) {
@@ -472,7 +549,7 @@ function mountOne(el, key, entries, v0) {
 }
 
 /* ===== 編輯 ===== */
-const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片" };
+const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具" };
 function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
@@ -490,6 +567,7 @@ function editHTML(g) {
     } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><div class="alseg" role="group" aria-label="圖片位置">' + [["l", "靠左"], ["c", "置中"], ["r", "靠右"]].map(([k, t]) => '<button type="button" data-a="bal" data-b="' + esc(b.id) + '" data-v="' + k + '" aria-pressed="' + ((b.al || "c") === k) + '">' + t + '</button>').join("") + '</div><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
+    else if (b.t === "swap") h += '<p class="hint">換組小工具：' + b.gs.map(g => esc(g.n) + "（" + g.m.join(">") + "，換 " + g.sw + "）").join("、") + '。設定只能用匯入修改。</p>';
     else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始"></label><label class="hint">到<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="e" data-b="' + esc(b.id) + '" value="' + (vEnd(b) ? fmtT(vEnd(b)) : "") + '" placeholder="結尾" inputmode="numeric" aria-label="到幾分幾秒結束（可不填）"></label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
     h += '</div>';
   });
@@ -597,6 +675,13 @@ async function onClick(e) {
   const b = e.target.closest("[data-a],[data-g]"); if (!b) return;
   if (b.dataset.g != null && !b.dataset.a) { if (editing) { e.preventDefault(); toast("先儲存或取消編輯"); return; } e.preventDefault(); gid = b.dataset.g; history.replaceState(null, "", gHref(gid)); render(); const d = b.closest("details"); if (d) d.open = false; scrollTo(0, 0); return; }
   const a = b.dataset.a;
+  if (a === "swpk") {
+    const id = b.dataset.b, k = b.dataset.k, cur = (swapPick[id] || []).filter(x => x !== k);
+    swapPick[id] = cur.length === (swapPick[id] || []).length ? [...cur, k].slice(-2) : cur;
+    const g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id), fig = document.querySelector('[data-sw="' + CSS.escape(id) + '"]');
+    if (blk && fig) { fig.innerHTML = swapInner(blk); const el = fig.querySelector("[data-xpsw]"); if (el) mountSwap(el, blk); const nb = fig.querySelector('.pk [data-k="' + k + '"]'); if (nb) nb.focus(); }
+    return;
+  }
   if (a === "newg") newGuide();
   else if (a === "imp") { if (!canOwn()) return; modal = { k: "imp" }; renderModal(); }
   else if (a === "sortg") { if (!canAll() || editing) return; sorting = true; render(); }

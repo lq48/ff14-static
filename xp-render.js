@@ -35,9 +35,11 @@ function captions(sc, step) {
   return out.map(x => x.t).filter(Boolean);
 }
 /* 步驟按鈕：上面是第幾步，有時間的話下面小字標時間 */
+const stepT = (sc, i) => ((captions(sc, sc.steps[i] || {})[0] || "").match(/^(\d{1,2}:\d{2})/) || [])[1] || "";
 export function stepHTML(sc, i) {
-  const c = captions(sc, sc.steps[i] || {}), m = (c[0] || "").match(/^(\d{1,2}:\d{2})/);
-  return '<b>' + (i + 1) + '</b>' + (m ? '<small>' + m[1] + '</small>' : "");
+  /* 只要有一步標了時間，每個按鈕都留時間那一行（沒時間的留空），數字才會對齊 */
+  const t = stepT(sc, i), any = t || sc.steps.some((s, k) => stepT(sc, k));
+  return '<b>' + (i + 1) + '</b>' + (any ? '<small>' + (t || "&nbsp;") + '</small>' : "");
 }
 export function stepLabel(sc, i) {
   const c = captions(sc, sc.steps[i] || {}), m = (c[0] || "").match(/^(\d{1,2}:\d{2})/);
