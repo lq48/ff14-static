@@ -78,7 +78,16 @@ main{padding:18px 24px 80px;min-width:0}
 .art.wide{max-width:1180px}
 .sg{display:flex;flex-direction:column;gap:12px}
 .sg-f{order:-1}.sg-f .bxp{max-width:520px;scroll-margin-top:70px}
-@media (min-width:1150px){.sg{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:24px;align-items:start}.sg-f{order:0;position:sticky;top:72px}.sg-f .bxp{max-width:none;margin:0}}
+.sg-f{padding:12px;border-radius:20px;background:var(--surface2);border:1px solid var(--line)}
+.sg-f .bxp{margin:0 auto}
+.sg-f .sgl{display:flex;align-items:center;gap:6px;margin:0 2px 10px;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted)}
+.sg-f .sgl svg{width:14px;height:14px;flex:none}
+@media (min-width:1150px){.sg{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,460px);gap:28px;align-items:start}
+  .sg-f{order:0;position:sticky;top:72px;padding:14px 16px 12px;box-shadow:0 10px 28px -14px rgba(60,40,20,.35)}
+  .sg-f .bxp{max-width:none}
+  .sg-t{padding-top:2px}}
+@media (max-width:1149px){.sg-f .sgl .wide{display:none}}
+.stepl.on{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .stepl{display:inline-flex;align-items:center;gap:3px;border:0;border-radius:999px;padding:1px 9px 1px 7px;margin:0 2px;background:#3a2a22;color:#fff;font:inherit;font-size:.86em;font-weight:800;cursor:pointer;vertical-align:1px;white-space:nowrap}
 .stepl::before{content:"▶";font-size:.7em}
 .stepl:hover{background:var(--accent)}.stepl:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -496,7 +505,7 @@ function viewHTML(g) {
     if ((b.t === "xp" || b.t === "xpref") && b.side) {
       let j = i + 1; const end = b.n ? Math.min(bs.length, i + 1 + b.n) : bs.length;
       while (j < end && !(b.n == null && bs[j].t === "h")) j++;
-      if (j > i + 1) { wide = true; h += '<div class="sg"><div class="sg-t">' + bs.slice(i + 1, j).map(one).join("") + '</div><div class="sg-f">' + one(b) + '</div></div>'; i = j - 1; continue; }
+      if (j > i + 1) { wide = true; h += '<div class="sg"><div class="sg-t">' + bs.slice(i + 1, j).map(one).join("") + '</div><aside class="sg-f" aria-label="對照站位圖"><div class="sgl" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M8 1.8v12.4M1.8 8h12.4" opacity=".5"/><circle cx="8" cy="5" r="1.4" fill="currentColor" stroke="none"/></svg>對照站位圖<span class="wide">・按左邊的步驟按鈕切換</span></div>' + one(b) + '</aside></div>'; i = j - 1; continue; }
     }
     h += one(b);
   }
@@ -580,9 +589,15 @@ function mountAll() {
   document.querySelectorAll("[data-xpsw]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpsw); if (b && b.t === "swap") mountSwap(el, b); });
   document.querySelectorAll("[data-xpr]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpr); if (!b) return; const xs = rowXp(b.row); if (!xs.length) return; mountOne(el, b.id, xs, Math.min(b.v || 0, xs.length - 1)); });
 }
+/* 並排的站位圖換步驟時，左邊對應的步驟按鈕亮起來 */
+function markSteps(el, i) {
+  const sg = el.closest(".sg-f") && el.closest(".sg"); if (!sg) return;
+  sg.querySelectorAll(".sg-t .stepl").forEach(b => { const on = +b.dataset.n === i + 1; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+}
 function mountOne(el, key, entries, v0) {
   const s = xpState[key] || (xpState[key] = { v: v0 || 0, i: 0, mine: true });
-  xpMount(el, entries, { ...xpOpts(), v: s.v, i: s.i, mine: s.mine, onVersion: v => { s.v = v; }, onStep: i => { s.i = i; }, onMine: m => { s.mine = m; } });
+  xpMount(el, entries, { ...xpOpts(), v: s.v, i: s.i, mine: s.mine, onVersion: v => { s.v = v; }, onStep: i => { s.i = i; markSteps(el, i); }, onMine: m => { s.mine = m; } });
+  markSteps(el, s.i);
 }
 
 /* ===== 編輯 ===== */
