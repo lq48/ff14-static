@@ -35,7 +35,7 @@ async def m():
     ok(await me.count()==1 and "你（MT）" in await me.inner_text() and "和 D3 分攤" in await me.inner_text(),"最上面是自己那句（MT）")
     ok(await p.locator("#dr .xpmount .xpv-stage svg").count()==1,"站位圖直接畫在抽屜裡")
     ok(await p.locator("#dr .xpv-seg button").all_inner_texts()==["火","雷"],"火／雷切換")
-    ok(await p.locator("#dr .xpv-steps button").all_inner_texts()==["0:15","0:17","0:19","0:21"],"步驟按鈕用時間標示")
+    ok([t.split() for t in await p.locator("#dr .xpv-steps button").all_inner_texts()]==[["1","0:15"],["2","0:17"],["3","0:19"],["4","0:21"]],"步驟按鈕：第幾步＋時間小字")
     ok("0:15" in await p.inner_text("#dr .xpv-cap"),"說明文字顯示第一步")
     ok("只看我（MT）" in await p.inner_text("#dr .xpv-me") and await p.is_checked("#dr [data-xme]"),"預設只看我")
     tok=lambda k:p.locator(f'#dr .tok[aria-label="{k}"]')
