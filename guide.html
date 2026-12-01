@@ -118,6 +118,11 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .bfof .fel button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);font-weight:800;cursor:pointer}
 .bfof .fel button.thunder{background:#dbe8ff;color:#1f3f8a}.bfof .fel button.fire{background:#ffe1cf;color:#9a3a10}
 .bfof .fel .btn{margin-left:auto;border-radius:999px}
+.bburn .fel button[aria-pressed=true]{outline:3px solid #ffd23f;outline-offset:1px}
+.bburn .fel [data-a="bnside"]{background:var(--surface,#fff)}
+.bburn .bncnt .cn{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.bburn .bncnt .cn button{width:36px;padding:0;background:var(--surface,#fff)}
+.bburn .bncnt .cn b{min-width:16px;text-align:center;font-size:17px}
 .bsw .pk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
 .bsw .pk button{min-height:40px;border-radius:10px;border:2px solid transparent;background:var(--surface,#fff);font-weight:800;font-size:15px;color:#fff;cursor:pointer}
 .bsw .pk button[aria-pressed=true]{border-color:#ffd23f;box-shadow:0 0 0 2px #0d1220 inset;outline:3px solid #ffd23f;outline-offset:1px}
@@ -189,8 +194,9 @@ import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=2";
 import { safeUrl } from "./common.js?v=5";
 import { xpIs, xpEncode } from "./xivplan.js?v=2";
-import { xpMount } from "./xp-render.js?v=15";
-import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=6";
+import { xpMount } from "./xp-render.js?v=16";
+import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
+import { burnScene, burnPlan, burnValid } from "./burn.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -365,6 +371,7 @@ function cleanBlocks(bs) {
     if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap, ...sideOf(b) } : null; }
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap, ...sideOf(b) } : null;
     if (b.t === "swap") { const gs = swapGroups(b); return gs ? { id, t: "swap", gs, cap } : null; }
+    if (b.t === "burn") return { id, t: "burn", cap };
     if (b.t === "fof") { const pr = Array.isArray(b.prio) ? b.prio.map(String) : []; return { id, t: "fof", prio: pr.length === 8 && new Set(pr).size === 8 && pr.every(x => SLOTS.includes(x)) ? pr : FOF_PRIO.slice(), cap }; }
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
@@ -538,6 +545,7 @@ function blockView(b) {
     if (pl.err) return '<figure class="bxp"><div class="warnbox">這張站位圖來自減傷軸，你目前沒有減傷軸的檢視權限。</div>' + ref + cap + '</figure>';
     return '<figure class="bxp">' + (rowXp(b.row).length ? '<div class="xpm" data-xpr="' + esc(b.id) + '"></div>' : '<div class="warnbox">減傷軸上這一列已經沒有站位圖了。</div>') + ref + cap + '</figure>';
   }
+  if (b.t === "burn") return '<figure class="bsw bfof bburn"><div data-burn="' + esc(b.id) + '">' + burnInner(b) + '</div>' + cap + '</figure>';
   if (b.t === "fof") return '<figure class="bsw bfof"><div data-fof="' + esc(b.id) + '">' + fofInner(b) + '</div>' + cap + '</figure>';
   if (b.t === "swap") return '<figure class="bsw"><div data-sw="' + esc(b.id) + '">' + swapInner(b) + '</div>' + cap + '</figure>';
   /* 影片：先放封面，按播放才載入播放器（一篇很多影片時不會一次載入好幾個播放器） */
@@ -580,6 +588,38 @@ async function swapScene(b) {
   const base = gs.map(g => g.at.slice()), steps = [step(base, "原本的分組", "示意：以東側安全為例")];
   if (r.mv) steps.push(step(r.at, r.mv[0] + " 和 " + r.mv[1] + " 交換", "示意：以東側安全為例"));
   return xpEncode({ nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 1 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: "/arena/e11.svg" }, steps });
+}
+/* 燃燒擊踩塔小工具：選塔在哪側、北中南各幾人（合計 6）、火／雷 → 誰踩哪座塔＋完整站位圖 */
+const burnSt = {};
+function burnOf(id) { return burnSt[id] || (burnSt[id] = { side: "w", counts: [3, 1, 2], el: "thunder" }); }
+function burnInner(b) {
+  const f = burnOf(b.id), B = (a, extra, label, on) => '<button type="button" data-a="' + a + '" data-b="' + esc(b.id) + '"' + extra + (on != null ? ' aria-pressed="' + on + '"' : "") + '>' + label + '</button>';
+  let h = '<p class="hint">選塔出在哪一側、北中南各要幾人（合計 6 人），再選火／雷，或按「隨機出題」：</p><div class="fel">'
+    + B("bnside", ' data-v="w"', "塔在西側", f.side === "w") + B("bnside", ' data-v="e"', "塔在東側", f.side === "e")
+    + B("bnel", ' data-v="thunder" class="thunder"', "雷", f.el === "thunder") + B("bnel", ' data-v="fire" class="fire"', "火", f.el === "fire")
+    + '<button type="button" class="btn" data-a="bnrnd" data-b="' + esc(b.id) + '">隨機出題</button></div><div class="fel bncnt">'
+    + ["北", "中", "南"].map((n, i) => '<span class="cn">' + n + '塔 ' + B("bnc", ' data-i="' + i + '" data-d="-1" aria-label="' + n + '塔少一人"', "−") + '<b>' + f.counts[i] + '</b>' + B("bnc", ' data-i="' + i + '" data-d="1" aria-label="' + n + '塔多一人"', "＋") + '</span>').join("") + '</div>';
+  return h + '<div class="res" aria-live="polite">' + burnRes(b) + '</div><div class="xpm" data-xpburn="' + esc(b.id) + '"></div>';
+}
+function burnRes(b) {
+  const f = burnOf(b.id), I = k => GICON[k] || esc(k), sum = f.counts[0] + f.counts[1] + f.counts[2];
+  if (!burnValid(f.counts)) return '<span class="hint">三座塔合計要 6 人、每座 1～4 人（現在 ' + sum + ' 人）。</span>';
+  const tw = burnPlan(f.counts), other = f.side === "w" ? "東" : "西";
+  return tw.map((ks, i) => '<b>' + ["北", "中", "南"][i] + '塔（' + f.counts[i] + ' 人）</b>：' + ks.map(I).join(" ")).join("<br>") + '<br><b>雙 T</b>：去' + other + '側，' + I("MT") + ' 北、' + I("ST") + ' 南處理爆印';
+}
+function burnRefresh(b) {
+  const fig = document.querySelector('[data-burn="' + CSS.escape(b.id) + '"]'); if (!fig) return;
+  const f = burnOf(b.id);
+  fig.querySelectorAll('[data-a="bnside"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === f.side)));
+  fig.querySelectorAll('[data-a="bnel"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === f.el)));
+  fig.querySelectorAll(".bncnt b").forEach((x, i) => { x.textContent = f.counts[i]; });
+  fig.querySelector(".res").innerHTML = burnRes(b);
+  const el = fig.querySelector("[data-xpburn]"); if (el) mountBurn(el, b);
+}
+async function mountBurn(el, b) {
+  const f = burnOf(b.id);
+  if (!burnValid(f.counts)) { el._tok = (el._tok || 0) + 1; el.innerHTML = ""; return; }
+  return mountScene(el, "burn:" + b.id, f.side + f.counts.join("") + f.el, burnScene(f.side, f.counts, f.el), "示意");
 }
 /* 罪壤斷連線小工具：依序點 4 個被連線的人、設定每條火／雷 → 每個人去哪＋完整站位圖 */
 const fofSt = {};
@@ -631,6 +671,7 @@ function mountAll() {
   const g = curGuide(); if (!g) return;
   const bs = editing && draft ? draft.blocks : cleanBlocks(g.blocks);
   document.querySelectorAll("[data-xp]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xp); if (!b) return; const xs = xpEntries(b); if (xs.length) mountOne(el, b.id, xs); });
+  document.querySelectorAll("[data-xpburn]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpburn); if (b && b.t === "burn") mountBurn(el, b); });
   document.querySelectorAll("[data-xpfof]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpfof); if (b && b.t === "fof") mountFof(el, b); });
   document.querySelectorAll("[data-xpsw]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpsw); if (b && b.t === "swap") mountSwap(el, b); });
   document.querySelectorAll("[data-xpr]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpr); if (!b) return; const xs = rowXp(b.row); if (!xs.length) return; mountOne(el, b.id, xs, Math.min(b.v || 0, xs.length - 1)); });
@@ -647,7 +688,7 @@ function mountOne(el, key, entries, v0) {
 }
 
 /* ===== 編輯 ===== */
-const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具" };
+const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具", burn: "燃燒擊踩塔小工具" };
 function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
@@ -666,6 +707,7 @@ function editHTML(g) {
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
     if ((b.t === "xp" || b.t === "xpref")) h += '<div class="row"><label class="hint"><input type="checkbox" data-bf="side" data-b="' + esc(b.id) + '"' + (b.side ? " checked" : "") + '> 桌機時固定在右邊，和下面的區塊並排</label><label class="hint">並排<input class="f" style="width:64px;display:inline-block;margin:0 4px" inputmode="numeric" data-bf="n" data-b="' + esc(b.id) + '" value="' + esc(b.n || "") + '" placeholder="到下個小標題">個區塊</label></div>';
+    if (b.t === "burn") h += '<p class="hint">燃燒擊踩塔小工具（H1 北、H2 中、D4 南，D1→D3 補位）。</p>';
     if (b.t === "fof") h += '<p class="hint">罪壤斷連線小工具（優先級 ' + b.prio.join(" ") + '）。設定只能用匯入修改。</p>';
     if (b.t === "swap") h += '<p class="hint">換組小工具：' + b.gs.map(g => esc(g.n) + "（" + g.m.join(">") + "，換 " + g.sw + "）").join("、") + '。設定只能用匯入修改。</p>';
     else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始"></label><label class="hint">到<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="e" data-b="' + esc(b.id) + '" value="' + (vEnd(b) ? fmtT(vEnd(b)) : "") + '" placeholder="結尾" inputmode="numeric" aria-label="到幾分幾秒結束（可不填）"></label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
@@ -788,6 +830,15 @@ async function onClick(e) {
     if (!stuck && (r.top < 60 || r.bottom > innerHeight)) fig.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     fig.classList.remove("flash"); void fig.offsetWidth; fig.classList.add("flash");
     return;
+  }
+  if (a === "bnside" || a === "bnel" || a === "bnc" || a === "bnrnd") {
+    const id = b.dataset.b, g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id); if (!blk) return;
+    const f = burnOf(id);
+    if (a === "bnside") f.side = b.dataset.v;
+    else if (a === "bnel") f.el = b.dataset.v;
+    else if (a === "bnc") { const i = +b.dataset.i; f.counts[i] = Math.max(1, Math.min(4, f.counts[i] + +b.dataset.d)); }
+    else { const ok3 = []; for (let x = 1; x <= 4; x++) for (let y = 1; y <= 4; y++) { const z = 6 - x - y; if (z >= 1 && z <= 4) ok3.push([x, y, z]); } f.counts = ok3[Math.floor(Math.random() * ok3.length)].slice(); f.side = Math.random() < .5 ? "w" : "e"; f.el = Math.random() < .5 ? "fire" : "thunder"; }
+    burnRefresh(blk); return;
   }
   if (a === "fofpk" || a === "fofel" || a === "fofrnd") {
     const id = b.dataset.b, g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id); if (!blk) return;

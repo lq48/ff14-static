@@ -3,7 +3,7 @@
    ①③ 去西側（D）、②④ 去東側（B）；①② 貼王的目標圈，③④ 站在外側。
    沒被連的 4 人照優先級：前兩人去西、後兩人去東；兩人中優先級高的站北、低的站南。
    連線一條一條連，被連到的人直接走到自己的位置（MT 被連第 1 條就不用回來排隊）；四條都確定後，補位的人同時出發。
-   雷：從貼王那個人的位置，對最近三人（南北兩位補位＋身後那位）各一道 120° 扇形（一樣大、打到場邊）；火：對身後一道分攤扇形，身後三人疊在一起。
+   雷：從貼王那個人的位置，對最近三人（南北兩位補位＋身後那位）各一道 120° 扇形（一樣大、打到場邊）；火：對身後一道約 90° 的分攤扇形（打到場邊），身後三人疊在一起。
    第 1 條處理完和第 3 條換位，換位的同時處理第 2 條，以此類推。 */
 export const FOF_PRIO = ["H1", "H2", "MT", "ST", "D1", "D2", "D3", "D4"];
 const ICON = { MT: "tank1.png", ST: "tank2.png", H1: "healer1.png", H2: "healer2.png", D1: "melee1.png", D2: "melee2.png", D3: "ranged1.png", D4: "ranged2.png" };
@@ -48,7 +48,7 @@ export function fofScene(picks, els, prio = FOF_PRIO) {
   const resolve = (pos, i, sd) => {
     const me = pos[picks[i]], sx = Math.sign(me[0]);
     const cone2 = (to, ang, c, op, r) => ({ type: "cone", id: id(), x: me[0], y: me[1], radius: r, coneAngle: ang, rotation: +((Math.atan2(to[0] - me[0], to[1] - me[1]) * 180 / Math.PI + 360) % 360).toFixed(1), color: c, opacity: op });
-    if (els[i] === "fire") return [cone2([me[0] + sx * 100, me[1]], 36, COL.fire, 40, 170)];
+    if (els[i] === "fire") return [cone2([me[0] + sx * 100, me[1]], 90, COL.fire, 34, 420)];
     return [sd.north, sd.south, sd.tether.find(k => k !== picks[i])].map(k => cone2(pos[k], 120, COL.thunder, 24, 420));
   };
   const step = (pos, extra, t1, t2) => ({ objects: [...extra.filter(o => o.type === "cone"), ...marks(), boss(), ...extra.filter(o => o.type !== "cone"), ...prio.map(k => party(k, pos[k])), text(t1, 282, 21, "#ffffff"), text(t2, -282, 15, "#ffe9a8")] });
