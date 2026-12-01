@@ -216,8 +216,6 @@ function layerSVG(sc, i, me, owners, live) {
       ar += arrowSVG(o, false);
     } else if (o.type === "text" && !isCap(o, sc)) tx += textSVG(o);
   });
-  /* 範圍（圓、扇形、長方形…）裁到場地範圍內：遊戲裡打出場外的部分本來就看不到 */
-  if (z) { const { w, h, circle, R } = arenaInfo(sc), cid = "xpzc" + (++clipN); z = `<defs><clipPath id="${cid}">${circle ? `<circle r="${R}"/>` : `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"/>`}</clipPath></defs><g clip-path="url(#${cid})">${z}</g>`; }
   return z + mk + en + ar + tx;
 }
 /* 兩個人站在同一點（分攤）時圖示會完全疊住：沿著場地切線方向各錯開一點，兩個都看得到 */

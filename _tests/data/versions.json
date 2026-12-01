@@ -32,11 +32,15 @@
   "sha": "4276c8e0084d7647"
  },
  "xp-render.js": {
-  "v": 15,
-  "sha": "eb2da5597ace8345"
+  "v": 16,
+  "sha": "928124063a143cb8"
  },
  "fof.js": {
-  "v": 6,
-  "sha": "1a052365cdcc4306"
+  "v": 7,
+  "sha": "f602b862e88fade9"
+ },
+ "burn.js": {
+  "v": 1,
+  "sha": "4e5fca50f20dfd95"
  }
 }
