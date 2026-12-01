@@ -28,19 +28,19 @@
   "sha": "acd8ac833cbcd8d9"
  },
  "xivplan.js": {
-  "v": 2,
-  "sha": "4276c8e0084d7647"
+  "v": 3,
+  "sha": "c2fd7737ffb31719"
  },
  "xp-render.js": {
-  "v": 16,
-  "sha": "928124063a143cb8"
+  "v": 17,
+  "sha": "0dfdd383466b87ff"
  },
  "fof.js": {
   "v": 7,
   "sha": "f602b862e88fade9"
  },
  "burn.js": {
-  "v": 1,
-  "sha": "4e5fca50f20dfd95"
+  "v": 2,
+  "sha": "dddc693ab5212aaa"
  }
 }

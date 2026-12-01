@@ -27,8 +27,9 @@ export function burnScene(side, counts, el) {
   const circ = (x, y, r, c, op) => ({ type: "circle", id: id(), x, y, radius: r, color: c, opacity: op });
   const arrow = (x, y, L, rot) => ({ type: "arrow", id: id(), x, y, length: L, width: 40, rotation: rot, color: "#ffd23f", opacity: 40 });
   const party = (k, p) => ({ type: "party", id: id(), name: k, image: "/actor/" + ICON[k], x: p[0], y: p[1], width: 30, height: 30, rotation: 0, opacity: 100 });
-  const TP = [[sx * 162, 128], [sx * 212, 0], [sx * 162, -128]], TR = 44;
-  const towers = (hot) => TP.flatMap((p, i) => [circ(p[0], p[1], TR, "#ffd23f", hot ? 70 : 45), text(String(counts[i]), p[0], p[1] + TR + 14, 18, "#ffe9a8")]);
+  /* 塔幾乎貼著場邊，和場標還隔一點距離 */
+  const TP = [P(sx * 50, 250), P(sx * 90, 250), P(sx * 130, 250)], TR = 46;
+  const towers = (hot) => TP.flatMap((p, i) => [circ(p[0], p[1], TR, "#ffd23f", hot ? 70 : 45), text(String(counts[i]), p[0] - sx * (TR + 14), p[1], 18, "#ffe9a8")]);
   /* 塔裡多人時稍微排開 */
   const inTower = () => { const m = {}; tw.forEach((ks, i) => ks.forEach((k, j) => { const a = ks.length === 1 ? 0 : j * 2 * Math.PI / ks.length, r = ks.length === 1 ? 0 : 17; m[k] = [+(TP[i][0] + r * Math.sin(a)).toFixed(1), +(TP[i][1] + r * Math.cos(a)).toFixed(1)]; })); return m; };
   const TK = { MT: [-sx * 205, 110], ST: [-sx * 205, -110] }, KB = 140;
