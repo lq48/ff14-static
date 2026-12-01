@@ -38,7 +38,8 @@ export function fofScene(picks, els, prio = FOF_PRIO) {
      火：補位者和 outer 疊在一起，站在 inner 身後分攤 */
   const sidePos = (pos, sx, inner, outer, north, south, el) => {
     pos[inner] = [sx * IN, 0]; pos[outer] = [sx * OUT, 0];
-    if (el === "fire") { pos[north] = [sx * OUT, 0]; pos[south] = [sx * OUT, 0]; }
+    /* 火：三人排成小三角形（身後那位在前、兩位補位在後），看起來就是疊在一起分攤 */
+    if (el === "fire") { pos[north] = [sx * (OUT + 28), 18]; pos[south] = [sx * (OUT + 28), -18]; }
     else { pos[north] = [sx * IN, 56]; pos[south] = [sx * IN, -56]; }
   };
   const W = pl.west, E = pl.east;
