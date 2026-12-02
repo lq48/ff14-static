@@ -54,6 +54,7 @@ export function xpArrowOwners(sc) {
     objs.forEach(o => { if (o && o.type === "party") { const k = xpSlotOf(o.name); if (k) cur[k] = o; } });
     objs.forEach(a => {
       if (!a || a.type !== "arrow") return;
+      if ((+a.width || 0) >= 16) return;   // 粗箭頭是擊退之類的範圍效果，不是誰的移動箭頭
       const r = (a.rotation || 0) * Math.PI / 180, ex = a.x + (a.length || 0) * Math.sin(r), ey = a.y + (a.length || 0) * Math.cos(r);
       let best = "", bs = 1e9;
       Object.entries(cur).forEach(([k, p]) => {
