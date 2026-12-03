@@ -194,9 +194,10 @@ import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=2";
 import { safeUrl } from "./common.js?v=5";
 import { xpIs, xpEncode } from "./xivplan.js?v=3";
-import { xpMount } from "./xp-render.js?v=17";
+import { xpMount } from "./xp-render.js?v=18";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
+import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -372,6 +373,7 @@ function cleanBlocks(bs) {
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap, ...sideOf(b) } : null;
     if (b.t === "swap") { const gs = swapGroups(b); return gs ? { id, t: "swap", gs, cap } : null; }
     if (b.t === "burn") return { id, t: "burn", cap };
+    if (b.t === "lc") return { id, t: "lc", cap };
     if (b.t === "fof") { const pr = Array.isArray(b.prio) ? b.prio.map(String) : []; return { id, t: "fof", prio: pr.length === 8 && new Set(pr).size === 8 && pr.every(x => SLOTS.includes(x)) ? pr : FOF_PRIO.slice(), cap }; }
     if (b.t === "video") return videoSrc(b) ? { id, t: "video", src: b.src, vid: b.vid, p: +b.p || 1, s: Math.max(0, Math.floor(+b.s || 0)), e: vEnd(b), cap } : null;
     return null;
@@ -547,6 +549,7 @@ function blockView(b) {
     return '<figure class="bxp">' + (rowXp(b.row).length ? '<div class="xpm" data-xpr="' + esc(b.id) + '"></div>' : '<div class="warnbox">減傷軸上這一列已經沒有站位圖了。</div>') + ref + cap + '</figure>';
   }
   if (b.t === "burn") return '<figure class="bsw bfof bburn"><div data-burn="' + esc(b.id) + '">' + burnInner(b) + '</div>' + cap + '</figure>';
+  if (b.t === "lc") return '<figure class="bsw bfof blc"><div data-lc="' + esc(b.id) + '">' + lcInner(b) + '</div>' + cap + '</figure>';
   if (b.t === "fof") return '<figure class="bsw bfof"><div data-fof="' + esc(b.id) + '">' + fofInner(b) + '</div>' + cap + '</figure>';
   if (b.t === "swap") return '<figure class="bsw"><div data-sw="' + esc(b.id) + '">' + swapInner(b) + '</div>' + cap + '</figure>';
   /* 影片：先放封面，按播放才載入播放器（一篇很多影片時不會一次載入好幾個播放器） */
@@ -622,6 +625,33 @@ async function mountBurn(el, b) {
   if (!burnValid(f.counts)) { el._tok = (el._tok || 0) + 1; el.innerHTML = ""; return; }
   return mountScene(el, "burn:" + b.id, f.side + f.counts.join("") + f.el, burnScene(f.side, f.counts, f.el), "示意");
 }
+/* 絕亞 P3 生命計數法（來來式）小工具：點 2 個被點名的 DD → 誰去哪個圈＋站位圖 */
+const lcSt = {};
+function lcOf(id) { return lcSt[id] || (lcSt[id] = { picks: ["D1", "D2"] }); }
+function lcInner(b) {
+  const f = lcOf(b.id);
+  return '<p class="hint">點被點名的 2 個 DD（再點一次取消），或按「隨機出題」：</p><div class="pk" role="group" aria-label="被點名的 DD">' + LC_DD.map(k => '<button type="button" data-a="lcpk" data-b="' + esc(b.id) + '" data-k="' + k + '" aria-pressed="' + f.picks.includes(k) + '" style="background:' + ROLE_C[k] + '">' + k + '<span class="no"></span></button>').join("") + '</div>'
+    + '<div class="fel"><button type="button" class="btn" data-a="lcrnd" data-b="' + esc(b.id) + '">隨機出題</button></div>'
+    + '<div class="res" aria-live="polite">' + lcRes(b) + '</div><div class="xpm" data-xplc="' + esc(b.id) + '"></div>';
+}
+function lcRes(b) {
+  const f = lcOf(b.id), I = k => GICON[k] || esc(k);
+  if (!lcValid(f.picks)) return '<span class="hint">還要再點 ' + (2 - f.picks.length) + ' 位。</span>';
+  const pl = lcPlan(f.picks), rest = LC_DD.filter(k => !f.picks.includes(k));
+  return pl.circles.map(c => '<b>' + lcDirName(c.dir) + '圈</b>：' + I(c.dd) + ' ＋ ' + c.fill.map(I).join(" ")).join("<br>") + '<br><b>沒被點</b>：' + rest.map(k => I(k) + ' ' + lcDirName({ D1: "N", D2: "E", D3: "S", D4: "W" }[k])).join("、") + '（站在自己的方向，不進圈）';
+}
+function lcRefresh(b) {
+  const fig = document.querySelector('[data-lc="' + CSS.escape(b.id) + '"]'); if (!fig) return;
+  const f = lcOf(b.id);
+  fig.querySelectorAll(".pk [data-k]").forEach(x => x.setAttribute("aria-pressed", String(f.picks.includes(x.dataset.k))));
+  fig.querySelector(".res").innerHTML = lcRes(b);
+  const el = fig.querySelector("[data-xplc]"); if (el) mountLc(el, b);
+}
+async function mountLc(el, b) {
+  const f = lcOf(b.id);
+  if (!lcValid(f.picks)) { el._tok = (el._tok || 0) + 1; el.innerHTML = ""; return; }
+  return mountScene(el, "lc:" + b.id, f.picks.slice().sort().join(","), lcScene(f.picks.slice().sort()), "示意");
+}
 /* 罪壤斷連線小工具：依序點 4 個被連線的人、設定每條火／雷 → 每個人去哪＋完整站位圖 */
 const fofSt = {};
 const NUMS = ["①", "②", "③", "④"];
@@ -673,6 +703,7 @@ function mountAll() {
   const bs = editing && draft ? draft.blocks : cleanBlocks(g.blocks);
   document.querySelectorAll("[data-xp]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xp); if (!b) return; const xs = xpEntries(b); if (xs.length) mountOne(el, b.id, xs); });
   document.querySelectorAll("[data-xpburn]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpburn); if (b && b.t === "burn") mountBurn(el, b); });
+  document.querySelectorAll("[data-xplc]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xplc); if (b && b.t === "lc") mountLc(el, b); });
   document.querySelectorAll("[data-xpfof]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpfof); if (b && b.t === "fof") mountFof(el, b); });
   document.querySelectorAll("[data-xpsw]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpsw); if (b && b.t === "swap") mountSwap(el, b); });
   document.querySelectorAll("[data-xpr]").forEach(el => { const b = bs.find(x => x.id === el.dataset.xpr); if (!b) return; const xs = rowXp(b.row); if (!xs.length) return; mountOne(el, b.id, xs, Math.min(b.v || 0, xs.length - 1)); });
@@ -689,7 +720,7 @@ function mountOne(el, key, entries, v0) {
 }
 
 /* ===== 編輯 ===== */
-const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具", burn: "燃燒擊踩塔小工具" };
+const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具", burn: "燃燒擊踩塔小工具", lc: "生命計數法小工具" };
 function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
@@ -708,6 +739,7 @@ function editHTML(g) {
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
     if ((b.t === "xp" || b.t === "xpref")) h += '<div class="row"><label class="hint"><input type="checkbox" data-bf="side" data-b="' + esc(b.id) + '"' + (b.side ? " checked" : "") + '> 桌機時固定在右邊，和下面的區塊並排</label><label class="hint">並排<input class="f" style="width:64px;display:inline-block;margin:0 4px" inputmode="numeric" data-bf="n" data-b="' + esc(b.id) + '" value="' + esc(b.n || "") + '" placeholder="到下個小標題">個區塊</label></div>';
+    if (b.t === "lc") h += '<p class="hint">生命計數法小工具（來來式：D1 北、D2 東、D3 南、D4 西；雙 T 北＞東＞西、雙補 南＞東＞西）。</p>';
     if (b.t === "burn") h += '<p class="hint">燃燒擊踩塔小工具（H1 北、H2 中、D4 南，D1→D3 補位）。</p>';
     if (b.t === "fof") h += '<p class="hint">罪壤斷連線小工具（優先級 ' + b.prio.join(" ") + '）。設定只能用匯入修改。</p>';
     if (b.t === "swap") h += '<p class="hint">換組小工具：' + b.gs.map(g => esc(g.n) + "（" + g.m.join(">") + "，換 " + g.sw + "）").join("、") + '。設定只能用匯入修改。</p>';
@@ -840,6 +872,13 @@ async function onClick(e) {
     else if (a === "bnc") { const i = +b.dataset.i; f.counts[i] = Math.max(1, Math.min(4, f.counts[i] + +b.dataset.d)); }
     else { const ok3 = []; for (let x = 1; x <= 4; x++) for (let y = 1; y <= 4; y++) { const z = 6 - x - y; if (z >= 1 && z <= 4) ok3.push([x, y, z]); } f.counts = ok3[Math.floor(Math.random() * ok3.length)].slice(); f.side = Math.random() < .5 ? "w" : "e"; f.el = Math.random() < .5 ? "fire" : "thunder"; }
     burnRefresh(blk); return;
+  }
+  if (a === "lcpk" || a === "lcrnd") {
+    const id = b.dataset.b, g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id); if (!blk) return;
+    const f = lcOf(id);
+    if (a === "lcpk") { const k = b.dataset.k; f.picks = f.picks.includes(k) ? f.picks.filter(x => x !== k) : f.picks.length < 2 ? [...f.picks, k] : [f.picks[1], k]; }
+    else { const pool = LC_DD.slice(); f.picks = []; while (f.picks.length < 2) f.picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); }
+    lcRefresh(blk); return;
   }
   if (a === "fofpk" || a === "fofel" || a === "fofrnd") {
     const id = b.dataset.b, g = curGuide(), bs = editing && draft ? draft.blocks : cleanBlocks(g && g.blocks), blk = bs.find(x => x.id === id); if (!blk) return;

@@ -27,6 +27,7 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 | `test_agenda.py` | 大廳近期安排、請假權限（看不到別人的請假） |
 | `test_consistency.py` | 同一場揪團在大廳和揪團頁的成團狀態一致 |
 | `test_bis.py` | BiS 完成度計算（含未設定、待強化、開荒裝不算）、全團摘要、手機卡片 |
+| `test_guide_lc.py` | 絕亞生命計數法（來來式）小工具：點名、補位結果、站位圖步驟；不分職能的隊員圖示、絕亞 P3 地板 |
 | `test_guide_duty.py` | 攻略頁新增「只有攻略」的副本：代號檢查、寫入 guideOnly、沒有減傷軸按鈕、減傷軸清單不列出、一般成員看不到 |
 | `test_mit.py` | 「我的減傷」和完整時間軸逐格一致、篩選、手機預設列表 |
 | `test_undo.py`、`test_loot_undo.py` | 可復原操作、未儲存保護 |
