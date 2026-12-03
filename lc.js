@@ -1,7 +1,7 @@
 /* 絕亞 P3「生命計數法」來來式站位圖產生器（攻略的小工具用）
    全員集合分攤後，隨機點 2 個 DD 生命計數法（一個圈裡要 3 個人）。
    D1 往北、D2 往東、D3 往南、D4 往西，沒被點的 DD 也一樣走到自己的方向。
-   雙 T 照 北＞東＞西、雙補照 南＞東＞西，去被點名的圈裡補位，湊滿一圈 3 人。 */
+   雙 T 照 北＞西＞東、雙補照 南＞東＞西，去被點名的圈裡補位，湊滿一圈 3 人。 */
 export const LC_DD = ["D1", "D2", "D3", "D4"];
 /* 絕亞 P3 場標（依本團截圖量的位置，場地半徑 300） */
 export const TEA_MARKS = [["A", 0, 225, "circle", "#f13b66"], ["B", 273, 0, "circle", "#e1dc5d"], ["C", 0, -195, "circle", "#65b3ea"], ["D", -229, 0, "circle", "#e291e6"],
@@ -15,7 +15,7 @@ export const lcValid = picks => picks.length === 2 && new Set(picks).size === 2 
 /* 回傳 { tank: 方向, healer: 方向, circles: [{ dir, dd, fill:[…] }] } */
 export function lcPlan(picks) {
   const ms = picks.map(k => DIR[k]);
-  const tank = ["N", "E", "W"].find(d => ms.includes(d));
+  const tank = ["N", "W", "E"].find(d => ms.includes(d));
   const healer = ["S", "E", "W"].find(d => ms.includes(d) && d !== tank);
   const circles = LC_DD.filter(k => picks.includes(k)).map(k => { const d = DIR[k]; return { dir: d, dd: k, fill: d === tank ? ["MT", "ST"] : ["H1", "H2"] }; });
   return { tank, healer, circles };
@@ -38,7 +38,8 @@ export function lcScene(picks, bg) {
   const off = (c, a) => { const [cx, cy] = P(DEG[c.dir], R1), [ox, oy] = P(DEG[c.dir] + a, 28); return [+(cx + ox).toFixed(1), +(cy + oy).toFixed(1)]; };
   pl.circles.forEach(c => { fin[c.dd] = off(c, 0); c.fill.forEach((k, j) => { fin[k] = off(c, j ? 120 : -120); }); });
   /* 生命計數法的圈跟著被點名的 DD 走 */
-  const rings = (pos, hot) => pl.circles.map(c => circ(pos[c.dd][0], pos[c.dd][1], CR, "#ffd23f", hot ? 50 : 28));
+  /* 每一步用同一個 id：播放器會讓圈跟著 DD 一起移動 */
+  const rings = (pos, hot) => pl.circles.map((c, i) => ({ ...circ(pos[c.dd][0], pos[c.dd][1], CR, "#ffd23f", hot ? 50 : 28), id: 900 + i }));
   const step = (pos, extra, t1, t2) => ({ objects: [...rings(pos, false), ...extra, ...marks(), ...ALL.map(k => party(k, pos[k])), text(t1, 0, 278, 21, "#ffffff"), text(t2, 0, -278, 15, "#ffe9a8")] });
   const who = pl.circles.map(c => DN[c.dir] + "：" + c.dd + "＋" + c.fill.join(" ")).join("／");
   /* 第 2 步：DD 先走到自己的方向（被點的站在圈中央），坦補還在原地 */
@@ -48,8 +49,8 @@ export function lcScene(picks, bg) {
   const S = [
     step(stack, [], "全員集合分攤", picks.join("、") + " 被點生命計數法（黃圈）"),
     step(out, ddArrows, "DD 先往外走", "D1 北、D2 東、D3 南、D4 西"),
-    step(fin, fillers.map(k => arrow(out[k], fin[k])), "坦補找 DD", "雙 T 北＞東＞西、雙補 南＞東＞西"),
+    step(fin, fillers.map(k => arrow(out[k], fin[k])), "坦補找 DD", "雙 T 北＞西＞東、雙補 南＞東＞西"),
     { objects: [...rings(fin, true), ...marks(), ...ALL.map(k => party(k, fin[k])), text("生命計數法判定", 0, 278, 21, "#ffffff"), text("一個圈 3 個人：" + who, 0, -278, 15, "#ffe9a8")] }
   ];
-  return { nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "none" }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: bg || "https://lq48.github.io/ff14-static/arena/tea-p3.svg" }, steps: S };
+  return { nextId: Math.max(n, 902) + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "none" }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: bg || "https://lq48.github.io/ff14-static/arena/tea-p3.svg" }, steps: S };
 }

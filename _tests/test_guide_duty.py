@@ -25,6 +25,14 @@ async def m():
     opts=await p.locator("#dutySel option").all_inner_texts()
     ok("絕亞歷山大討伐戰" not in opts and len(opts)>=1,"減傷軸的副本清單不含只有攻略的副本 "+str(opts))
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
+    # 沒指定副本：選這團有攻略的副本，不是清單第一個；之後記住上次看的
+    SEED="""Object.defineProperty(window,'__MOCK',{configurable:true,get(){return this.__m},set(v){v.db['mitDuties/aa']={name:'AAA 先排前面',guideOnly:true,slots:['MT'],stages:[]};v.db['statics/s1/guides/g9']={did:'d1',title:'有攻略',blocks:[],stage:'',order:0,by:'u2',updatedAt:Date.now(),createdAt:1};this.__m=v;}});"""
+    ctx,p,errs,calls=await open_page(b,"guide.html?mock=owner&team=s1",1440,900,init=SEED);await p.wait_for_timeout(1200)
+    ok(await p.locator("#dutySel").input_value()=="d1","沒指定副本：選這團有攻略的副本（不是清單第一個）")
+    await p.select_option("#dutySel","aa");await p.wait_for_timeout(400)
+    await p.goto("http://localhost:8765/guide.html?mock=owner&team=s1");await p.wait_for_timeout(1200)
+    ok(await p.locator("#dutySel").input_value()=="aa","記住上次在這團看的副本")
+    ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # 一般成員沒有新增副本按鈕
     ctx,p,errs,calls=await open_page(b,"guide.html?mock=plain&team=s1&duty=d1",1440,900);await p.wait_for_timeout(700)
     await p.evaluate(W,{"path":["statics","s1"],"data":{"modules":{"guide":"all"}}});await p.wait_for_timeout(600)

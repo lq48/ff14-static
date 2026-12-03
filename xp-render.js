@@ -8,6 +8,7 @@ import { xpDecode, xpEncode, xpSlotOf, xpArrowOwners } from "./xivplan.js?v=3";
 
 const NS = "http://www.w3.org/2000/svg";
 const ROLE_OF = { MT: "t", ST: "t", H1: "h", H2: "h", D1: "d", D2: "d", D3: "d", D4: "d" };
+const NAME_ROLE = { DPS: "d", "坦克": "t", "補師": "h", TANK: "t", HEALER: "h" };
 const ROLE_COLOR = { t: "#3b6fd6", h: "#2e9150", d: "#c4422e", x: "#6b7385" };
 const ME_RING = "#ffd84a";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -177,7 +178,8 @@ function tokenInner(slot, name, opts) {
   if (src) return `<rect x="${-S / 2 - 1.5}" y="${-S / 2 - 1.5}" width="${S + 3}" height="${S + 3}" rx="7" fill="#0d1220"/><image href="${esc(src)}" x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}"/>`;
   /* 不分職能的隊員（名字填「任意」）：金框方塊＋人形，對應遊戲裡的通用隊員圖示（自己畫的） */
   if (!slot && /^(任意|any)$/i.test(String(name || "").trim())) return `<rect x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}" rx="9" fill="#2a2724" stroke="#0d1220" stroke-width="3"/><rect x="${-S / 2 + 3}" y="${-S / 2 + 3}" width="${S - 6}" height="${S - 6}" rx="7" fill="none" stroke="#c9a24a" stroke-width="2.5"/><path d="M0 -14C6 -14 7.5 -7.5 4 -3L3.5 -1.5L12 3.5L9.5 13H-9.5L-12 3.5L-3.5 -1.5L-4 -3C-7.5 -7.5 -6 -14 0 -14Z" fill="none" stroke="#e0bd68" stroke-width="2.6" stroke-linejoin="round"/>`;
-  const c = ROLE_COLOR[ROLE_OF[slot] || "x"], t = slot || String(name || "").slice(0, 3);
+  /* 沒有固定位置、只寫職能的隊員（DPS／坦克／補師）：用職能的顏色 */
+  const c = ROLE_COLOR[ROLE_OF[slot] || NAME_ROLE[String(name || "").trim().toUpperCase()] || "x"], t = slot || String(name || "").slice(0, 3);
   return `<circle r="${S / 2}" fill="${c}" stroke="#0d1220" stroke-width="3"/><circle r="${S / 2 - 3}" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/><text y="6.5" class="xpt">${esc(t)}</text>`;
 }
 
@@ -203,12 +205,12 @@ function tetherSVG(o, k, to) {
   return `<line class="tl" data-k="${esc(k)}" x1="${num(o.x)}" y1="${-num(o.y)}" x2="${to[0].toFixed(1)}" y2="${to[1].toFixed(1)}" stroke="${col(o.color, "#ffd23f")}" stroke-width="${w}" stroke-linecap="round" opacity="${Math.max(.6, op(o))}"/>`;
 }
 /* 一個步驟的「靜態層」：範圍、標記、王、箭頭、場內文字（隊員另外畫，才能做移動動畫）；live＝連線另外畫（會跟著動） */
-function layerSVG(sc, i, me, owners, live) {
+function layerSVG(sc, i, me, owners, live, skip) {
   const st = sc.steps[i] || { objects: [] }, objs = st.objects || [], T = tethersOf(st), TO = new Set(T.map(t => t.o)), P = partyOf(st);
   let z = "", mk = "", en = "", ar = "", tx = "";
   if (!live) T.forEach(t => { const p = P.get(t.k); z += tetherSVG(t.o, t.k, [num(p.x), -num(p.y)]); });
   objs.forEach(o => {
-    if (!o || TO.has(o)) return;
+    if (!o || TO.has(o) || (skip && skip.has(o))) return;
     if (o.type === "circle" && o.hollow && /^#ffe14a$/i.test(o.color || "")) return; // 舊版「只看自己」連結裡的黃圈：交給播放器畫
     if (["circle", "cone", "donut", "rect", "line"].includes(o.type)) z += zone(o);
     else if (o.type === "marker") mk += markerSVG(o);
@@ -219,6 +221,13 @@ function layerSVG(sc, i, me, owners, live) {
     } else if (o.type === "text" && !isCap(o, sc)) tx += textSVG(o);
   });
   return z + mk + en + ar + tx;
+}
+/* 跟著隊員走的範圍：這一步套在某人身上的圈，上一步也有同一個 id 的圈套在同一人身上 → 播放時跟著那人一起移動 */
+function followZones(sc, i) {
+  if (i < 1) return [];
+  const prev = attachments(sc.steps[i - 1]), out = [];
+  attachments(sc.steps[i]).forEach(a => { if (a.who.length !== 1) return; const k = a.who[0]; if (prev.some(b => String(b.o.id) === String(a.o.id) && b.who.includes(k))) out.push({ o: a.o, k }); });
+  return out;
 }
 /* 兩個人站在同一點（分攤）時圖示會完全疊住：沿著場地切線方向各錯開一點，兩個都看得到 */
 function spread(P, prev) {
@@ -432,8 +441,17 @@ export function xpMount(el, entries, opts = {}) {
     const sc = st.sc, step = sc.steps[st.i], me = st.mine && !opts.edit ? st.me : "", svg = el.querySelector(".xpv-stage svg");
     if (opts.edit) first = true;
     const lay = svg.querySelector(".lay"), nl = document.createElementNS(NS, "g");
-    nl.setAttribute("class", "lay"); nl.innerHTML = layerSVG(sc, st.i, me, st.owners, true); lay.replaceWith(nl);
+    const FZ = opts.edit ? [] : followZones(sc, st.i);
+    nl.setAttribute("class", "lay"); nl.innerHTML = layerSVG(sc, st.i, me, st.owners, true, new Set(FZ.map(f => f.o))); lay.replaceWith(nl);
     const pty = svg.querySelector(".pty"), P = partyOf(step), XY = spread(P, st.i > 0 ? partyOf(sc.steps[st.i - 1]) : null), seen = new Set(), moves = [];
+    /* 跟著隊員走的圈：畫在隊員下面，和隊員用同一段動畫移動 */
+    let fz = svg.querySelector(".fz"); if (!fz) { fz = document.createElementNS(NS, "g"); fz.setAttribute("class", "fz"); svg.querySelector(".trls").before(fz); }
+    fz.innerHTML = "";
+    FZ.forEach(f => {
+      const p = P.get(f.k), to = XY.get(f.k), from = st.pos.get(f.k); if (!p || !to) return;
+      const g = document.createElementNS(NS, "g"); g.innerHTML = zone({ ...f.o, x: num(f.o.x) - num(p.x), y: num(f.o.y) - num(p.y) }); fz.appendChild(g);
+      if (first || !from || reduced()) place(g, to); else { place(g, from); moves.push(["fz:" + f.o.id, g, from, to]); }
+    });
     /* 軌跡：和上一步比，有移動的人畫細虛線；只看我時只畫自己的 */
     let tr = "";
     if (st.i > 0) {
