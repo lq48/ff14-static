@@ -1,0 +1,126 @@
+{
+ "type": "guide-article",
+ "v": 1,
+ "title": "絕亞：本團和繁中套的不同處",
+ "blocks": [
+  {
+   "t": "h",
+   "text": "參考影片"
+  },
+  {
+   "t": "video",
+   "src": "bili",
+   "vid": "BV1hT411R7RF",
+   "p": 1,
+   "s": 393,
+   "e": 476,
+   "cap": "一運拉綠球（6:33–7:56）"
+  },
+  {
+   "t": "video",
+   "src": "bili",
+   "vid": "BV1hT411R7RF",
+   "p": 1,
+   "s": 763,
+   "e": 806,
+   "cap": "一運最後的超級跳（12:43–13:26）"
+  },
+  {
+   "t": "p",
+   "text": "整體照繁中套打。這篇只列**本團和繁中套不一樣、或要特別注意**的地方。"
+  },
+  {
+   "t": "h",
+   "text": "P1 活水之手"
+  },
+  {
+   "t": "p",
+   "text": "大致和繁中套一樣。最後的死刑**流體擺動由 {{MT}} 單吃**，{{ST}} 給 {{MT}} 放減傷。"
+  },
+  {
+   "t": "h",
+   "text": "P2 雙體"
+  },
+  {
+   "t": "p",
+   "text": "大致和繁中套一樣。**團輔延後到生命計數法才開**（照本團原本的規劃）。"
+  },
+  {
+   "t": "h",
+   "text": "P3 死刑"
+  },
+  {
+   "t": "ul",
+   "items": [
+    "第一次死刑：{{ST}} 處理",
+    "第二次死刑：{{MT}} 處理",
+    "所有死刑都是**坦克在北（A）、人群在南**"
+   ]
+  },
+  {
+   "t": "h",
+   "text": "P3 一運：綠球"
+  },
+  {
+   "t": "p",
+   "text": "綠球最後放在場邊的紅點上（西北、東北、西、東）。職能是隨機點的，拿到綠球的人站上去。"
+  },
+  {
+   "t": "xp",
+   "xs": [
+    {
+     "label": "綠球最後的位置",
+     "url": "https://xivplan.netlify.app/#/plan/eJy1VE1v00AQ_SvV9LqJ7Tife0Oceu4RVWhjr-1tnF2z3pCaKlKqFgnRCjhwaVQBxyIuHBBUTSl_Jh_NqX8BreOkIbSIqu2eZme9894bv51t4HRLrbmALRsBkZQTwNsQBySigMFh0gkpIGgzVwWAy6aJIKDMD1S2iYjrMu4DtgomAl8yV99XSXqdC06hg0AxpxEv5CVxGQkBQZNsCrmuiFSAzWz7WLS4AlxF0GT8j1O9zU4rhQ6COnEavhQt7q41ia8LB0pFMTaM8FmxmveZClr1PBOG51nFXKyIYo6RajQUJbnIzsfPfc0vVjSKAT_ZBlHfpI6axhnZJpENKgGBlmYh4KSp0490JoM1pt8YbZLo6CnJR9wH9HcbHREKCRhWPcuul8uAYAuwmTcRJIALxTTKWm0XrzqtYyk0f8HTVoiIOEwlgCtmB82ZzmE000JaO2fV7Kx8Funet2LAhfICHdureyUPFgrXSggCEYaiDVjJFr0Jxk5hHhqlOBVTqMxgcuYDoJRSlCuQe8KIiFRJBlGe-2fQ74_23i6aiDhKSIPwJHPPtb9v5o6Fd6jj691hmeYNPCq34_FQNKq3bMeyAe6JRu12NJYccgcSim6p2WQx0XSLYXDSnezsX571xt8_jd_tjo66w_OD0fvz4dHxpHu4UlwZdvfH315O-h-yATIdH5XqEmisklCjiJYKGdcuj5UUDZ1aNdMFCDzB1Tp7QQHrAU5C5nP9LihX6dC7mljpgv-SYs2lXOz8uNj9Oekdjz5_vDw7GO3_Gr76OpU17u0NTk_HXw4HJ6-Hb_qLUnJ31mKV_q2F1kh1WctGZ6PzG_qnSSY"
+    }
+   ],
+   "cap": "一運：綠球最後的位置"
+  },
+  {
+   "t": "h",
+   "text": "P3 一運：超級跳"
+  },
+  {
+   "t": "p",
+   "text": "照影片 12:43 的站位，其餘人站在飛機與 B 之間的 2 點待機。"
+  },
+  {
+   "t": "xp",
+   "xs": [
+    {
+     "label": "超級跳",
+     "url": "https://xivplan.netlify.app/#/plan/eJytlM1uEzEUhV8lut06mb90kngHbOiCVdmhCjkTZ-JmYg8ehyZUkYrUAlJBLECIhoouYEHVJahAC30YlJ9mxSsgT4Zk2hAEbWd1bY99Pp9z5XXgtKWWKoAtGwGRlBPA6xDVSEgBg8ekF1BAsMYqqgbYNU0ENcr8mkoGIalUGPf1fhOBL1lF71fteDsXnEIHgWJePUrNS1JhJAAEDbIq5LIiUgE2k-EN0eQKcBFBg_Ezq3qYrBbsDoIy8eq-FE1eWWoQXx9cUyqMsGEE9_LFnM9UrVnOMWFUq1Y-GymimGfEdzQUJdnQyUX3fc0XKRpGgO-sgyivUk-N6wS2QWSdSkCgr2Yh4KShp6_pmUTWGP9jrJG2ru6SXMh9QLM2eiIQEjAsVC2n7LqAoAXYzJkI2oDtfFwlVjv5qdO6lkLzCx5bIULiMdUGXDA7aEIaEqnaCag9Ab1ppUmJp4Q0apQEVFoJZgtwKSaIM_ytn0pa13_Wt8x5AM4UwJ4HYJ8HcJwr089P9HvHx4PN57MMhLen-lnXiQncyzmgaEslAItoPMLw49HLsyIl-9xpkWoHertoqoBx3SmRkqKupxbM-AMEVcHVMntAAVtFBCRgPte9RbmK23PaW_EH_-SSO3Fp-fasQ4rweioj27Vj_EX7ylIqTPRvzdFPNWncnjqjwlVlVJxk1N86HL1_3Ts6OitlmecP_d-oFv8eFS2R4vyoUqilCWrvy8bo4fZgd6N_8vTnt-7p4dbwU_f088fhwU7v-7PkTRm_KIXi5ei1CxdvtBS9Zc46PTzY6e9-GL17M9jfO33yOHM90_u6PXr1YtjdzNiZ0fHb_snWYH8vfaHspW90kTxWOiudX49rTkk"
+    }
+   ],
+   "cap": "一運最後：超級跳站位"
+  },
+  {
+   "t": "h",
+   "text": "P3 生命計數法：來來式"
+  },
+  {
+   "t": "p",
+   "text": "一運後的生命計數法**維持本團的來來式**（不用繁中套），省下 DD 重新練的時間。全員集合分攤後，會隨機點 2 個 DD（一個圈要 3 個人）："
+  },
+  {
+   "t": "ul",
+   "items": [
+    "DD 照位置走：{{D1}} 北、{{D2}} 東、{{D3}} 南、{{D4}} 西（沒被點的也一樣走開）",
+    "雙 T：**北＞東＞西**，去被點名的圈裡補位",
+    "雙補：**南＞東＞西**，去另一個圈補位",
+    "找傭兵時：{{D2}} 一律往右（東）走，坦補來配合"
+   ]
+  },
+  {
+   "t": "lc",
+   "cap": "點 2 個被點名的 DD，看大家怎麼走"
+  },
+  {
+   "t": "h",
+   "text": "P4"
+  },
+  {
+   "t": "p",
+   "text": "大致和繁中套一樣。"
+  }
+ ]
+}

@@ -175,6 +175,8 @@ function tokenInner(slot, name, opts) {
   const j = slot && opts.job ? opts.job(slot) : "", src = j && opts.jobImg ? opts.jobImg(j) : "";
   const S = 42;
   if (src) return `<rect x="${-S / 2 - 1.5}" y="${-S / 2 - 1.5}" width="${S + 3}" height="${S + 3}" rx="7" fill="#0d1220"/><image href="${esc(src)}" x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}"/>`;
+  /* 不分職能的隊員（名字填「任意」）：金框方塊＋人形，對應遊戲裡的通用隊員圖示（自己畫的） */
+  if (!slot && /^(任意|any)$/i.test(String(name || "").trim())) return `<rect x="${-S / 2}" y="${-S / 2}" width="${S}" height="${S}" rx="9" fill="#2a2724" stroke="#0d1220" stroke-width="3"/><rect x="${-S / 2 + 3}" y="${-S / 2 + 3}" width="${S - 6}" height="${S - 6}" rx="7" fill="none" stroke="#c9a24a" stroke-width="2.5"/><path d="M0 -14C6 -14 7.5 -7.5 4 -3L3.5 -1.5L12 3.5L9.5 13H-9.5L-12 3.5L-3.5 -1.5L-4 -3C-7.5 -7.5 -6 -14 0 -14Z" fill="none" stroke="#e0bd68" stroke-width="2.6" stroke-linejoin="round"/>`;
   const c = ROLE_COLOR[ROLE_OF[slot] || "x"], t = slot || String(name || "").slice(0, 3);
   return `<circle r="${S / 2}" fill="${c}" stroke="#0d1220" stroke-width="3"/><circle r="${S / 2 - 3}" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/><text y="6.5" class="xpt">${esc(t)}</text>`;
 }

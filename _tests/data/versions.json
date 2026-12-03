@@ -32,8 +32,8 @@
   "sha": "c2fd7737ffb31719"
  },
  "xp-render.js": {
-  "v": 17,
-  "sha": "0dfdd383466b87ff"
+  "v": 18,
+  "sha": "458f49417cfb7221"
  },
  "fof.js": {
   "v": 7,
@@ -42,5 +42,9 @@
  "burn.js": {
   "v": 2,
   "sha": "dddc693ab5212aaa"
+ },
+ "lc.js": {
+  "v": 1,
+  "sha": "1b399267a3bf9ee4"
  }
 }

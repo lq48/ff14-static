@@ -6,10 +6,11 @@ xivplan（https://xivplan.netlify.app/）的場地設定可以填「Background i
 | 檔案 | 副本／階段 | 網址 |
 |---|---|---|
 | fru-p2.svg | 絕伊甸 P2（希瓦·米特隆） | https://lq48.github.io/ff14-static/arena/fru-p2.svg |
+| tea-p3.svg | 絕亞歷山大 P3（至尊亞歷山大），簡化版 | https://lq48.github.io/ff14-static/arena/tea-p3.svg |
 
 - 絕伊甸 P1 用 xivplan 內建的 `/arena/e11.svg` 就好。
 - 用法：xivplan 右側「Arena」→「Background image URL」貼上網址；場地形狀選圓形、600×600。
-- 重新產生：`python arena/fru_p2.py`（比例依截圖量測，說明寫在程式開頭）。
+- 重新產生：`python arena/fru_p2.py`、`python arena/tea_p3.py`（比例依截圖量測，說明寫在程式開頭）。
 - 只放自己描的線條圖，不放遊戲拆出來的圖檔或截圖。
 
 ## 網站內建的站位圖播放器（xp-render.js）
