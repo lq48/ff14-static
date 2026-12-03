@@ -25,7 +25,12 @@
   },
   {
    "t": "h",
-   "text": "P3 死刑"
+   "text": "P3 至尊亞歷山大"
+  },
+  {
+   "t": "h",
+   "text": "死刑",
+   "sub": true
   },
   {
    "t": "ul",
@@ -37,7 +42,8 @@
   },
   {
    "t": "h",
-   "text": "P3 一運：綠球"
+   "text": "一運：綠球",
+   "sub": true
   },
   {
    "t": "video",
@@ -64,7 +70,8 @@
   },
   {
    "t": "h",
-   "text": "P3 一運：超級跳"
+   "text": "一運：超級跳",
+   "sub": true
   },
   {
    "t": "video",
@@ -84,14 +91,15 @@
    "xs": [
     {
      "label": "超級跳",
-     "url": "https://xivplan.netlify.app/#/plan/eJytlk1P2zAYx78Keri6NHGavuS2wQEOkyax24QmN3FT09QujjvoUCUmDU3ai3bdEGIXpG2aJg0xwQQbn6YtcNpXmNyGNG2hRdCc_P78_M__sb0JnG6oJQ8cs4CASMoJOJsQlkmNggMuk25AAcE681QZnKxhIChT5pdVVKkRz2PcB8fEBgJfMk_PV43udC44hSYCxdxKmGiXxGMkAARVsirksiJSgWNE1XlR5wqcPIIq4wO9uhr15nATQZG4FV-KOveWqsTXC5eVqoVOOh2sZfJzPlPlenGOiXSpZGZSoSKKuenuHtOKklTNmguf-5ovVLQWgvN0E0RxlbqqV45gKafVBiDQOzMRcFLVrRevD9s_37RO9jo_jtsHB-39L3qIKzg4EBDpa9H0NushOBkbgeyKBKLKmcckdRUTvCuBFJpLzzMQuCIQEhyYLZUMwzAAgagRl6mGVhvBRndQAxyjiWK-KpEVKiNAHAM-0C2RLOnemPQ6aejSMzJX4z6g0d_cj29axWwWEiExtmMbWJm-C3R5YA8xce5GSiumfDiGsjiRkpqea3s9SpyzetJMjTITU86PoXQnUmbtokVJUsuUWZiemHaMuTAG05ssJi6YNPrlKYwLU1YzG2OaYzDNIcxwrU7kjc40tSe7ehrW1EBzMSgeA4ongibNeQU6Pcp8TGmNobQmUibNiS3co5yeOQsxZmYMZmaymAlzYivKIsu8D2eNSBWf60bMuThgT-IqIdNlSgIqr7wZp7GN-_ET96IuXx_fNG4E6N8si_gmADwMkLLz0yPoXx0Lj5dHEQhv9MOnsvnh4-G-4ft3wqMno9EV4ZWE_jhvTzt-_7RvnZ52Xn2YoMA1GX0HAkU31BWAjXpVB9rbR5f7H1snJ0OhskOLhqoR6FVEXQWM63wJlRQV3TRrGNEDoiS4WmYvaC8CCZivnygu5aqbpIkXBy2QPNwKNRujtn5vXb5829ndap-9-_dn5-Jo-_zXzsXx4fn3T62_7wfeD7n8_fD1-3Icvv5uh58bVbq9-3UGz1ye7rXPtjvfPg8k2b3J7yL8SnOl-R9ZlKTt"
+     "url": "https://xivplan.netlify.app/#/plan/eJytlk1LG0EYx7-KPF4nye5sXvfW6kEPhYK9FSmT3clmzGYmzk6qqQQsVAp9oddWxF6EtpRCxaJFWz9NEvXUr1AmWTebxCSi2dO8_3_z3-eZmS3gdFMtu2CbBQREUk7A3oKgTGoUbHCYdHwKCDaYq8pgZw0DQZkyr6zCSo24LuMe2CY2EHiSuXq-anSnc8EpNBEo5lSCWLskLiM-IKiSNSFXFJEKbCOsLog6V2DnEVQZH-jV1bA3h5sIisSpeFLUubtcJZ5euKxULbBTKX89nU96TJXrxSQTqVLJTCcCRRRzUt09phQliZqVDJ57mi9QtBaA_XQLRHGNOqpXDmEpp9UGINA7MxFwUtWtl6-P2j_ftE73Oz9O2oeH7YMveogjONjgE-lp0_Q26wHYFkYguyaBqHLmMkkdxQTvWiCF5tLzDASO8IUEG-ZLJcMwDEAgasRhqqHdRrDZHdQA22iiiK9KZIXKEBBHgA90S2hLqjcmtUEauvSMJGvcAzT6m_v6plXMZiEmiXEmCgMr3Y8CXR7YQ0ScG0tpRZQPJ1AWp1JS03Uybo8S56yeNTOjTEeUCxMonamU2UzRoiTuZcIszM7MTIS5OAHTnW4mLpg0_OUJjAszdjMbYZoTMM0hzGC9TuTYyDR1THb9NKyZgeYiUDwBFE8FjQfnNejsKPMRpTWB0ppKGQ9OrA8qTTm74CxEmOkJmOnpZsaCE1thFlnmfThrRKroXDcizqWB8CSOEjJVpsSn8jo2ozTO5vv6sXtRl2_WN42xAP2bZQmPA8DDAIlZEvSvjsXHK6MIhDf68okcHj4e7ivfvxMePRlVV4RXYv7jfGbW-v3TvnV21nn1YYoDN2T0HQgU3VTXABnUq9rQ3jm-OvjYOj0dksoOLRqohq9XEXXlM67zJVBSVHTTvGGED4iS4GqFvaA9BeIzTz9RHMpVN0ljLw5aIHm4FWo2Qm393r56-bazt90-f_fvz-7l8c7Fr93Lk6OL759af98PvB9y-fvh6_flJHz93Q4_N-p0e-_rHJ67Ottvn-90vn0eSLJ7k9_F-NXmavM_Qjyk7A"
     }
    ],
    "cap": "一運最後：超級跳站位"
   },
   {
    "t": "h",
-   "text": "P3 生命計數法：來來式"
+   "text": "生命計數法：來來式",
+   "sub": true
   },
   {
    "t": "p",
@@ -101,7 +109,7 @@
    "t": "ul",
    "items": [
     "DD 照位置走：{{D1}} 北、{{D2}} 東、{{D3}} 南、{{D4}} 西（沒被點的也一樣走開）",
-    "雙 T：**北＞東＞西**，去被點名的圈裡補位",
+    "雙 T：**北＞西＞東**，去被點名的圈裡補位",
     "雙補：**南＞東＞西**，去另一個圈補位",
     "找傭兵時：{{D2}} 一律往右（東）走，坦補來配合"
    ]
@@ -112,7 +120,7 @@
   },
   {
    "t": "h",
-   "text": "P4"
+   "text": "P4 完美亞歷山大"
   },
   {
    "t": "p",
