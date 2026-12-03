@@ -52,9 +52,9 @@ g.append(arc(C, C, 92, 20, 250, "lineStroke", 14)); g.append(arc(C, C, 92, 20, 2
 g.append(circ(C, C, 30, "lineStroke", 6)); g.append(circ(C, C, 16, "darkStroke", 3)); g.append(circ(C, C, 6, "lineStroke", 3))
 # 南邊小軸心＋下方半圓
 g.append(circ(C, C + 166, 14, "lineStroke", 4)); g.append(arc(C, C + 166, 56, 90, 270, "lineStroke", 6)); g.append(arc(C, C + 166, 44, 90, 270, "darkStroke", 2))
-# 8 個紅點
+# 8 個紅點（顏色壓暗，只當辨位用，不要比場標搶眼）
 for d in range(0, 360, 45):
-    x, y = pt(C, C, 273, d); g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="13" fill="#9a3434" stroke="#d9a35a" stroke-width="3"/>')
+    x, y = pt(C, C, 273, d); g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="12" fill="#5a2c26" stroke="var(--xiv-colorArenaLight,#4c4034)" stroke-width="3"/>')
 svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">\n'
        '<!-- 絕亞歷山大（The Epic of Alexander Ultimate）P3 地板，依遊戲截圖描繪的簡化示意線條圖。光之戰士飛地，MIT。 -->\n'
        '<style>.darkStroke{stroke:var(--xiv-colorArenaDark,#352b21)}.dark{fill:var(--xiv-colorArenaDark,#352b21)}\n'

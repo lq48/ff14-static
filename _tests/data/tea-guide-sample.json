@@ -4,28 +4,6 @@
  "title": "絕亞：本團和繁中套的不同處",
  "blocks": [
   {
-   "t": "h",
-   "text": "參考影片"
-  },
-  {
-   "t": "video",
-   "src": "bili",
-   "vid": "BV1hT411R7RF",
-   "p": 1,
-   "s": 393,
-   "e": 476,
-   "cap": "一運拉綠球（6:33–7:56）"
-  },
-  {
-   "t": "video",
-   "src": "bili",
-   "vid": "BV1hT411R7RF",
-   "p": 1,
-   "s": 763,
-   "e": 806,
-   "cap": "一運最後的超級跳（12:43–13:26）"
-  },
-  {
    "t": "p",
    "text": "整體照繁中套打。這篇只列**本團和繁中套不一樣、或要特別注意**的地方。"
   },
@@ -62,6 +40,15 @@
    "text": "P3 一運：綠球"
   },
   {
+   "t": "video",
+   "src": "bili",
+   "vid": "BV1hT411R7RF",
+   "p": 1,
+   "s": 393,
+   "e": 476,
+   "cap": "一運拉綠球（6:33–7:56）"
+  },
+  {
    "t": "p",
    "text": "綠球最後放在場邊的紅點上（西北、東北、西、東）。職能是隨機點的，拿到綠球的人站上去。"
   },
@@ -70,7 +57,7 @@
    "xs": [
     {
      "label": "綠球最後的位置",
-     "url": "https://xivplan.netlify.app/#/plan/eJy1VE1v00AQ_SvV9LqJ7Tife0Oceu4RVWhjr-1tnF2z3pCaKlKqFgnRCjhwaVQBxyIuHBBUTSl_Jh_NqX8BreOkIbSIqu2eZme9894bv51t4HRLrbmALRsBkZQTwNsQBySigMFh0gkpIGgzVwWAy6aJIKDMD1S2iYjrMu4DtgomAl8yV99XSXqdC06hg0AxpxEv5CVxGQkBQZNsCrmuiFSAzWz7WLS4AlxF0GT8j1O9zU4rhQ6COnEavhQt7q41ia8LB0pFMTaM8FmxmveZClr1PBOG51nFXKyIYo6RajQUJbnIzsfPfc0vVjSKAT_ZBlHfpI6axhnZJpENKgGBlmYh4KSp0490JoM1pt8YbZLo6CnJR9wH9HcbHREKCRhWPcuul8uAYAuwmTcRJIALxTTKWm0XrzqtYyk0f8HTVoiIOEwlgCtmB82ZzmE000JaO2fV7Kx8Funet2LAhfICHdureyUPFgrXSggCEYaiDVjJFr0Jxk5hHhqlOBVTqMxgcuYDoJRSlCuQe8KIiFRJBlGe-2fQ74_23i6aiDhKSIPwJHPPtb9v5o6Fd6jj691hmeYNPCq34_FQNKq3bMeyAe6JRu12NJYccgcSim6p2WQx0XSLYXDSnezsX571xt8_jd_tjo66w_OD0fvz4dHxpHu4UlwZdvfH315O-h-yATIdH5XqEmisklCjiJYKGdcuj5UUDZ1aNdMFCDzB1Tp7QQHrAU5C5nP9LihX6dC7mljpgv-SYs2lXOz8uNj9Oekdjz5_vDw7GO3_Gr76OpU17u0NTk_HXw4HJ6-Hb_qLUnJ31mKV_q2F1kh1WctGZ6PzG_qnSSY"
+     "url": "https://xivplan.netlify.app/#/plan/eJy11k1P2zAYAOC_Mr1c3SZ20q_cNnbhzHFCk5u4aWjrBMcd7VClIpg0DbTtsAsIbTsy7bLDtCHK2J_pBz3xFyanaSgM0iG6nGznw8_75nWcLeCsJVccsHAeARWMU7C2IKzSgIEFtifsOgMEm54jq2DldR1BlXluVcadgDqOx12wMNERuMJz1P2yHd3Ofc6gg0B6di2cGRfU8WgdEDToui9WJRUSLD3uLvtNLsEqImh4_NpZ1Y3PFkgHQZnaNVf4Te6sNKirHlyVMggtTatvmMWs68lqs5z1fK1SwWYmlFR6thbFqElGM4GRDV-4yhdKFoRgPdsCv7zObDlpx9gGFTUmAIEKDSPgtKGGH6uReFptco22Sduq9ZxmA-4C-juNtl_3BViwVMFGOZ8HBK0otDZYhOSSNBvmVZZVW_jK7vPoWj-gtifbYBX0DrpdSRLlkxRlea6SYcfOORMlKRiRU1-Y0kiUyylKe64ynysbjM7mMoNLi0ummTCfpjCd-ckkJcziV54hpLTgbOYSJk5h4hvMcKNJxZ2ViVVNRvnUjYVB8wmUpEDJXOhscU6hi1MWEqWRojTmKmeLkxhkolxccRYTppnCNOcnc6Y4iRGvIgM_xBlQIdsxs5Qw-73ecPfdrJXa0hca5e0Y2YrWr5GdIOLWlDGz_aj27Qys3-XA-v0g_82B75kQUphCMvoiHeR-jivGQxWSteQUYaBJ14L-SXe8vXd5djj68Xn0fmd41B2c7w8_nA-Ojsfdg0fmo0F3b_T91bj38drWWSjemDSU7bqaxW_KusdVpYdS-DU1tKRHByCo-Fyuei8ZWOrXhdY9l6sPN-MyWl5XX8TogH8KxUxCudj-ebHza3x4PPzy6fJsf7j3e_D62ySs0eFu__R09PWgf_Jm8LZ3bed6cCw4lx4LK9HizVjWOmudPwUvMik"
     }
    ],
    "cap": "一運：綠球最後的位置"
@@ -80,15 +67,24 @@
    "text": "P3 一運：超級跳"
   },
   {
+   "t": "video",
+   "src": "bili",
+   "vid": "BV1hT411R7RF",
+   "p": 1,
+   "s": 763,
+   "e": 806,
+   "cap": "一運最後的超級跳（12:43–13:26）"
+  },
+  {
    "t": "p",
-   "text": "照影片 12:43 的站位，其餘人站在飛機與 B 之間的 2 點待機。"
+   "text": "{{H1}} 王北、{{H2}} 王南、近戰 DPS 王西，{{MT}} 在 B，其餘人在 2 點待機。"
   },
   {
    "t": "xp",
    "xs": [
     {
      "label": "超級跳",
-     "url": "https://xivplan.netlify.app/#/plan/eJytlM1uEzEUhV8lut06mb90kngHbOiCVdmhCjkTZ-JmYg8ehyZUkYrUAlJBLECIhoouYEHVJahAC30YlJ9mxSsgT4Zk2hAEbWd1bY99Pp9z5XXgtKWWKoAtGwGRlBPA6xDVSEgBg8ekF1BAsMYqqgbYNU0ENcr8mkoGIalUGPf1fhOBL1lF71fteDsXnEIHgWJePUrNS1JhJAAEDbIq5LIiUgE2k-EN0eQKcBFBg_Ezq3qYrBbsDoIy8eq-FE1eWWoQXx9cUyqMsGEE9_LFnM9UrVnOMWFUq1Y-GymimGfEdzQUJdnQyUX3fc0XKRpGgO-sgyivUk-N6wS2QWSdSkCgr2Yh4KShp6_pmUTWGP9jrJG2ru6SXMh9QLM2eiIQEjAsVC2n7LqAoAXYzJkI2oDtfFwlVjv5qdO6lkLzCx5bIULiMdUGXDA7aEIaEqnaCag9Ab1ppUmJp4Q0apQEVFoJZgtwKSaIM_ytn0pa13_Wt8x5AM4UwJ4HYJ8HcJwr089P9HvHx4PN57MMhLen-lnXiQncyzmgaEslAItoPMLw49HLsyIl-9xpkWoHertoqoBx3SmRkqKupxbM-AMEVcHVMntAAVtFBCRgPte9RbmK23PaW_EH_-SSO3Fp-fasQ4rweioj27Vj_EX7ylIqTPRvzdFPNWncnjqjwlVlVJxk1N86HL1_3Ts6OitlmecP_d-oFv8eFS2R4vyoUqilCWrvy8bo4fZgd6N_8vTnt-7p4dbwU_f088fhwU7v-7PkTRm_KIXi5ei1CxdvtBS9Zc46PTzY6e9-GL17M9jfO33yOHM90_u6PXr1YtjdzNiZ0fHb_snWYH8vfaHspW90kTxWOiudX49rTkk"
+     "url": "https://xivplan.netlify.app/#/plan/eJytlk1P2zAYx78Keri6NHGavuS2wQEOkyax24QmN3FT09QujjvoUCUmDU3ai3bdEGIXpG2aJg0xwQQbn6YtcNpXmNyGNG2hRdCc_P78_M__sb0JnG6oJQ8cs4CASMoJOJsQlkmNggMuk25AAcE681QZnKxhIChT5pdVVKkRz2PcB8fEBgJfMk_PV43udC44hSYCxdxKmGiXxGMkAARVsirksiJSgWNE1XlR5wqcPIIq4wO9uhr15nATQZG4FV-KOveWqsTXC5eVqoVOOh2sZfJzPlPlenGOiXSpZGZSoSKKuenuHtOKklTNmguf-5ovVLQWgvN0E0RxlbqqV45gKafVBiDQOzMRcFLVrRevD9s_37RO9jo_jtsHB-39L3qIKzg4EBDpa9H0NushOBkbgeyKBKLKmcckdRUTvCuBFJpLzzMQuCIQEhyYLZUMwzAAgagRl6mGVhvBRndQAxyjiWK-KpEVKiNAHAM-0C2RLOnemPQ6aejSMzJX4z6g0d_cj29axWwWEiExtmMbWJm-C3R5YA8xce5GSiumfDiGsjiRkpqea3s9SpyzetJMjTITU86PoXQnUmbtokVJUsuUWZiemHaMuTAG05ssJi6YNPrlKYwLU1YzG2OaYzDNIcxwrU7kjc40tSe7ehrW1EBzMSgeA4ongibNeQU6Pcp8TGmNobQmUibNiS3co5yeOQsxZmYMZmaymAlzYivKIsu8D2eNSBWf60bMuThgT-IqIdNlSgIqr7wZp7GN-_ET96IuXx_fNG4E6N8si_gmADwMkLLz0yPoXx0Lj5dHEQhv9MOnsvnh4-G-4ft3wqMno9EV4ZWE_jhvTzt-_7RvnZ52Xn2YoMA1GX0HAkU31BWAjXpVB9rbR5f7H1snJ0OhskOLhqoR6FVEXQWM63wJlRQV3TRrGNEDoiS4WmYvaC8CCZivnygu5aqbpIkXBy2QPNwKNRujtn5vXb5829ndap-9-_dn5-Jo-_zXzsXx4fn3T62_7wfeD7n8_fD1-3Icvv5uh58bVbq9-3UGz1ye7rXPtjvfPg8k2b3J7yL8SnOl-R9ZlKTt"
     }
    ],
    "cap": "一運最後：超級跳站位"
