@@ -431,7 +431,8 @@ function render() {
   const ae = document.activeElement, keep = ae && ae.dataset && (ae.dataset.f || ae.dataset.bf) ? { f: ae.dataset.f, bf: ae.dataset.bf, b: ae.dataset.b, s: ae.selectionStart, e: ae.selectionEnd } : null, sy = scrollY;
   let h = '<div class="bar"><div class="ttl"><a class="back" href="index.html?team=' + encodeURIComponent(tid) + '">← 回 ' + esc(st.name || "固團") + '</a><div class="ttl2"><h1>攻略法</h1><span class="perm' + (canOwn() ? " ed" : "") + '">' + permTxt() + '</span></div></div><div class="tools">';
   h += '<select class="f" id="dutySel" aria-label="選擇副本"' + (editing ? " disabled" : "") + '>' + (duties.length ? "" : '<option value="">（還沒有副本）</option>') + duties.map(d => '<option value="' + esc(d.id) + '"' + (d.id === did ? " selected" : "") + '>' + esc(d.name) + '</option>').join("") + '</select>';
-  if (did) h += '<a class="btn" href="mit.html?team=' + encodeURIComponent(tid) + '&duty=' + encodeURIComponent(did) + '">減傷軸</a>';
+  if (isOwner && !editing) h += '<button class="btn" data-a="dnew" title="新增只有攻略、沒有減傷軸的副本">＋ 副本</button>';
+  if (did && !(duties.find(x => x.id === did) || {}).guideOnly) h += '<a class="btn" href="mit.html?team=' + encodeURIComponent(tid) + '&duty=' + encodeURIComponent(did) + '">減傷軸</a>';
   h += '<span class="sp"></span>' + (canOwn() && did && !editing ? '<button class="btn" data-a="imp">匯入文章</button>' : "") + (canOwn() && did && !editing ? '<button class="btn primary" data-a="newg">' + IC.plus + '新增文章</button>' : "") + '</div></div>';
   if (guideErr) { app.innerHTML = h + '<div class="empty">攻略讀取失敗（' + esc(guideErr) + '）。如果是剛開放這個功能，請確認 Firebase 的權限規則已經發布。</div>'; return; }
   const list = myGuides(), g = curGuide();
@@ -862,6 +863,10 @@ async function onClick(e) {
   }
   if (a === "newg") newGuide();
   else if (a === "imp") { if (!canOwn()) return; modal = { k: "imp" }; renderModal(); }
+  else if (a === "dnew") { if (!isOwner || editing) return; modal = { k: "dnew" }; renderModal(); }
+  else if (a === "dnewgo") { if (!isOwner || modal.busy) return; const name = $("#dnn").value.trim(), id = $("#dni").value.trim();
+    if (!name) { toast("請輸入副本名稱"); return; } if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) { toast("代號只能用英數字（2～40 字）"); return; } if (duties.some(d => d.id === id)) { toast("代號已經有人用了"); return; }
+    modal.busy = true; try { await setDoc(doc(db, "mitDuties", id), { name, guideOnly: true, slots: ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"], stages: [], updatedAt: Date.now() }); closeModal(); if (!duties.some(d => d.id === id)) duties.push({ id, name, guideOnly: true }); switchDuty(id); toast("已新增「" + name + "」"); } catch (e) { console.error(e); modal.busy = false; toast("新增失敗：" + (e.code || e.message)); } }
   else if (a === "sortg") { if (!canAll() || editing) return; sorting = true; render(); }
   else if (a === "sortdone") { sorting = false; render(); }
   else if (a === "gup" || a === "gdn") { if (!canAll()) return; const i = myGuides().findIndex(x => x.id === b.dataset.id); moveGuide(b.dataset.id, i + (a === "gup" ? -1 : 1)); }
@@ -985,6 +990,13 @@ function renderModal() {
     m.querySelector("#impf").addEventListener("change", async ev => { const f = ev.target.files[0]; if (!f) return; if (f.size > 20e6) { toast("檔案太大"); return; } readImport(await f.text()); });
     return;
   }
+  if (modal.k === "dnew") {
+    m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">新增副本</h2><p class="hint">只建立攻略頁，不會出現在減傷軸。每個固定團都能在這個副本底下寫自己的攻略。</p>' +
+      '<label class="hint" style="display:block;margin-top:10px">副本名稱<input class="f" id="dnn" placeholder="例：絕亞歷山大討伐戰"></label>' +
+      '<label class="hint" style="display:block;margin-top:8px">代號（網址用，英數字）<input class="f" id="dni" placeholder="例：tea"></label>' +
+      '<div class="end"><button class="btn" data-a="mclose">取消</button><button class="btn primary" data-a="dnewgo">新增</button></div></div>';
+    return;
+  }
   if (modal.k === "imp2") {
     const im = modal.imp, ex = modal.dup, cnt = {}; im.blocks.forEach(b => { if (b && TYPE_N[b.t]) cnt[b.t] = (cnt[b.t] || 0) + 1; });
     m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">匯入「' + esc(im.title) + '」</h2>' +
@@ -1031,7 +1043,7 @@ function watchDuty(d) { if (!d || dutyWatched[d]) return; dutyWatched[d] = 1; on
 function start() {
   onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固團）" }; render(); }, e => console.error(e));
   onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); render(); subGuides(); }, e => console.error(e));
-  onSnapshot(collection(db, "mitDuties"), s => { duties = s.docs.map(d => ({ id: d.id, name: d.data().name || d.id })).sort((a, b) => a.name.localeCompare(b.name, "zh-Hant")); ready.duties = true; if (!did && duties.length) { switchDuty(duties[0].id); return; } render(); }, e => console.error(e));
+  onSnapshot(collection(db, "mitDuties"), s => { duties = s.docs.map(d => ({ id: d.id, name: d.data().name || d.id, guideOnly: !!d.data().guideOnly })).sort((a, b) => a.name.localeCompare(b.name, "zh-Hant")); ready.duties = true; if (!did && duties.length) { switchDuty(duties[0].id); return; } render(); }, e => console.error(e));
   if (did) { watchDuty(did); watchPlan(did); }
 }
 let guideSub = null;

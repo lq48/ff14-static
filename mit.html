@@ -370,7 +370,7 @@ const IC={cog:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 const qs=new URLSearchParams(location.search);
 const tid=qs.get("team")||"";
 let did=qs.get("duty")||"";
-let me=null,isOwner=false,st=null,members={},users={},duties=[],lib={jobs:{}},duty=null,plan={comp:{},rows:{}},slotDocs={};
+let me=null,isOwner=false,st=null,members={},users={},duties=[],dutyIds=[],lib={jobs:{}},duty=null,plan={comp:{},rows:{}},slotDocs={};
 let cur=0,sel=null,filt="all",modal=null,toastT=null,gridT=null;
 /* 檢視：grid＝完整時間軸（可編輯）、list＝我的減傷（唯讀列表）；記在這台裝置，手機第一次預設列表 */
 let vmode=(()=>{try{const v=localStorage.getItem("mitView");if(v==="grid"||v==="list")return v;}catch(e){}return matchMedia("(max-width:700px)").matches?"list":"grid";})();
@@ -1102,7 +1102,7 @@ function readHpInputs(){document.querySelectorAll("[data-hp]").forEach(el=>{if(e
 function hpToSave(){const o={};for(const k of ["tank","ranged","caster"]){const v=parseDmg(modal.hp[k]);if(v)o[k]=v;}const c=parseInt(modal.chain,10),tm=String(modal.tankMit??"").trim()===""?null:parseInt(modal.tankMit,10);return{hp:o,chain:c>0&&c<=30?c:0,tankMit:tm!=null&&tm>=0&&tm<=50?tm:null};}
 async function dutySave(){if(!isOwner)return;readHpInputs();const HS=hpToSave();const name=$("#dn").value.trim(),level=parseInt($("#dl").value,10)||100;document.querySelectorAll("[data-stn]").forEach(el=>{modal.stages[+el.dataset.stn].name=el.value.trim()||"未命名";});
   if(!name){toast("請輸入副本名稱");return;}if(!modal.slots.length){toast("至少選一個位置");return;}
-  if(modal.isNew||!duty){const id=($("#did").value||"").trim();if(!/^[A-Za-z0-9_-]{2,40}$/.test(id)){toast("代號只能用英數字");return;}if(duties.some(d=>d.id===id)){toast("代號已經有人用了");return;}
+  if(modal.isNew||!duty){const id=($("#did").value||"").trim();if(!/^[A-Za-z0-9_-]{2,40}$/.test(id)){toast("代號只能用英數字");return;}if(dutyIds.includes(id)){toast("代號已經有人用了");return;}
     const nd={name,level,slots:modal.slots,stages:modal.stages.map(s=>({id:s.id,name:s.name,rows:[]})),updatedAt:Date.now()};if(Object.keys(HS.hp).length)nd.hp=HS.hp;if(HS.chain)nd.chain=HS.chain;if(HS.tankMit!=null)nd.tankMit=HS.tankMit;
     await setDoc(doc(db,"mitDuties",id),nd);closeModal();switchDuty(id);toast("已新增副本");return;}
   const old=Object.fromEntries((duty.stages||[]).map(s=>[s.id,s]));
@@ -1171,7 +1171,7 @@ function switchDuty(id){did=id;cur=0;sel=null;renderDrawer();
 }
 async function loadUser(u){if(!u||users[u])return;try{const s=await getDoc(doc(db,"users",u));if(s.exists()){users[u]=s.data();render();}}catch(e){}}
 function start(){
-  onSnapshot(collection(db,"mitDuties"),s=>{duties=s.docs.map(d=>({id:d.id,name:d.data().name||d.id})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"));ready.duties=true;
+  onSnapshot(collection(db,"mitDuties"),s=>{dutyIds=s.docs.map(d=>d.id);duties=s.docs.filter(d=>!d.data().guideOnly).map(d=>({id:d.id,name:d.data().name||d.id})).sort((a,b)=>a.name.localeCompare(b.name,"zh-Hant"));ready.duties=true;
     if(!did&&duties.length)switchDuty(duties[0].id);else render();},e=>{console.error(e);toast("副本清單讀取失敗");});
   onSnapshot(doc(db,"mitSkills","lib"),s=>{if(libDirty)return;lib=s.exists()?s.data():{jobs:{}};lib.jobs=lib.jobs||{};ready.lib=true;render();if(modal&&modal.k==="skills")renderModal();},e=>console.error(e));
   if(tid){
