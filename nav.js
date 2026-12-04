@@ -1,9 +1,10 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=2";
+     import { mountNav } from "./nav.js?v=4";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
-   大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置。
+   大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
+   用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
    這個模組只負責顯示與登出，不會讀寫 Firestore。
    ===================================================================== */
 import { icon } from "./icons.js?v=5";
@@ -18,7 +19,8 @@ const ITEMS=[
   {k:"memories",href:"memories.html", ico:"photo", n:"回憶",   full:"回憶", desk:true}, // 只在桌面導覽；手機從大廳進入
   {k:"tools", href:"index.html#tools", ico:"link",  n:"工具",   full:"工具"},
 ];
-const S={page:"",active:"",auth:null,user:null,over:null,open:false,opts:{},bottom:true};
+const S={page:"",active:"",auth:null,user:null,over:null,open:false,opts:{},bottom:true,dd:"",mopen:false};
+const CACHE_K="navCache";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const store={get(k){try{return localStorage.getItem(k)||"";}catch(e){return"";}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k);}catch(e){}}};
 function dcAvatar(dc,av){
@@ -26,6 +28,37 @@ function dcAvatar(dc,av){
   if(av)return"https://cdn.discordapp.com/avatars/"+dc+"/"+av+".png?size=64";
   let i=0;try{i=Number((BigInt(dc)>>22n)%6n);}catch(_){}return"https://cdn.discordapp.com/embed/avatars/"+i+".png";
 }
+
+/* 下拉選單的快捷入口。固定團與置頂工具來自大廳存下的快取，連結在這裡組，不直接用快取裡的網址 */
+function readCache(){try{const c=JSON.parse(store.get(CACHE_K)||"null");return c&&typeof c==="object"?c:null;}catch(_){return null;}}
+const httpUrl=u=>/^https?:\/\//i.test(String(u||""))?String(u):"";
+const enc=encodeURIComponent;
+function subLinks(k){
+  const c=(S.user||!S.auth)?readCache():null,L=[];
+  if(k==="team"){
+    (Array.isArray(c&&c.t)?c.t:[]).slice(0,4).forEach(t=>{if(!t||!t.id)return;
+      L.push({h:"index.html?team="+enc(t.id),n:t.n||"固定團",grp:1,tid:t.id});
+      if(t.sv)L.push({h:"schedule.html?s="+enc(t.sv),n:"出席調查",sub:1});
+      if(t.bis)L.push({h:"index.html?team="+enc(t.id)+"&mod=bis",n:"裝備進度",sub:1,tid:t.id,mod:"bis"});
+      if(t.mit)L.push({h:"mit.html?team="+enc(t.id),n:"攻略與減傷",sub:1});});
+    L.push({h:"index.html#teams",n:"全部固定團",all:1,navk:"team"});
+  }else if(k==="events"){L.push({h:"events.html",n:"全部揪團活動"},{h:"events.html?new=1",n:"＋ 發起揪團"});}
+  else if(k==="away"){L.push({h:"away.html",n:"請假行事曆"},{h:"away.html?new=1",n:"＋ 我要請假"});}
+  else if(k==="memories"){L.push({h:"memories.html",n:"全部回憶"},{h:"memories.html?new=1",n:"＋ 新增回憶"});}
+  else if(k==="tools"){
+    (Array.isArray(c&&c.p)?c.p:[]).slice(0,5).forEach(x=>{const u=x&&httpUrl(x.u);if(u)L.push({h:u,n:x.t||u,ext:1,pin:1});});
+    L.push({h:"schedule.html",n:"出席時間調查"},{h:"moogle.html",n:"莫古莫古大收集試算"},{h:"index.html#tools",n:"全部工具與推薦網站",all:1,navk:"tools"});
+  }
+  return L;
+}
+function subHTML(k){
+  return subLinks(k).map(x=>'<a href="'+esc(x.h)+'" class="'+(x.grp?"g":x.sub?"s":x.all?"all":"")+'"'+
+    (x.ext?' target="_blank" rel="noopener noreferrer"':'')+(x.navk?' data-navk="'+x.navk+'"':'')+
+    (x.tid?' data-navk="tm" data-tid="'+esc(x.tid)+'"'+(x.mod?' data-mod="'+x.mod+'"':''):'')+'>'+
+    (x.pin?icon("pin",14):x.grp?icon("team",15):'')+'<span>'+esc(x.n)+'</span>'+(x.ext?'<small>↗</small>':'')+'</a>').join("");
+}
+/* 大廳登入後存下我的固定團（名稱與可用的功能）與置頂工具；傳 null 清除（登出） */
+export function setNavCache(c){const v=c?JSON.stringify(c):"";if(v===store.get(CACHE_K))return;store.set(CACHE_K,v);paint();}
 
 export function mountNav(opts={}){
   S.opts=opts;S.page=opts.page||"";S.active=opts.active||S.page;S.auth=opts.auth||null;S.bottom=opts.bottom!==false;
@@ -44,7 +77,12 @@ export function mountNav(opts={}){
     });
   }).catch(e=>console.warn("nav auth",e));
   document.addEventListener("click",onDocClick);
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.open){S.open=false;paint();const b=document.getElementById("sbUbtn");if(b)b.focus();}});
+  document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;
+    if(S.open){S.open=false;paint();const b=document.getElementById("sbUbtn");if(b)b.focus();return;}
+    if(S.dd){const k=S.dd;S.dd="";paint();const b=document.querySelector('[data-dd="'+k+'"]');if(b){b.focus();
+      /* 滑鼠還停在上面時也要收起，移開後才恢復滑過展開 */
+      const w=b.closest(".sb-dd");w.classList.add("nohover");w.addEventListener("mouseleave",()=>w.classList.remove("nohover"),{once:true});}return;}
+    if(S.mopen){S.mopen=false;paint();const b=document.getElementById("sbMbtn");if(b)b.focus();}});
 }
 /* 大廳登入後帶入暱稱與頭像（比 Discord 名稱更像自己） */
 export function setNavUser(over){const k=JSON.stringify(over||null);if(k===S.overKey)return;S.overKey=k;S.over=over||null;paint();}
@@ -52,8 +90,18 @@ export function setNavActive(k){if(S.active===k)return;S.active=k;paint();}
 
 function navLinks(cls){
   return ITEMS.filter(it=>cls!=="b"||!it.desk).map(it=>{const cur=it.k===S.active;
-    return '<a href="'+it.href+'"'+(cur?' aria-current="page"':'')+' data-navk="'+it.k+'">'+
-      (cls==="b"?'<span class="bi">'+icon(it.ico,22)+'</span><span>'+it.n+'</span>':icon(it.ico,18)+'<span>'+it.full+'</span>')+'</a>';}).join("");
+    const a='<a href="'+it.href+'"'+(cur?' aria-current="page"':'')+' data-navk="'+it.k+'">'+
+      (cls==="b"?'<span class="bi">'+icon(it.ico,22)+'</span><span>'+it.n+'</span>':icon(it.ico,18)+'<span>'+it.full+'</span>')+'</a>';
+    if(cls==="b"||it.k==="lobby")return a;
+    const op=S.dd===it.k;
+    /* 桌面：滑鼠移上去就展開；鍵盤或觸控按旁邊的小箭頭 */
+    return'<div class="sb-dd'+(op?' open':'')+'">'+a+'<button type="button" class="sb-ddbtn" data-dd="'+it.k+'" aria-expanded="'+op+'" aria-controls="sbDrop-'+it.k+'" aria-label="'+it.full+'的快捷入口">'+icon("down",14)+'</button>'+
+      '<div class="sb-drop" id="sbDrop-'+it.k+'">'+subHTML(it.k)+'</div></div>';}).join("");
+}
+/* 手機：右上角「選單」展開全部分類與快捷入口 */
+function mobileHTML(){
+  return'<div class="sb-mpanel" id="sbMpanel"'+(S.mopen?'':' hidden')+'>'+ITEMS.map(it=>{const cur=it.k===S.active,sub=it.k==="lobby"?"":subHTML(it.k);
+    return'<div class="sb-mg"><a class="sb-mh" href="'+it.href+'" data-navk="'+it.k+'"'+(cur?' aria-current="page"':'')+'>'+icon(it.ico,18)+'<span>'+it.full+'</span></a>'+(sub?'<div class="sb-ms">'+sub+'</div>':'')+'</div>';}).join("")+'</div>';
 }
 function userHTML(){
   const u=S.user?{...S.user,...(S.over||{})}:null;
@@ -75,13 +123,21 @@ function userHTML(){
 function paint(){
   const bar=document.getElementById("sitebar");if(!bar)return;
   bar.innerHTML='<div class="sb-in"><a class="sb-brand" href="index.html" data-navk="lobby"><span class="sb-logo">'+icon("home",20)+'</span><span>光之戰士飛地</span></a>'+
-    '<nav class="sb-nav" aria-label="主要導覽">'+navLinks("t")+'</nav><div class="sb-user">'+userHTML()+'</div></div>';
+    '<nav class="sb-nav" aria-label="主要導覽">'+navLinks("t")+'</nav><div class="sb-user">'+userHTML()+'</div>'+
+    '<button type="button" class="sb-mbtn" id="sbMbtn" aria-expanded="'+S.mopen+'" aria-controls="sbMpanel" aria-label="選單"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button></div>'+
+    '<nav class="sb-mnav" aria-label="選單">'+mobileHTML()+'</nav>';
   const b=document.getElementById("bnav");if(b)b.innerHTML=S.bottom?navLinks("b"):"";
 }
 async function onDocClick(e){
   const t=e.target;
   if(t.closest("#sbUbtn")){S.open=!S.open;paint();if(S.open){const f=document.querySelector("#sbMenu a,#sbMenu button");if(f)f.focus();}return;}
   if(S.open&&!t.closest("#sbMenu")){S.open=false;paint();}
+  const dd=t.closest("[data-dd]");
+  if(dd){const k=dd.dataset.dd;S.dd=S.dd===k?"":k;paint();const b=document.querySelector('[data-dd="'+k+'"]');if(b)b.focus();
+    if(S.dd){const f=document.querySelector("#sbDrop-"+k+" a");if(f)f.focus();}return;}
+  if(S.dd&&!t.closest(".sb-drop")){S.dd="";paint();}
+  if(t.closest("#sbMbtn")){S.mopen=!S.mopen;paint();const b=document.getElementById("sbMbtn");if(b)b.focus();return;}
+  if(S.mopen&&!t.closest("#sbMpanel")){S.mopen=false;paint();}
   const th=t.closest("[data-theme-set]");
   if(th){const v=th.dataset.themeSet;store.set("themePref",v);
     if(v)document.documentElement.setAttribute("data-theme",v);else document.documentElement.removeAttribute("data-theme");
@@ -91,10 +147,12 @@ async function onDocClick(e){
   if(k==="profile"&&S.opts.onProfile){e.preventDefault();S.open=false;paint();S.opts.onProfile();return;}
   if(k==="skin"){const classic=store.get("skinPref")==="classic";store.set("skinPref",classic?"cozy":"classic");
     if(classic)document.documentElement.setAttribute("data-skin","cozy");else document.documentElement.removeAttribute("data-skin");S.open=false;paint();return;}
-  if(k==="logout"&&S.auth){S.open=false;paint();try{const {signOut}=await import(FB_AUTH);await signOut(S.auth);}catch(err){console.error(err);}if(S.opts.onLogout)S.opts.onLogout();}
+  if(k==="logout"&&S.auth){S.open=false;store.set(CACHE_K,"");paint();try{const {signOut}=await import(FB_AUTH);await signOut(S.auth);}catch(err){console.error(err);}if(S.opts.onLogout)S.opts.onLogout();}
   /* 大廳內部跳到區塊：同一頁時交給大廳處理，不重新載入 */
 }
 document.addEventListener("click",e=>{
-  const a=e.target.closest("[data-navk]");if(!a||!S.opts.onNavigate)return;
-  if(S.opts.onNavigate(a.dataset.navk,a.getAttribute("href"))===true)e.preventDefault();
+  const a=e.target.closest("[data-navk]");if(!a)return;
+  if(a.closest(".sb-drop,.sb-mpanel")&&(S.dd||S.mopen)){S.dd="";S.mopen=false;setTimeout(paint);}
+  if(!S.opts.onNavigate)return;
+  if(S.opts.onNavigate(a.dataset.navk,a.getAttribute("href"),a.dataset)===true)e.preventDefault();
 });

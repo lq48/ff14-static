@@ -65,7 +65,7 @@ async def m():
     t=await p.inner_text("#todoH >> xpath=..")
     ok("幻 青龍初見團" in t and "截止回覆" in t,"待辦寫出截止時間")
     ok("週末夜跑團" not in t,"已截止的揪團不列入待辦")
-    ag=await p.inner_text("#agendaBody");ok("14:00–17:00" in ag,"近期安排也顯示時間範圍")
+    ag=await p.inner_text("#agendaBody");ok("幻 青龍初見團" not in ag,"還在調查的揪團只在待辦提醒，不放進接下來的冒險")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # ---- 出席調查：請假提醒
     ctx,p,errs,calls=await open_page(b,"schedule.html?mock=member&s=sv1",1280,900);await p.wait_for_timeout(800)

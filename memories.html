@@ -152,14 +152,14 @@ textarea.f{min-height:110px;resize:vertical;line-height:1.6}
 .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px}
 .err{color:var(--danger)}
 </style>
-<link rel="stylesheet" href="cozy.css?v=14">
+<link rel="stylesheet" href="cozy.css?v=16">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
 <div class="wrap" id="app"><div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>正在翻開回憶錄…</span></div></div>
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
-import { mountNav } from "./nav.js?v=2";
+import { mountNav } from "./nav.js?v=4";
 import { undoToast } from "./ui.js?v=1";
 import { icon } from "./icons.js?v=5";
 import { compressFile, makeThumb } from "./photo.js?v=1";
