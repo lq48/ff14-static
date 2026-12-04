@@ -5,7 +5,7 @@ async def m():
     # --- 一般團員（Jman，成員 d，不是團長） ---
     ctx,p,errs,calls=await open_page(b,"schedule.html?mock=plain&s=sv1")
     t=await p.inner_text(".mystat");print("  狀態列：",t.replace("\n"," | "))
-    ok("你還沒回覆" in t and "1 / 5 人已回覆" in t and "開放填寫中" in t,"個人狀態：還沒回覆、1/5、開放中")
+    ok("你還沒回覆" in t and "1 / 5 人已回覆" in t and "填寫中" in t and "開放填寫中" not in t,"個人狀態：還沒回覆、1/5、填寫中（詳細說明在提示）")
     ok(not await p.is_visible("text=發布目前狀況到 DC"),"一般團員看不到發布到 DC")
     cells=p.locator("#fillGrid td.cell:not(.ev)")
     await cells.nth(40).click();await cells.nth(41).click()
@@ -56,6 +56,18 @@ async def m():
     ok(b1==await p.inner_text("#resultsView .sumrow"),"最佳時段與回覆狀況不受顯示範圍影響")
     ok(await p.evaluate("document.querySelector('#resultsView .sumrow').getBoundingClientRect().top<document.querySelector('#heatGrid').getBoundingClientRect().top"),"結論在熱圖上方")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
+    # --- 版面層級：管理移到右上角、團長公告、身分在右上角 ---
+    ctx,p,errs,calls=await open_page(b,"schedule.html?mock=member&s=sv1")
+    ok(await p.locator('.tab[data-tab="manage"]').count()==0 and await p.is_visible("#manageBtn"),"管理調查改為右上角按鈕（團長看得到）")
+    await p.click("#manageBtn");await p.wait_for_timeout(200);ok(await p.is_visible("#manageView") and not await p.is_visible("#hero"),"按管理調查進入管理頁")
+    await p.click('.tab[data-tab="fill"]');await p.wait_for_timeout(200);ok(await p.is_visible("#fillView"),"點分頁回到填寫")
+    ok("填寫身分" in await p.inner_text(".mast"),"填寫身分顯示在右上角")
+    ok(await p.locator('#fillView .fmore').count()==0,"操作說明預設收合")
+    await p.click('[data-act="help"]');ok("按住拖曳" in await p.inner_text("#fillView .fmore"),"點開操作說明")
+    ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
+    ctx,p,errs,calls=await open_page(b,"schedule.html?mock=plain&s=sv1")
+    ok(not await p.is_visible("#manageBtn"),"一般團員看不到管理調查")
+    await ctx.close()
     # --- 手機 ---
     ctx,p,errs,calls=await open_page(b,"schedule.html?mock=plain&s=sv1",375,812)
     await p.screenshot(path=OUT+"/A-375.png");ov=await p.evaluate("document.documentElement.scrollWidth-innerWidth");ok(ov<=0,"手機版沒有水平溢位");await ctx.close()
