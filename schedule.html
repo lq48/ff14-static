@@ -18,6 +18,7 @@
   --p-night:#D8DCF0; --p-day:#F4F2DD; --p-aft:#F7E4CD; --p-eve:#E7DDF1;
   --s-night:#3B4790; --s-day:#7D6E14; --s-aft:#AA5B12; --s-eve:#74439F;
   --shadow:0 1px 0 rgba(27,34,50,.06);
+  --holc:var(--hol-ink,var(--hol)); --ch:22px;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -76,7 +77,7 @@ button{cursor:pointer}
 .sw{width:14px;height:14px;border-radius:3px;border:1px solid var(--line);display:inline-block}
 
 /* grid */
-.gridwrap{overflow:auto;max-height:min(72vh,1120px);border:1px solid var(--line);border-radius:8px;background:var(--surface);-webkit-user-select:none;user-select:none}
+.gridwrap{overflow:auto;max-height:min(72vh,1120px);border:1px solid var(--line);border-radius:var(--r-md,8px);background:var(--surface);-webkit-user-select:none;user-select:none}
 .gridwrap.drag td.cell{touch-action:none}
 table.grid{border-collapse:separate;border-spacing:0;min-width:100%}
 .grid th,.grid td{padding:0}
@@ -84,24 +85,25 @@ table.grid{border-collapse:separate;border-spacing:0;min-width:100%}
 .grid th.dh{min-width:52px;padding:6px 4px;font-weight:500;text-align:center;line-height:1.25}
 .grid th.dh .md{display:block;font-family:"Noto Serif TC",serif;font-weight:600;font-size:15px}
 .grid th.dh .wd{display:block;font-size:12px;color:var(--muted)}
-.grid th.dh.hol .md,.grid th.dh.hol .wd{color:var(--hol)}
-.grid th.dh.hol{box-shadow:inset 0 -3px 0 var(--hol)}
-.fillmode th.dh,.fillmode th.tcol,.fillmode th.pcol[data-period]{cursor:pointer}
+.grid th.dh.hol .md,.grid th.dh.hol .wd{color:var(--holc)}
+.grid th.dh.hol{box-shadow:inset 0 -3px 0 var(--holc)}
+.fillmode:not(.readonly) th.dh,.fillmode:not(.readonly) tbody th.tcol,.fillmode:not(.readonly) th.pcol[data-period]{cursor:pointer;transition:background-color .12s,color .12s}
+@media (hover:hover){.fillmode:not(.readonly) th.dh:hover,.fillmode:not(.readonly) tbody th.tcol:hover,.fillmode:not(.readonly) tbody th.pcol:hover{background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}}
 .grid thead th.corner{left:0;z-index:5}
 .grid thead th.corner2{left:30px;z-index:5}
-.grid th.pcol{position:sticky;left:0;z-index:2;width:30px;min-width:30px;font-weight:700;font-size:13px;color:var(--pc);background:var(--pbg);border-right:1px solid var(--line)}
+.grid th.pcol{position:sticky;left:0;z-index:2;width:30px;min-width:30px;font-weight:700;font-size:12px;color:var(--muted);background:var(--surface2,var(--surface));border-right:1px solid var(--line)}
 .grid tbody th.pcol span{writing-mode:vertical-rl;letter-spacing:.3em;display:inline-block}
 .grid th.tcol{position:sticky;left:30px;z-index:2;width:56px;min-width:56px;font-weight:400;font-size:12px;text-align:right;padding-right:8px;color:var(--muted);background:var(--surface);border-right:1px solid var(--line);font-variant-numeric:tabular-nums}
 tr.half th.tcol{color:transparent}
 tr.half th.tcol::after{content:"";}
-.grid td.cell{height:22px;background-color:var(--pbg);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.grid td.cell{height:var(--ch);background-color:var(--surface);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 tr.half td.cell{border-bottom-color:var(--line)}
-tr.pstart td,tr.pstart th.tcol{border-top:2px solid var(--pc)}
+tr.pstart td,tr.pstart th.tcol{border-top:2px solid color-mix(in srgb,var(--muted) 45%,transparent)}
 .grid td.cell.hol{background-image:linear-gradient(var(--hol-tint),var(--hol-tint))}
 .grid td.cell.on{background-color:var(--accent);background-image:none}
 .fillmode td.cell{cursor:pointer}
 .readonly td.cell{cursor:not-allowed}
-.heatmode td.cell{background-color:color-mix(in srgb,var(--accent) var(--pct,0%),var(--pbg));color:var(--ink);cursor:pointer}
+.heatmode td.cell{background-color:color-mix(in srgb,var(--accent) var(--pct,0%),var(--surface));color:var(--ink);cursor:pointer}
 .heatmode td.cell.strong{color:var(--accent-ink)}
 .heatmode td.cell.full{box-shadow:inset 0 0 0 2px var(--gold)}
 .heatmode td.cell.picked{outline:2px solid var(--ink);outline-offset:-2px}
@@ -126,9 +128,11 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .btn.danger{color:var(--hol);border-color:color-mix(in srgb,var(--hol) 50%,var(--line))}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.sm{padding:3px 10px;font-size:13px}
-.savebar{position:sticky;bottom:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 14px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:8px}
-.savebar .state{font-size:14px}
-.savebar .state.dirty{color:var(--hol);font-weight:700}
+.savebar{position:sticky;bottom:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px 10px 16px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,8px);box-shadow:var(--shadow-lg,0 4px 16px rgba(0,0,0,.12))}
+.savebar.dirty{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.savebar .state{flex:1;min-width:0;font-size:14px;line-height:1.45}
+.savebar .btn{flex:none;min-height:42px;padding-left:20px;padding-right:20px}
+.savebar .state.dirty{color:var(--holc);font-weight:700}
 .grid th.dh .lvm{display:block;margin:3px auto 0;width:max-content;font-size:10.5px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:999px}
 .lvm.lv-off{background:var(--sky,#DCE8F2);color:var(--sky-ink,#2F5878)}
 .lvm.lv-mb{box-shadow:inset 0 0 0 1px var(--sky-ink,#2F5878);color:var(--sky-ink,#2F5878)}
@@ -153,7 +157,7 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .ranges li{padding:8px 0;border-top:1px solid var(--line)}
 .ranges li:first-child{border-top:0}
 .ranges .when{font-weight:700}
-.ranges .when.hol{color:var(--hol)}
+.ranges .when.hol{color:var(--holc)}
 .ranges .miss{font-size:13px;color:var(--muted)}
 .detail .slot{font-family:"Noto Serif TC",serif;font-weight:600;font-size:17px;margin-bottom:8px}
 
@@ -164,7 +168,7 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .holpick{display:flex;flex-wrap:wrap;gap:6px}
 .holpick button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 8px;font-size:13px;line-height:1.3;text-align:center;min-width:54px}
-.holpick button[aria-pressed="true"]{background:var(--hol);border-color:var(--hol);color:#fff}
+.holpick button[aria-pressed="true"]{background:var(--holc);border-color:var(--holc);color:var(--surface)}
 .slist{list-style:none;margin:0;padding:0}
 .slist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
 .slist li:first-child{border-top:0}
@@ -189,9 +193,9 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .mrow{display:grid;grid-template-columns:minmax(80px,140px) 1fr 30px;gap:8px;align-items:center}
 .mrow .mname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 8px;font-size:13px;width:100%;font-variant-numeric:tabular-nums}
-.mrow input.bad{border-color:var(--hol)}
+.mrow input.bad{border-color:var(--holc)}
 .mrow button{border:0;background:none;width:28px;height:28px;border-radius:50%;color:var(--muted);font-size:16px;line-height:1}
-.mrow button:hover{background:var(--hol-tint);color:var(--hol)}
+.mrow button:hover{background:var(--hol-tint);color:var(--holc)}
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
 .dirchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
 .dirchips .chip{font-size:13px;padding:2px 10px}
@@ -235,9 +239,9 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .evlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .evchip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:6px;font-size:14px;background:color-mix(in srgb,var(--gold) 22%,var(--surface));border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line))}
 .evchip button{border:0;background:none;width:22px;height:22px;border-radius:50%;color:var(--muted);font-size:15px;line-height:1}
-.evchip button:hover{color:var(--hol)}
+.evchip button:hover{color:var(--holc)}
 .grid td.cell.ev{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--gold) 34%,var(--surface)) 0 6px,color-mix(in srgb,var(--gold) 18%,var(--surface)) 6px 12px);cursor:not-allowed;vertical-align:top;text-align:left;padding:3px 4px;color:var(--ink);box-shadow:inset 3px 0 0 var(--gold)}
-.grid td.cell.ev .evl{overflow:hidden;font-size:11px;font-weight:700;line-height:1.3;word-break:break-all}
+.grid td.cell.ev .evl{overflow:hidden;max-height:calc(var(--n,1) * var(--ch) - 6px);font-size:11px;font-weight:700;line-height:1.3;word-break:break-all}
 .evnote{margin-top:6px;font-size:14px}
 .evnote b{color:var(--gold)}
 .tip{position:fixed;z-index:30;pointer-events:none;max-width:260px;padding:10px 12px;border-radius:8px;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -257,6 +261,25 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .savebar .okmark{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--heal,#2E8B57);color:#fff;font-size:12px;font-weight:900;margin-right:4px}
 .dcnote{flex-basis:100%;display:grid;gap:2px;font-size:12.5px;color:var(--muted)}
 .besthint{margin:10px 0 0;font-size:13px;color:var(--muted);line-height:1.6}
+/* 顯示範圍切換（只影響畫面，不影響資料） */
+.legend{gap:8px 14px}
+.spanseg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-pill,999px);background:var(--surface2,var(--surface));border:1px solid var(--line)}
+.spanseg button{border:0;background:none;border-radius:var(--r-pill,999px);padding:4px 12px;font-size:13px;font-weight:700;color:var(--muted);min-height:30px}
+.spanseg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sw.hol{background:var(--hol-tint);border-color:var(--holc)}
+.ghint{font-size:13px;margin:0 0 8px;color:var(--muted)}
+.ghint b{color:var(--ink);font-weight:700}
+.hidnote{font-size:13px;margin:0 0 8px;padding:6px 10px;border-radius:var(--r-sm,6px);background:var(--sky,var(--surface));color:var(--sky-ink,var(--ink))}
+.hidnote .linkbtn{font-size:13px}
+.sumrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:0}
+@media (max-width:860px){.sumrow{grid-template-columns:1fr}}
+@media (pointer:coarse){:root{--ch:30px}.spanseg button{min-height:34px}}
+@media (max-width:560px){
+  .grid th.dh{min-width:46px}
+  .grid th.pcol{width:24px;min-width:24px}.grid thead th.corner2{left:24px}.grid th.tcol{left:24px;width:48px;min-width:48px;padding-right:6px}
+  .toolbar .btn.sm{flex:1 1 auto}
+  .savebar{padding-left:12px}
+}
 </style>
 <link rel="stylesheet" href="cozy.css?v=14">
 </head>
@@ -281,12 +304,11 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
     </nav>
 
     <div class="legend" id="legend">
-      <span><i class="sw" style="background:var(--p-night)"></i>半夜 00:00–06:00</span>
-      <span><i class="sw" style="background:var(--p-day)"></i>白天 06:00–12:00</span>
-      <span><i class="sw" style="background:var(--p-aft)"></i>下午 12:00–18:00</span>
-      <span><i class="sw" style="background:var(--p-eve)"></i>晚上 18:00–24:00</span>
-      <span><i class="sw" style="background:var(--hol)"></i>假日</span>
-      <span>時間皆為台灣時間</span>
+      <div class="spanseg" role="group" aria-label="表格顯示的時段" id="spanSeg">
+        <button type="button" data-span="eve">晚間 18–24</button><button type="button" data-span="aft">下午至深夜</button><button type="button" data-span="all">全天</button>
+      </div>
+      <span><i class="sw hol"></i>假日</span>
+      <span>台灣時間</span>
     </div>
 
     <section id="fillView"></section>
@@ -408,6 +430,10 @@ const canCreate=()=>isOwner||leadTids.length>0;
 const canManageSurvey=sv=>!!sv&&(isOwner||(!!sv.tid&&leadTids.includes(sv.tid)));
 let surveys=[],resps={},teams=[],curSid=null,tab="fill",firstLoad=true;
 let draft={},dirty=false,draftKey=null,myMember=null,changingName=false;
+/* 表格顯示範圍：只決定畫哪幾列，草稿、儲存、統計一律用全部 48 格 */
+const SPANS={eve:36,aft:24,all:0};
+let span=SPANS[store.get("ff14-span")]!=null?store.get("ff14-span"):"eve";
+const spanLo=()=>SPANS[span];
 let noneOpen=false,noneText="";
 let postTag=true,posting=false,justSaved=0;
 let dragMode=false,picked=null,saving=false,leaveArmed=0;
@@ -491,6 +517,7 @@ function syncDraft(){
 function serialize(){const o={};const ev=evMap(cur());for(const d of cur().dates){const s=draft[d];const arr=s?[...s].filter(i=>!ev[d+"|"+i]).sort((a,b)=>a-b):[];if(arr.length)o[d]=arr;}return o;}
 
 /* ---------- 畫面 ---------- */
+function renderSpan(){document.querySelectorAll("#spanSeg [data-span]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.span===span));}
 function renderAll(){renderWho();renderHero();renderTabs();renderFill();renderResults();renderSList();}
 function renderWho(){
   const el=$("#who");el.textContent="";const sv=cur();
@@ -545,19 +572,19 @@ function renderTabs(){
 
 /* ---------- 表格 ---------- */
 function gridHTML(sv,marks){
-  const hol=new Set(sv.holidays||[]);const ev=evMap(sv);marks=marks||{};
+  const hol=new Set(sv.holidays||[]);const ev=evMap(sv);marks=marks||{};const lo=spanLo();
   let h='<table class="grid"><thead><tr><th class="corner pcol" style="--pbg:var(--surface)"></th><th class="corner2 tcol"></th>';
   for(const d of sv.dates){const H=hol.has(d);h+='<th class="dh'+(H?' hol':'')+'" data-date="'+esc(d)+'"><span class="md">'+md(d)+'</span><span class="wd">'+WD[wd(d)]+'</span>'+(marks[d]?'<span class="lvm '+esc(marks[d].c)+'" title="'+esc(marks[d].t)+'">'+esc(marks[d].x)+'</span>':'')+'</th>';}
   h+='</tr></thead><tbody>';
-  for(let i=0;i<48;i++){
+  for(let i=lo;i<48;i++){
     const p=periodOf(i);
-    h+='<tr class="p-'+p.k+(i%2?' half':'')+(i===p.from&&i>0?' pstart':'')+'">';
+    h+='<tr class="p-'+p.k+(i%2?' half':'')+(i===p.from&&i>lo?' pstart':'')+'">';
     if(i===p.from)h+='<th class="pcol" rowspan="12" data-period="'+esc(p.k)+'" title="'+p.n+'"><span>'+p.n+'</span></th>';
     h+='<th class="tcol" data-slot="'+esc(i)+'">'+slotT(i)+'</th>';
     for(const d of sv.dates){
       const e=ev[d+"|"+i];
       if(e){
-        if(i===e.a){const n=e.b-e.a;h+='<td class="cell ev" rowspan="'+n+'" data-date="'+esc(d)+'" data-slot="'+esc(i)+'"><div class="evl" style="max-height:'+(n*22-6)+'px">'+esc(e.label)+'</div></td>';}
+        if(i===Math.max(e.a,lo)){const n=e.b-i;h+='<td class="cell ev" rowspan="'+n+'" data-date="'+esc(d)+'" data-slot="'+esc(i)+'"><div class="evl" style="--n:'+n+'">'+esc(e.label)+'</div></td>';}
         continue;
       }
       h+='<td class="cell'+(hol.has(d)?' hol':'')+'" data-date="'+esc(d)+'" data-slot="'+esc(i)+'"></td>';
@@ -589,13 +616,19 @@ function renderFill(){
     (!ro&&noneOpen?'<div class="nonebox"><div class="flabel">此時段皆無法參與</div><textarea id="noneNote" rows="2" maxlength="100" placeholder="原因（選填），例如：這週出差、家裡有事">'+esc(noneText)+'</textarea>'+
       '<div class="hint">送出後會清除你已勾的時間。之後想改，照常勾時間再儲存就好。</div>'+
       '<div class="acts"><button class="btn sm" data-act="noneCancel">取消</button><button class="btn sm primary" data-act="noneSend">確認送出</button></div></div>':'')+
-    (ro?'':'<p class="muted" style="font-size:13px;margin:0 0 8px">'+(coarse?"點格子勾選；打開拖曳塗選後可以一次劃一整段。":"按住拖曳可一次勾一整段。")+'點日期勾整天，點時間勾那半小時的每一天，點左側時段勾整個時段。</p>')+
+    (ro?'':'<p class="ghint">'+(coarse?(dragMode?"<b>拖曳</b>可一次劃一整段・":"<b>點格子</b>勾選・"):"<b>點格子</b>或<b>按住拖曳</b>勾選・")+'點<b>日期</b>勾整天、點<b>時間</b>勾每天同一時段、點左側<b>時段</b>勾整段（只影響目前顯示的範圍）</p>')+
+    hiddenNoteHTML(sv)+
     fillLeaveHTML(sv)+
     '<div class="gridwrap fillmode'+(ro?' readonly':'')+(dragMode?' drag':'')+'" id="fillGrid">'+gridHTML(sv,fillMarks(sv))+'</div>'+
-    (ro?'':'<div class="savebar"><span class="state" id="saveState"></span><button class="btn primary" data-act="save" id="saveBtn">儲存我的時間</button></div>');
+    (ro?'':'<div class="savebar" id="saveBar"><span class="state" id="saveState"></span><button class="btn primary" data-act="save" id="saveBtn">儲存我的時間</button></div>');
   document.querySelectorAll("#fillGrid td.cell").forEach(c=>{const s=draft[c.dataset.date];c.classList.toggle("on",!!(s&&s.has(+c.dataset.slot)));});
+  if(!ro){document.querySelectorAll("#fillGrid th.dh").forEach(t=>t.title="點一下：勾選／取消這天");document.querySelectorAll("#fillGrid tbody th.tcol").forEach(t=>t.title="點一下：勾選／取消每天的這個半小時");document.querySelectorAll("#fillGrid tbody th.pcol").forEach(t=>t.title="點一下：勾選／取消整個"+t.title.replace(/^點一下：勾選／取消整個/,""));}
   updateSave();
 }
+/* 顯示範圍外還有勾選（或有人勾選）時提醒一下，避免以為資料不見了 */
+function hiddenNoteHTML(sv){const lo=spanLo();if(!lo)return"";let n=0;const ev=evMap(sv);
+  for(const d of sv.dates){const s=draft[d];if(s)for(const i of s)if(i<lo&&!ev[d+"|"+i])n++;}
+  return n?'<p class="hidnote">目前未顯示的時段還有 <b>'+(n/2)+' 小時</b>已勾選，儲存時會一起保留。<button class="linkbtn" data-span="all">顯示全天</button></p>':"";}
 /* 填寫時：這位隊員請假的日子，在日期上標出來，並在表格上方提醒一次（不自動帶入，勾不勾由本人決定） */
 function fillMarks(sv){const L=leaveOf(sv,myMember)||{},o={};for(const d in L)o[d]=L[d]==="off"?{c:"lv-off",x:"請假",t:"請假行事曆上這天請假"}:{c:"lv-mb",x:"可能",t:"請假行事曆上這天可能不在"};return o;}
 function fillLeaveHTML(sv){const L=leaveOf(sv,myMember);if(!L)return"";const ds=Object.keys(L).sort();if(!ds.length)return"";
@@ -612,6 +645,7 @@ function updateSave(){
     st.innerHTML='<span class="okmark" aria-hidden="true">✓</span> 已送出'+(n?'，共 '+(n/2)+' 小時':'：此時段皆無法參與')+'。目前 '+s.yes.length+' / '+s.total+' 人已回覆 <button class="linkbtn" data-act="goResults">看大家的結果</button>';}
   else{st.className="state";st.textContent=has?(n?"已儲存，共 "+(n/2)+" 小時":"已回覆：此時段皆無法參與"+(has.note?"（"+has.note+"）":"")):"還沒送出";}
   $("#saveBtn").disabled=saving;
+  const bar=$("#saveBar");if(bar)bar.classList.toggle("dirty",dirty);
 }
 function setCell(c,val){
   if(c.classList.contains("ev"))return;
@@ -679,17 +713,18 @@ function renderResults(){
   const LB=leaveByDate(sv),LBm={};
   if(LB)for(const d in LB){const a=LB[d].off.map(k=>nameOf(sv,k)),b=LB[d].maybe.map(k=>nameOf(sv,k));LBm[d]={c:a.length?"lv-off":"lv-mb",x:"假 "+(a.length+b.length),t:(a.length?"請假："+a.join("、"):"")+(a.length&&b.length?"；":"")+(b.length?"可能不在："+b.join("、"):"")};}
   const missing=MEM.filter(m=>!responders.includes(m.k)),pctR=TOTAL?Math.round(responders.length/TOTAL*100):0;
-  let side='<div class="panel"><h2>回覆狀況（'+responders.length+' / '+TOTAL+'）</h2>'+
+  let reply='<div class="panel"><h2>回覆狀況（'+responders.length+' / '+TOTAL+'）</h2>'+
     '<div class="mprog wide"><span class="bar" aria-hidden="true"><i style="width:'+pctR+'%"></i></span>'+pctR+'%</div>'+
     (missing.length?'<p class="missline"><b>還沒回覆（'+missing.length+'）</b>'+esc(missing.map(m=>m.n).join("、"))+'</p>':'<p class="missline done">大家都回覆了 🎉</p>')+
     '<div class="people">'+
     MEM.map(m=>{const yes=responders.includes(m.k);const none=yes&&!Object.values((surveyResps(sv.id)[m.k]||{}).slots||{}).some(a=>a&&a.length);const note=none&&(surveyResps(sv.id)[m.k]||{}).note;return'<span class="person '+(yes?'yes':'no')+'"'+(note?' title="'+esc(note)+'"':'')+'>'+esc(m.n)+(none?'<span class="done">（無法參與）</span>':'')+(yes&&canManageSurvey(sv)?'<button data-remove="'+esc(m.k)+'" title="清除這位的回覆">清除</button>':'')+'</span>';}).join("")+'</div>'+
     (canManageSurvey(sv)&&NOTIFY_URL?dcBoxHTML(sv,missing):'')+
     '</div>';
+  let side='';
   const outs=MEM.filter(m=>{const r=surveyResps(sv.id)[m.k];return r&&responders.includes(m.k)&&!Object.values(r.slots||{}).some(x=>x&&x.length);});
   if(outs.length)side+='<div class="panel"><h2>此時段皆無法參與（'+outs.length+'）</h2><ul class="reasons">'+outs.map(m=>{const n=(surveyResps(sv.id)[m.k]||{}).note;return'<li><b>'+esc(m.n)+'</b>'+(n?'：'+esc(n):'<span class="muted">（沒有填原因）</span>')+'</li>';}).join("")+'</ul></div>';
   if(LB&&Object.keys(LB).length)side+=leavePanelHTML(sv,LB);
-  side+='<div class="panel"><h2>'+(max===TOTAL?'全員到齊的時段':max>0?'最多人有空（'+max+' 人）':'最佳時段')+'</h2>'+
+  const best='<div class="panel"><h2>'+(max===TOTAL?'全員到齊的時段':max>0?'最多人有空（'+max+' 人）':'最佳時段')+'</h2>'+
     (max===0?'<p class="muted">還沒有人勾選時間。</p>':'<ul class="ranges">'+top.map(r=>{
       const miss=MEM.filter(m=>!r.people.includes(m.k)).map(m=>m.n);
       return'<li><div class="when'+(hol.has(r.d)?' hol':'')+'">'+md(r.d)+' '+WD[wd(r.d)]+'　'+slotT(r.a)+'–'+(r.b===48?'24:00':slotT(r.b))+'</div><div class="muted" style="font-size:13px">'+((r.b-r.a)/2)+' 小時</div>'+(miss.length?'<div class="miss">缺：'+esc(miss.join("、"))+'</div>':'')+'</li>';
@@ -703,7 +738,11 @@ function renderResults(){
   }else det+='<p class="muted">點左邊表格的任一格查看。</p>';
   det+='</div>';
 
-  v.innerHTML='<div class="cols"><div><p class="muted" style="font-size:13px;margin:0 0 8px">滑鼠移到格子上就能看到誰有空。格子數字是有空的人數，顏色越深人越多；金框代表 '+TOTAL+' 人全到。</p><div class="gridwrap heatmode" id="heatGrid">'+gridHTML(sv,LBm)+'</div></div><div>'+side+det+'</div></div>';
+  const lo=spanLo();let hid=0;if(lo)for(const k in who)if(+k.split("|")[1]<lo)hid=Math.max(hid,who[k].size);
+  v.innerHTML='<div class="sumrow">'+best+reply+'</div>'+
+    '<div class="cols"><div><p class="ghint">數字＝有空人數，顏色越深人越多，<b>金框</b>＝'+TOTAL+' 人全到。'+(matchMedia("(hover:hover)").matches?'滑鼠移到格子上看名單，':'')+'點格子看完整名單。</p>'+
+    (hid?'<p class="hidnote">未顯示的時段也有人勾選（最多 '+hid+' 人）。<button class="linkbtn" data-span="all">顯示全天</button></p>':'')+
+    '<div class="gridwrap heatmode" id="heatGrid">'+gridHTML(sv,LBm)+'</div></div><div>'+det+side+'</div></div>';
   document.querySelectorAll("#heatGrid td.cell").forEach(c=>{
     if(c.classList.contains("ev"))return;
     const s=who[c.dataset.date+"|"+c.dataset.slot];const n=s?s.size:0;
@@ -1038,9 +1077,9 @@ function setupEvents(){
       else if(a==="changeName"){changingName=true;renderFill();}
       else if(a==="cancelName"){changingName=false;renderFill();}
       else if(a==="drag"){dragMode=!dragMode;renderFill();}
-      else if(a==="clear"){const on=[...document.querySelectorAll("#fillGrid td.cell.on")];if(!on.length){toast("目前沒有勾選任何時間");return;}
+      else if(a==="clear"){let n=0;for(const d in draft)n+=draft[d].size;if(!n){toast("目前沒有勾選任何時間");return;}
         const snap={};for(const d in draft)snap[d]=new Set(draft[d]);const key=draftKey;
-        toggleCells(on);undoToast("已清除勾選（還沒送出，按「儲存」才會生效）",()=>{if(draftKey!==key)throw new Error("changed");draft=snap;dirty=true;renderFill();});}
+        draft={};dirty=true;renderFill();undoToast("已清除全部勾選"+(spanLo()?"（含未顯示的時段）":"")+"，按「儲存」才會生效",()=>{if(draftKey!==key)throw new Error("changed");draft=snap;dirty=true;renderFill();});}
       else if(a==="none"){
         if(!editable())return;
         noneOpen=!noneOpen;
@@ -1069,6 +1108,11 @@ function setupEvents(){
     const c=e.target.closest("td.cell");if(!c||c.classList.contains("ev"))return;
     picked={d:c.dataset.date,i:+c.dataset.slot};renderResults();
   });
+  const setSpan=k=>{if(SPANS[k]==null||k===span)return;span=k;store.set("ff14-span",k);renderSpan();renderFill();renderResults();};
+  $("#legend").addEventListener("click",e=>{const b=e.target.closest("[data-span]");if(b)setSpan(b.dataset.span);});
+  fv.addEventListener("click",e=>{const b=e.target.closest("[data-span]");if(b)setSpan(b.dataset.span);});
+  $("#resultsView").addEventListener("click",e=>{const b=e.target.closest("[data-span]");if(b)setSpan(b.dataset.span);});
+  renderSpan();
   setupTip();
   window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
 }
