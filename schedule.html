@@ -71,16 +71,31 @@ button{cursor:pointer}
 .who .sub{font-size:12.5px}
 .stp .ago{font-weight:400;opacity:.75;margin-left:2px}
 /* 桌面：狀態放在公告右側；窄畫面維持上下排列 */
-.herorow{display:grid;grid-template-columns:minmax(0,72ch) minmax(200px,260px);gap:12px 18px;align-items:start;margin-top:12px}
-.herorow .ann{margin:0}
-.herorow .mystat{margin:0;padding-top:4px}
-.herorow .mprog{flex-basis:100%}.herorow .mprog .bar{flex:1;width:auto}
-@media (max-width:860px){.herorow{grid-template-columns:1fr}.herorow .mprog{flex-basis:auto}.herorow .mprog .bar{flex:none;width:90px}}
-.lgd{display:inline-flex;flex-wrap:wrap;gap:4px 12px}
-.lgd>span{display:inline-flex;align-items:center;gap:5px}
+.herorow{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px;align-items:stretch;margin-top:12px}
+.herorow .ann{margin:0;max-width:none;border-radius:0 var(--r-lg,12px) var(--r-lg,12px) 0;padding:14px 18px 14px 14px}
+.scard{display:flex;flex-direction:column;padding:14px 18px;border:1px solid var(--line);border-radius:var(--r-lg,12px);background:color-mix(in srgb,var(--surface) 55%,transparent)}
+.scard .sl{font-size:14.5px;color:var(--muted)}
+.scard .sn{margin:2px 0 8px;font-size:14px;color:var(--muted)}
+.scard .sn b{font-size:34px;line-height:1.1;font-weight:800;color:var(--ink);margin-right:4px;font-variant-numeric:tabular-nums}
+.scard .sn.full b{color:var(--heal,#2E8B57)}
+.scard .bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.scard .bar i{display:block;height:100%;background:var(--heal,#2E8B57);border-radius:inherit}
+.scard .sc{font-size:13.5px;color:var(--muted);margin-top:6px}
+.scard hr{border:0;border-top:1px solid var(--line);margin:12px 0 10px;width:100%}
+.scard .me{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700}
+.scard .me.good{color:var(--heal,#2E8B57)}.scard .me.warm{color:var(--holc)}
+.scard .me .ago{font-weight:400;color:var(--muted);font-size:12.5px}
+.scard .btn{margin-top:10px;align-self:flex-start}
+.mystat.mob{display:none}
+@media (max-width:860px){.herorow{grid-template-columns:1fr}.herorow .scard{display:none}.mystat.mob{display:flex}}
+/* 時間格圖例：放在表格下方，不跟切換鈕擠在一起 */
+.gkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin:10px 2px 0;font-size:13px;color:var(--muted)}
+.gkey>span{display:inline-flex;align-items:center;gap:6px}
+.gkey .sw{width:16px;height:16px;border-radius:4px}
+.sw.grad{width:44px;background:linear-gradient(90deg,var(--surface),var(--accent))}
 .sw.on{background:var(--accent);border-color:var(--accent)}
-.lgd .sw:not(.on):not(.hol){background:var(--surface)}
-.legend .lgl{font-style:normal;font-size:10.5px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:999px;background:var(--sky,#DCE8F2);color:var(--sky-ink,#2F5878)}
+.gkey .sw.off{background:var(--surface)}
+.gkey .lgl{font-style:normal;font-size:10.5px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:999px;background:var(--sky,#DCE8F2);color:var(--sky-ink,#2F5878)}
 .savebar .btn{display:inline-flex;align-items:center;gap:6px}
 .savebar .btn.saved{color:var(--muted);background:var(--surface2,var(--surface));border-color:var(--line);box-shadow:none}
 /* 時間表上方的輔助列：說明、請假、隱藏時段提示都收在同一列，操作按鈕靠右 */
@@ -315,7 +330,6 @@ p.hidnote{margin:0 0 6px}
   .grid th.pcol{width:24px;min-width:24px}.grid thead th.corner2{left:24px}.grid th.tcol{left:24px;width:48px;min-width:48px;padding-right:6px}
   .toolbar .btn.sm{flex:1 1 auto}
   .savebar{padding-left:12px}
-  .legend .tzl{display:none}
 }
 </style>
 <link rel="stylesheet" href="cozy.css?v=14">
@@ -340,11 +354,9 @@ p.hidnote{margin:0 0 6px}
     </nav>
 
     <div class="legend" id="legend">
-      <div class="spanseg" role="group" aria-label="表格顯示的時段（台灣時間）" title="時間皆為台灣時間" id="spanSeg">
+      <div class="spanseg" role="group" aria-label="表格顯示的時段" id="spanSeg">
         <button type="button" data-span="eve">晚間 18–24</button><button type="button" data-span="aft">下午至深夜</button><button type="button" data-span="all">全天</button>
       </div>
-      <span class="lgd"><span><i class="sw on"></i>可出席</span><span><i class="sw"></i>未選取</span><span id="lgLv" hidden><i class="lgl">請假</i>請假紀錄</span><span><i class="sw hol"></i>假日</span></span>
-      <span class="tzl" title="所有時間皆為台灣時間（UTC+8）">台灣時間</span>
     </div>
 
     <section id="fillView"></section>
@@ -473,6 +485,7 @@ const spanLo=()=>SPANS[span];
 let noneOpen=false,noneText="",helpOpen=false,lvOpen=false;
 const IC_ANN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 0 1 0 6"/><path d="M10 8v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-5"/><path d="M12 8l4.6-3.8A.9.9 0 0 1 18 5v12a.9.9 0 0 1-1.4.8L12 14H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h8"/></svg>';
 const IC_OK='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const IC_OKC='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>';
 const IC_INFO='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>';
 let postTag=true,posting=false,justSaved=0;
 let dragMode=false,picked=null,saving=false,leaveArmed=0;
@@ -544,6 +557,22 @@ function mystatHTML(sv){
   return'<div class="mystat">'+me+open+'<span class="mprog" title="'+st.yes.length+' / '+st.total+'"><span class="bar" aria-hidden="true"><i style="width:'+pct+'%"></i></span>'+st.yes.length+' / '+st.total+' 人已回覆</span>'+go+'</div>';
 }
 
+/* 桌面：公告右側的回覆狀態卡（手機改用上面那排精簡狀態） */
+function statCardHTML(sv){
+  const st=replyStat(sv),k=myKeyFor(sv),r=k&&st.R[k],n=st.yes.length,full=st.total&&n===st.total,pct=st.total?Math.round(n/st.total*100):0;
+  const me=!k?'':r?'<div class="me good">'+IC_OKC+'你已回覆'+(r.updatedAt?'<span class="ago">'+agoText(r.updatedAt)+'</span>':'')+'</div>'+(hoursOf(r)?'':'<div class="sc">這次都無法參加</div>')
+    :'<div class="me warm">你還沒回覆</div>';
+  return'<div class="scard"><div class="sl">回覆進度</div><div class="sn'+(full?' full':'')+'"><b>'+n+'/'+st.total+'</b>人</div>'+
+    '<div class="bar" aria-hidden="true"><i style="width:'+pct+'%"></i></div><div class="sc">'+(full?'全員已回覆':'還有 '+(st.total-n)+' 人未回覆')+'</div>'+
+    '<hr>'+me+'<div class="sc">'+(sv.closed?'已截止，只能查看':(r?'目前仍可修改':'開放填寫中，截止前都能修改'))+'</div>'+
+    (!sv.closed&&k&&tab!=="fill"?'<button class="btn sm primary" data-act="goFill">'+(r?'修改我的回覆':'去填寫')+'</button>':'')+'</div>';
+}
+/* 時間格圖例（表格下方） */
+function keyHTML(heat){
+  const lv=authUser&&(authClaims.dc||isOwner);
+  return'<div class="gkey">'+(heat?'<span><i class="sw grad"></i>有空的人越多越深</span>':'<span><i class="sw on"></i>可出席</span><span><i class="sw off"></i>未選取</span>')+
+    (lv?'<span><i class="lgl">請假</i>請假紀錄</span>':'')+'<span><i class="sw hol"></i>假日</span></div>';
+}
 /* ---------- 草稿 ---------- */
 function syncDraft(){
   myMember=myKeyFor(cur());
@@ -600,7 +629,7 @@ function renderHero(){
   h.innerHTML='<div class="hero"><div class="eyebrow">'+esc(teamOf(sv))+(surveys.length>1?' <button class="linkbtn" data-act="switch">切換團或調查</button>':'')+'</div>'+
     '<h1>'+esc(sv.title||"出席調查")+(sv.closed?'<span class="closedtag">已截止</span>':'')+'</h1>'+
     '<div class="range">'+md(a)+' '+WD[wd(a)]+' 到 '+md(b)+' '+WD[wd(b)]+'，共 '+sv.dates.length+' 天，'+memOf(sv).length+' 位隊員</div>'+
-    (sv.note?'<div class="herorow"><div class="ann" role="note">'+IC_ANN+'<div><div class="ah">團長公告</div><p class="ab">'+esc(sv.note)+'</p></div></div>'+mystatHTML(sv)+'</div>':'')+
+    (sv.note?'<div class="herorow"><div class="ann" role="note">'+IC_ANN+'<div><div class="ah">團長公告</div><p class="ab">'+esc(sv.note)+'</p></div></div>'+statCardHTML(sv)+'</div>'+mystatHTML(sv).replace('class="mystat"','class="mystat mob"'):'')+
     (eventsOf(sv).length?'<div class="evnote"><b>既定活動</b>　'+eventsOf(sv).map(e=>md(e.d)+' '+WD[wd(e.d)]+' '+evTime(e)+' '+esc(e.label)).join('；')+'</div>':'')+
     (sv.note?'':mystatHTML(sv))+'</div>';
 }
@@ -611,7 +640,6 @@ function renderTabs(){
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.tab===tab));
   $("#tabs").hidden=!has;
   const mb=$("#manageBtn");if(mb)mb.setAttribute("aria-pressed",tab==="manage");
-  $("#lgLv").hidden=!(authUser&&(authClaims.dc||isOwner)); // 只有讀得到請假資料的人才需要這個圖例
   $("#fillView").hidden=tab!=="fill";$("#resultsView").hidden=tab!=="results";$("#manageView").hidden=tab!=="manage";
   $("#legend").hidden=tab==="manage"||!has;$("#hero").hidden=tab==="manage";
 }
@@ -665,7 +693,7 @@ function renderFill(){
     (!ro&&noneOpen?'<div class="nonebox"><div class="flabel">這次都無法參加（整份調查的所有日期）</div><textarea id="noneNote" rows="2" maxlength="100" placeholder="原因（選填），例如：這週出差、家裡有事">'+esc(noneText)+'</textarea>'+
       '<div class="hint">送出後會清除你已勾的時間。之後想改，照常勾時間再儲存就好。</div>'+
       '<div class="acts"><button class="btn sm" data-act="noneCancel">取消</button><button class="btn sm primary" data-act="noneSend">確認送出</button></div></div>':'')+
-    '<div class="gridwrap fillmode'+(ro?' readonly':'')+(dragMode?' drag':'')+'" id="fillGrid">'+gridHTML(sv,fillMarks(sv))+'</div>'+
+    '<div class="gridwrap fillmode'+(ro?' readonly':'')+(dragMode?' drag':'')+'" id="fillGrid">'+gridHTML(sv,fillMarks(sv))+'</div>'+keyHTML(false)+
     (ro?'':'<div class="savebar" id="saveBar"><span class="state" id="saveState"></span><button class="btn primary" data-act="save" id="saveBtn">儲存我的時間</button></div>');
   document.querySelectorAll("#fillGrid td.cell").forEach(c=>{const s=draft[c.dataset.date];c.classList.toggle("on",!!(s&&s.has(+c.dataset.slot)));});
   if(!ro){document.querySelectorAll("#fillGrid th.dh").forEach(t=>t.title="點一下：勾選／取消這天");document.querySelectorAll("#fillGrid tbody th.tcol").forEach(t=>t.title="點一下：勾選／取消每天的這個半小時");document.querySelectorAll("#fillGrid tbody th.pcol").forEach(t=>t.title="點一下：勾選／取消整個"+t.title.replace(/^點一下：勾選／取消整個/,""));}
@@ -794,7 +822,7 @@ function renderResults(){
   v.innerHTML='<div class="sumrow">'+best+reply+'</div>'+
     '<div class="cols"><div><p class="ghint">數字＝有空人數，顏色越深人越多，<b>金框</b>＝'+TOTAL+' 人全到。'+(matchMedia("(hover:hover)").matches?'滑鼠移到格子上看名單，':'')+'點格子看完整名單。</p>'+
     (hid?'<p class="hidnote">未顯示的時段也有人勾選（最多 '+hid+' 人） <button class="linkbtn" data-span="all">顯示全天</button></p>':'')+
-    '<div class="gridwrap heatmode" id="heatGrid">'+gridHTML(sv,LBm)+'</div></div><div>'+det+side+'</div></div>';
+    '<div class="gridwrap heatmode" id="heatGrid">'+gridHTML(sv,LBm)+'</div>'+keyHTML(true)+'</div><div>'+det+side+'</div></div>';
   document.querySelectorAll("#heatGrid td.cell").forEach(c=>{
     if(c.classList.contains("ev"))return;
     const s=who[c.dataset.date+"|"+c.dataset.slot];const n=s?s.size:0;
