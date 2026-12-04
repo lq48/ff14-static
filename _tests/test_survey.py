@@ -13,7 +13,7 @@ async def m():
     ok("有未儲存的變更" in await p.inner_text("#saveState"),"勾選後顯示未儲存")
     await p.click("#saveBtn");await p.wait_for_timeout(500)
     st=await p.inner_text("#saveState");print("  送出後：",st)
-    ok("已送出" in st and "2 / 5 人已回覆" in st,"送出後顯示成功與最新回覆人數")
+    ok("可出席時間共" in st and "2 / 5 人已回覆" in st,"送出後顯示可出席時數與最新回覆人數")
     w=await p.evaluate("__writes.filter(x=>x.path.startsWith('surveys/'))")
     ok(len(w)==1 and w[0]["path"]=="surveys/sv1/responses/d" and set(w[0]["data"].keys())=={"slots","updatedAt"},"寫入格式不變（只有 slots、updatedAt）："+json.dumps(w[0]["data"])[:90])
     ok(any("/notify" in c["url"] for c in calls),"仍會通知 Worker /notify（Discord 通知流程不變）")
