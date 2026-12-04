@@ -298,7 +298,7 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .crfoot{margin:48px auto 24px;padding:0 16px;max-width:900px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
-<link rel="stylesheet" href="cozy.css?v=14">
+<link rel="stylesheet" href="cozy.css?v=16">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -327,9 +327,9 @@ a{color:var(--accent)}
 </script>
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
-import { initAwayMini } from "./away-mini.js?v=gr3";
+import { initAwayMini } from "./away-mini.js?v=gr4";
 import { startIcons, icon } from "./icons.js?v=5";
-import { mountNav, setNavUser, setNavActive } from "./nav.js?v=2";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=4";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -410,7 +410,7 @@ let users={},statics=[],mem={},curTid=null,view="lobby",mgTab="";
 let unsub=[],ready={users:false,statics:false,mem:false};
 let profileDraft=null,tgtDraft=null,phDraft={did:"",nick:"",job:"",charName:"",server:"",welcome:false};
 let links={},linkFilter="全部",linkDraft=null,linkSrc={};
-let recentMems=[],memState="loading",svs=[],svRs={},svSubs={},membersOpen=false,pendingJump=null,jumpUntil=0,quickPick=null;
+let recentMems=[],memState="loading",svs=[],svRs={},svSubs={},membersOpen=false,pendingJump=null,jumpUntil=0,otherTeamsOpen=false;
 /* 表單有改動但還沒儲存（靈魂水晶、分享連結、建立固定團、團隊資料、BiS 本期設定） */
 let formDirty=false,leaveArmedAt=0;
 const FORM_SEL=".form,.phform,#tgtList";
@@ -430,18 +430,21 @@ app=initializeApp(FIREBASE_CONFIG);db=getFirestore(app);auth=getAuth(app);
   if(er)toast("Discord 登入失敗："+decodeURIComponent(er[1]));
 }
 curTid=urlTeam();view=curTid?(urlMod()==="bis"?"mod":"team"):"lobby";
-/* 從其他頁面帶著 #profile、#teams、#tools 過來時，登入後直接打開對應的地方 */
+/* 從其他頁面帶著 #profile、#teams、#tools 過來時，登入後直接打開對應的地方（#tools 是獨立的「工具與推薦網站」畫面） */
 {const h=location.hash.replace("#","");
   if(h==="profile"&&!curTid)view="profile";
-  else if(/^(teams|tools|events|away|members)$/.test(h)&&!curTid)pendingJump=h;
+  else if(h==="tools"&&!curTid)view="tools";
+  else if(/^(teams|members|memories|agenda)$/.test(h)&&!curTid)pendingJump=h;
   if(h==="profile"||pendingJump)history.replaceState(null,"",location.pathname+location.search);}
 mountNav({page:"lobby",auth,
   onProfile:()=>{if(!me)return;profileDraft=null;view="profile";window.scrollTo(0,0);render();},
   onLogout:()=>go("lobby",null),
-  onNavigate:k=>{if(k==="lobby"){jump(null);return true;}if(k==="team"){jump("teams");return true;}if(k==="tools"){jump("tools");return true;}}});
+  onNavigate:(k,href,ds)=>{if(k==="lobby"){jump(null);return true;}if(k==="team"){jump("teams");return true;}if(k==="tools"){if(!leaveOk())return true;go("tools",null);return true;}
+    /* 下拉選單的固定團／裝備進度：大廳內直接切換，不重新載入 */
+    if(k==="tm"&&ds&&ds.tid){lastTeamSet(ds.tid);if(ds.mod==="bis"){bisTab="mine";go("mod",ds.tid);}else go("team",ds.tid);return true;}}});
 startIcons();
 onAuthStateChanged(auth,async u=>{
-  me=u;claims={};formDirty=false;
+  me=u;claims={};formDirty=false;if(!u)setNavCache(null);
   unsub.forEach(f=>f());unsub=[];if(awayMini){awayMini.stop();awayMini=null;}
   users={};statics=[];mem={};links={};linkSrc={};svs=[];ready={users:false,statics:false,mem:false};
   if(u){try{claims=(await u.getIdTokenResult()).claims||{};}catch(_){}}
@@ -488,15 +491,14 @@ function go(v,tid){
   if(!leaveOk())return;
   view=v;if(tid!==undefined)curTid=tid;
   if((v==="team"||v==="mod"||v==="manage")&&curTid)lastTeamSet(curTid);
-  if(v!=="lobby")quickPick=null;
   if(v!=="mod")bisStop();
   const inTeam=(v==="team"||v==="manage"||v==="mod")&&curTid;
-  const url=location.pathname+(inTeam?"?team="+encodeURIComponent(curTid)+(v==="mod"?"&mod=bis":""):"");
-  if(url!==location.pathname+location.search)history.pushState(null,"",url);
+  const url=location.pathname+(inTeam?"?team="+encodeURIComponent(curTid)+(v==="mod"?"&mod=bis":""):v==="tools"?"#tools":"");
+  if(url!==location.pathname+location.search+location.hash)history.pushState(null,"",url);
   if(v==="manage"){mgTab="";tgtDraft=null;}
   window.scrollTo(0,0);render();
 }
-window.addEventListener("popstate",()=>{curTid=urlTeam();view=curTid?(urlMod()?"mod":"team"):"lobby";if(view!=="mod")bisStop();render();});
+window.addEventListener("popstate",()=>{curTid=urlTeam();view=curTid?(urlMod()?"mod":"team"):location.hash==="#tools"?"tools":"lobby";if(view!=="mod")bisStop();render();});
 
 /* ---------- 權限判斷 ---------- */
 const cur=()=>statics.find(s=>s.id===curTid)||null;
@@ -536,7 +538,9 @@ function render(fromSnapshot){
   if(claims.dc&&(!users[me.uid]||users[me.uid].placeholder))view="profile";
   if(view==="profile")return v.innerHTML=profileHTML(),bindProfile();
   if(view==="create"&&isOwner)return v.innerHTML=createStaticHTML();
+  syncNavCache();
   if(view==="linkform"&&linkDraft)return v.innerHTML=linkFormHTML(),bindLinkForm();
+  if(view==="tools")return v.innerHTML=toolsViewHTML();
   if(view==="mod"){
     const st=cur();
     if(st&&canSee("bis")){bisSubscribe(st.id);return v.innerHTML=bisHTML(st);}
@@ -570,7 +574,7 @@ function renderMe(){
   const inTeam=view==="team"||view==="manage"||view==="mod";
   const st=inTeam?cur():null;
   document.title=st?st.name+"｜光之戰士飛地":"光之戰士飛地";
-  setNavActive(inTeam?"team":"lobby");
+  setNavActive(inTeam?"team":(view==="tools"||view==="linkform")?"tools":"lobby");
   if(!me){setNavUser(null);return;}
   const p=users[me.uid];
   setNavUser({name:p?nameOf(p):(claims.dcn||me.email||""),avatar:claims.dc?avatarUrl(p||{dc:claims.dc,avatar:claims.dca}):"",owner:isOwner});
@@ -640,23 +644,6 @@ function evActive(){const pd=n=>String(n).padStart(2,"0"),t=new Date(),td=t.getF
 function syncEvRs(){const want=new Set(evActive().slice(0,6).map(e=>e.id));
   Object.keys(evSubs).forEach(id=>{if(!want.has(id)){evSubs[id]();delete evSubs[id];delete evRs[id];}});
   want.forEach(id=>{if(evSubs[id])return;evSubs[id]=onSnapshot(collection(db,"events",id,"rsvp"),s=>{evRs[id]={};s.forEach(d=>{evRs[id][d.id]=cleanRsvp(d.data());});render(true);},()=>{});});}
-/* 飛地大廳：揪團活動 */
-function eventsPanelHTML(){
-  const WKD="日一二三四五六",pd=n=>String(n).padStart(2,"0"),t=new Date(),td=t.getFullYear()+"-"+pd(t.getMonth()+1)+"-"+pd(t.getDate());
-  const wt=s=>{if(!s||!s.d)return"";const[a,b,c]=s.d.split("-").map(Number),d=new Date(a,b-1,c);return (d.getMonth()+1)+"/"+d.getDate()+"（"+WKD[d.getDay()]+"）"+(slotTimeTxt(s)?" "+slotTimeTxt(s):"");};
-  const last=e=>{const f=e.status==="fixed"&&(e.slots||[]).find(s=>s.id===e.fixed);if(f)return f.d;const ds=(e.slots||[]).map(s=>s.d).sort();return ds[ds.length-1]||"";};
-  const act=evActive();
-  return '<div class="panel" id="events"><div class="phead"><h2>揪團活動</h2><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><a class="btn sm primary" href="events.html?new=1">＋ 發起揪團</a><a class="btn sm" href="events.html">全部活動</a></div></div>'+
-    (act.length?'<div class="evl">'+act.slice(0,6).map(e=>{const f=e.status==="fixed"&&(e.slots||[]).find(s=>s.id===e.fixed);
-      const R=evRs[e.id]||{},ys=Object.keys(R).filter(u=>R[u].go==="y"),ms=Object.keys(R).filter(u=>R[u].go==="m"),need=e.minSize||e.size||0;
-      const av=ys.concat(ms).slice(0,10).map(u=>'<img src="'+esc(avatarUrl(users[u]))+'" alt="" title="'+esc(nameOf(users[u])+(R[u].go==="m"?"（看時間）":""))+'"'+(R[u].go==="m"?' class="mb"':'')+' loading="lazy">').join("");
-      const bs=bestSlot(e,R),rs=bs?readyState(e,bs):{state:""};
-      const st=({ok:'<span class="evs ok">可以成團</span>',maybe:'<span class="evs">算上勉強的可以成團</span>',roles:'<span class="evs">職能還不齊</span>',short:'<span class="evs">還差 '+(rs.lack||0)+' 人</span>'})[rs.state]||'';
-      const mine=me&&R[me.uid]?'<span class="evs me">'+({y:"你要來",m:"你在看時間",n:"你這次不行"}[R[me.uid].go]||"已回覆")+'</span>':dueOver(e)?'<span class="evs">回覆已截止</span>':'<span class="evs todo">你還沒回'+(evDue(e)?'・'+esc(dueLeft(evDue(e))):'')+'</span>';
-      return '<a class="evi" href="events.html?e='+encodeURIComponent(e.id)+'"><div class="evt"><span class="evk">'+esc(e.kind||"其他")+'</span><b>'+esc(e.title)+'</b><span class="muted">'+(f?'確定 '+esc(wt(f)):(e.slots||[]).length?'調查中：'+esc((e.slots||[]).slice(0,2).map(wt).join("、"))+((e.slots||[]).length>2?" 等":""):'調查中')+'</span></div>'+
-        '<div class="evb"><span class="eva">'+av+'</span><span class="evn">'+(ys.length||ms.length?ys.length+' 人要來'+(ms.length?'・'+ms.length+' 人看時間':''):'還沒有人報名')+'</span>'+st+'<span class="sp"></span>'+mine+'</div></a>';}).join("")+'</div>'
-      :'<p class="muted" style="margin:0">目前沒有揪團。想找人打本、挖寶或辦活動，按「發起揪團」問問大家！</p>')+'</div>';
-}
 /* 大廳問候語：依時段打招呼，再用一句話說今天的狀況 */
 function greetHello(p){const h=new Date().getHours(),n=p?esc(nameOf(p)):"";
   const w=h>=5&&h<11?"早安":h<14?"午安":h<18?"午安":h<23?"晚上好":"夜深了";
@@ -764,10 +751,6 @@ function nextBodyHTML(){
     h+='</div><div class="next-acts"><a class="btn sm primary" href="events.html?e='+encodeURIComponent(e.id)+'">查看活動</a></div>';
   }
   h+='</div>';
-  const more=[...sv,...ev].filter(x=>x!==main).sort((a,b)=>a.start-b.start).slice(0,3);
-  if(more.length)h+='<ul class="next-more" aria-label="接下來的行程">'+more.map(x=>x.src==="sv"
-    ?'<li><span class="w">'+esc(mdw(x.d))+' '+slotHM(x.a)+'</span><a href="schedule.html?s='+encodeURIComponent(x.sv.id)+'">'+esc(x.e.label||"固定團活動")+'</a><span class="muted small">'+esc(svTeamName(x.sv))+'</span></li>'
-    :'<li><span class="w">'+esc(mdw(x.d))+(slotTimeTxt(x.s)?' '+esc(slotTimeTxt(x.s)):'')+'</span><a href="events.html?e='+encodeURIComponent(x.ev.id)+'">'+esc(x.ev.title||"揪團")+'</a><span class="muted small">揪團</span></li>').join("")+'</ul>';
   return h;
 }
 function nextPanelHTML(){return'<section class="panel" aria-labelledby="nextH"><h2 class="dash-h" id="nextH" data-ico="1">'+icb("clock","peach")+'下一場冒險</h2><div id="nextBody">'+nextBodyHTML()+'</div></section>';}
@@ -783,11 +766,13 @@ function todoItems(){
   statics.forEach(st=>{if(!capsOf(st).members)return;const n=Object.values(membersOf(st.id)).filter(m=>m.status==="pending").length;
     if(n)out.push({href:"?team="+encodeURIComponent(st.id),act:"openManage",tid:st.id,dot:"sage",t:n+" 人申請加入「"+st.name+"」",d:"到固定團的管理頁看看"});});
   if(isOwner){const n=Object.values(links).filter(l=>l.status==="pending").length;
-    if(n)out.push({href:"#tools",jump:"tools",dot:"sky",t:n+" 個推薦網站等你審核",d:"在大廳的「工具與推薦網站」"});}
+    if(n)out.push({href:"#tools",act:"openTools",tid:"",dot:"sky",t:n+" 個推薦網站等你審核",d:"在「工具與推薦網站」"});}
   return out;
 }
 function todoPanelHTML(){
   const it=todoItems();
+  /* 沒有待辦：縮成一行，不佔大卡片 */
+  if(!it.length)return'<section class="panel todo-none" aria-labelledby="todoH"><h2 class="dash-h" id="todoH" data-ico="1">'+icb("check","sage")+'我的待辦</h2><p>目前沒有待辦，安心享受艾奧傑亞吧 ☕</p></section>';
   return'<section class="panel" aria-labelledby="todoH"><h2 class="dash-h" id="todoH" data-ico="1">'+icb("check","sage")+'我的待辦'+(it.length?'<span class="stp warm" style="margin-left:auto">'+it.length+'</span>':'')+'</h2>'+
     (it.length?'<ul class="todo-list">'+it.slice(0,6).map(x=>'<li><a href="'+esc(x.href)+'"'+(x.act?' data-act="'+esc(x.act)+'" data-tid="'+esc(x.tid)+'"':'')+(x.jump?' data-jump="'+esc(x.jump)+'"':'')+'>'+
       '<span class="dot'+(x.dot?' '+x.dot:'')+'" aria-hidden="true"></span><span class="tx">'+esc(x.t)+'<small>'+esc(x.d)+'</small></span><span class="go">'+icon("right",16)+'</span></a></li>').join("")+'</ul>'+
@@ -795,91 +780,52 @@ function todoPanelHTML(){
     :'<div class="empty-state"><p class="big">今天沒有待辦，安心享受艾奧傑亞吧 ☕</p><p>有新的揪團或出席調查需要你回覆時，會出現在這裡。</p></div>')+'</section>';
 }
 
-/* 常用功能 */
-/* 常用功能
-   「我的固定團」「裝備進度」「攻略與減傷」：能用的固定團只有一個就直接開；有好幾個就先讓你選（上次用的排第一） */
+/* 我的固定團：導覽列「固定團」下拉選單用（上次用的排第一）
+   權限判斷和 firestore.rules 一致：BiS 看 bisCanView（團長要有 modules 權限）；減傷軸看 mitCanView（列在 leaders 的團長都能看） */
 const lastTeamGet=()=>{try{return localStorage.getItem("lastTeam")||"";}catch(_){return"";}};
 const lastTeamSet=id=>{try{if(id)localStorage.setItem("lastTeam",id);}catch(_){}};
-const QP={team:{n:"我的固定團",ask:"要打開哪一個固定團？"},bis:{n:"裝備進度",ask:"要看哪一團的裝備進度？"},mit:{n:"攻略與減傷",ask:"要看哪一團的減傷軸？"}};
 function qpTeams(k){
   const mine=statics.filter(s=>myTeamIds().includes(s.id));
-  /* 與 firestore.rules 一致：BiS 看 bisCanView（團長要有 modules 權限）；減傷軸看 mitCanView（列在 leaders 的團長都能看） */
   const list=k==="bis"?mine.filter(s=>canSee("bis",s)):k==="mit"?mine.filter(s=>canSee("mit",s)||!!leaderOf(s)):mine;
   const last=lastTeamGet();return list.slice().sort((a,b)=>(b.id===last)-(a.id===last));
 }
-const qpLink=(k,st)=>k==="bis"?{href:"?team="+encodeURIComponent(st.id)+"&mod=bis",act:"openBis"}:k==="guide"?{href:"guide.html?team="+encodeURIComponent(st.id),act:""}:k==="mit"?{href:"mit.html?team="+encodeURIComponent(st.id),act:""}:{href:"?team="+encodeURIComponent(st.id),act:"openTeam"};
-function qpTile(k,ico,c,none){
-  const L=qpTeams(k);
-  if(!L.length)return{ico,c,n:QP[k].n,d:none,href:"#teams",jump:"teams"};
-  if(L.length===1){const l=qpLink(k,L[0]);return{ico,c,n:QP[k].n,d:L[0].name,href:l.href,act:l.act,tid:L[0].id};}
-  return{ico,c,n:QP[k].n,d:L.length+" 個固定團，點一下選擇",href:"#",pick:k};
-}
-function qpPanelHTML(){
-  if(!quickPick)return"";const L=qpTeams(quickPick);if(L.length<2)return"";const last=lastTeamGet();
-  return'<div class="qpick" id="qpick" role="region" aria-labelledby="qpickH"><div class="qpick-h"><b id="qpickH">'+QP[quickPick].ask+'</b><button type="button" class="linkbtn" data-act="qpickClose">關閉</button></div><div class="qpick-list">'+
-    L.map(st=>{const l=qpLink(quickPick,st),slot=Object.keys(st.roles||{}).find(k=>st.roles[k]===me.uid)||"",j=JOB[teamJob(st.id,me.uid)];
-      const sub=[slot,j?j.n:"",leaderOf(st)?"團長":""].filter(Boolean).join("・")||(((membersOf(st.id)[me.uid]||{}).status==="active")?"成員":"");
-      return'<a class="qp" href="'+esc(l.href)+'"'+(l.act?' data-act="'+esc(l.act)+'"':'')+' data-tid="'+esc(st.id)+'" data-remember="1"><span class="qp-n">'+esc(st.name)+(st.id===last?'<span class="stp info">上次</span>':'')+'</span>'+(sub?'<span class="qp-s">'+esc(sub)+'</span>':'')+'<span class="go">'+icon("right",16)+'</span></a>';}).join("")+'</div></div>';
-}
-function quickHTML(){
-  const sv=svs.find(x=>svOpenFor(x)&&mySvKey(x));
-  const T=[
-    {ico:"check",c:"sage",n:"出席調查",d:sv?"「"+(sv.title||"出席調查")+"」":"填寫可以出團的時段",href:sv?"schedule.html?s="+encodeURIComponent(sv.id):"schedule.html"},
-    {ico:"cal",c:"sky",n:"請假行事曆",d:"登記不在的日子",href:"away.html"},
-    {ico:"event",c:"butter",n:"自由揪團",d:"找人打本、挖寶、聚會",href:"events.html"},
-    qpTile("team","team","peach","看看有哪些固定團"),
-    qpTile("bis","sword","peach","加入固定團後可以用"),
-    qpTile("mit","shield","sky","加入固定團後可以用"),
-  ];
-  return'<nav class="quick" aria-label="常用功能">'+T.map(x=>'<a class="qt'+(x.pick&&quickPick===x.pick?' on':'')+'" href="'+esc(x.href)+'"'+(x.act?' data-act="'+esc(x.act)+'" data-tid="'+esc(x.tid)+'" data-remember="1"':'')+(x.jump?' data-jump="'+esc(x.jump)+'"':'')+
-    (x.pick?' role="button" data-act="qpick" data-pick="'+esc(x.pick)+'" aria-expanded="'+(quickPick===x.pick)+'" aria-controls="qpick"':'')+'>'+
-    '<span class="qi ico-'+x.c+'">'+icon(x.ico,20)+'</span><span class="qn">'+x.n+'</span><span class="qd">'+esc(x.d)+'</span></a>').join("")+'</nav>'+qpPanelHTML();
+/* 這個固定團的出席調查：只用調查上已經連結的固定團（sv.tid），不用標題猜；還在填的優先 */
+function teamSurvey(tid){const L=svs.filter(sv=>sv.tid===tid);return L.find(svOpenFor)||null;}
+/* 存給導覽列（只存在這台裝置）：固定團名稱與看得到的功能、總團長置頂的工具 */
+function syncNavCache(){
+  if(!me||!ready.statics||!ready.mem)return;
+  const bis=new Set(qpTeams("bis").map(x=>x.id)),mit=new Set(qpTeams("mit").map(x=>x.id));
+  const t=qpTeams("team").map(st=>{const sv=teamSurvey(st.id),o={id:st.id,n:st.name||"固定團"};if(sv)o.sv=sv.id;if(bis.has(st.id))o.bis=1;if(mit.has(st.id))o.mit=1;return o;});
+  const p=Object.values(links).filter(l=>l.status==="approved"&&l.pinned&&/^https?:\/\//i.test(l.url||"")).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).slice(0,5).map(l=>({t:l.title||"",u:l.url}));
+  setNavCache({t,p});
 }
 
-/* 近期安排：把「固定團既定活動」「揪團」「請假」整理成 14 天的時間表
-   - 固定團時間只用團長在出席調查登記的「既定活動」，不把最多人有空的時段當成開團時間
-   - 請假只用依權限已經載入的資料（view／lead 看得到全部，其他人只有自己和代填對象） */
+/* 接下來的冒險：已確定的固定團活動（團長在出席調查登記的既定活動）＋已定案的揪團
+   - 「下一場冒險」已經完整顯示的那一場不再重複
+   - 標籤只用資料裡已有的關聯：調查有連結固定團就寫團名，揪團寫「揪團」與類型，不依標題猜
+   - 請假、還在調查的候選時間不放在大廳（請假行事曆、揪團頁都有完整內容） */
 const AG_DAYS=14;let agendaMore=false;
 function agendaItems(){
   const t=new Date(),from=ymdOf(t),e=new Date(t);e.setDate(t.getDate()+AG_DAYS-1);const to=ymdOf(e);
-  const days={},away={},add=(d,x)=>{if(d<from||d>to)return;(days[d]=days[d]||[]).push(x);};
-  svUpcoming().forEach(x=>add(x.d,{k:"team",sort:"0"+slotHM(x.a),time:slotHM(x.a)+"–"+slotHM(x.b),title:x.e.label||"固定團活動",sub:svTeamName(x.sv),href:"schedule.html?s="+encodeURIComponent(x.sv.id)}));
-  evs.filter(ev=>ev.status!=="closed").forEach(ev=>{
-    const fx=ev.status==="fixed"&&(ev.slots||[]).find(s=>s.id===ev.fixed);
-    (fx?[fx]:(ev.slots||[])).forEach(s=>{if(!s||!s.d)return;add(s.d,{k:fx?"ev":"evc",sort:"1"+(s.t||"99"),time:slotTimeTxt(s),title:ev.title||"揪團",sub:fx?(ev.kind||"揪團")+"・已定案":(ev.kind||"揪團")+"・候選時間，還在調查",href:"events.html?e="+encodeURIComponent(ev.id)});});
-  });
-  const ents=awayMini&&awayMini.entriesBetween?awayMini.entriesBetween(from,to):[];
-  for(let i=0;i<AG_DAYS;i++){const x=new Date(t);x.setDate(t.getDate()+i);const d=ymdOf(x);
-    const off=[],mb=[];ents.forEach(en=>{if(en.from<=d&&d<=en.to&&users[en.uid]){(en.kind==="off"?off:mb).push(en.uid);}});
-    const uniq=a=>[...new Set(a)].filter(id=>!(a===mb&&off.includes(id)));
-    const O=uniq(off),Mb=uniq(mb);
-    if(O.length||Mb.length)(away[d]=away[d]||{}).x={off:O.map(id=>nameOf(users[id])),mb:Mb.map(id=>nameOf(users[id]))};}
-  return[...new Set([...Object.keys(days),...Object.keys(away)])].sort().map(d=>({d,items:(days[d]||[]).sort((a,b)=>a.sort.localeCompare(b.sort)),away:(away[d]||{}).x||null}));
-}
-const AG_LABEL={team:"固定團",ev:"揪團",evc:"揪團候選",away:"請假"};
-/* 請假只當成附註：一行小字，不跟活動搶版面；只有請假的日子也縮成一行 */
-function agAwayHTML(x){
-  if(!x)return"";
-  const t=(x.off.length?'請假 '+x.off.join("、"):"")+(x.off.length&&x.mb.length?"；":"")+(x.mb.length?'可能不在 '+x.mb.join("、"):"");
-  return'<li class="ag-awayl"><a href="away.html" title="'+esc(t)+'"><i aria-hidden="true"></i>'+esc(t)+'</a></li>';
+  const sv=svUpcoming(),ev=evUpcoming(),main=sv[0]||ev[0],days={},add=(d,x)=>{if(d<from||d>to)return;(days[d]=days[d]||[]).push(x);};
+  sv.forEach(x=>{if(x!==main)add(x.d,{k:"team",sort:"0"+slotHM(x.a),time:slotHM(x.a)+"–"+slotHM(x.b),title:x.e.label||"固定團活動",tag:svTeamName(x.sv),href:"schedule.html?s="+encodeURIComponent(x.sv.id)});});
+  ev.forEach(x=>{if(x!==main)add(x.d,{k:"ev",sort:"1"+(x.s.t||"99"),time:slotTimeTxt(x.s),title:x.ev.title||"揪團",tag:"揪團",sub:x.ev.kind||"",href:"events.html?e="+encodeURIComponent(x.ev.id)});});
+  return Object.keys(days).sort().map(d=>({d,items:days[d].sort((a,b)=>a.sort.localeCompare(b.sort))}));
 }
 function agendaBodyHTML(){
   const list=agendaItems();
-  if(!list.length)return'<div class="empty-state"><p class="big">接下來兩週沒有排定的活動或請假</p><p>固定團的時間由團長在出席調查登記「既定活動」後才會出現。</p></div>';
-  /* 預設顯示到第 6 個有活動的日子；只有請假的日子很矮，三天算一天 */
-  let w=0,cut=list.length;for(let i=0;i<list.length;i++){w+=list[i].items.length?1:1/3;if(w>6+1e-9){cut=i;break;}}
-  const shown=agendaMore?list:list.slice(0,cut);
-  return'<ol class="agenda">'+shown.map(g=>{const dt=parseYmd(g.d),rel=relDay(g.d),quiet=!g.items.length;
-    return'<li class="ag-day'+(quiet?' quiet':'')+'"><div class="ag-date"><b>'+(dt.getMonth()+1)+'/'+dt.getDate()+'</b><span>週'+WKD2[dt.getDay()]+'</span>'+(rel?'<small>'+rel+'</small>':'')+'</div><ul class="ag-items">'+
-      g.items.map(x=>'<li><a class="ag ag-'+x.k+'" href="'+esc(x.href)+'"><span class="ag-k">'+AG_LABEL[x.k]+'</span>'+(x.time?'<span class="ag-t">'+esc(x.time)+'</span>':'')+
-        '<span class="ag-n">'+esc(x.title)+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span></a></li>').join("")+agAwayHTML(g.away)+'</ul></li>';}).join("")+'</ol>'+
+  if(!list.length)return'<p class="muted ag-none">接下來兩週沒有其他已確定的冒險。看看 <a href="events.html">揪團活動</a> 有沒有正在找人的吧。</p>';
+  const cut=Math.min(list.length,5),shown=agendaMore?list:list.slice(0,cut);
+  return'<ol class="agenda">'+shown.map(g=>{const dt=parseYmd(g.d),rel=relDay(g.d);
+    return'<li class="ag-day"><div class="ag-date"><b>'+(dt.getMonth()+1)+'/'+dt.getDate()+'</b><span>週'+WKD2[dt.getDay()]+'</span>'+(rel?'<small>'+rel+'</small>':'')+'</div><ul class="ag-items">'+
+      g.items.map(x=>'<li><a class="ag ag-'+x.k+'" href="'+esc(x.href)+'"><span class="ag-k">'+esc(x.tag)+'</span>'+(x.time?'<span class="ag-t">'+esc(x.time)+'</span>':'')+
+        '<span class="ag-n">'+esc(x.title)+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span></a></li>').join("")+'</ul></li>';}).join("")+'</ol>'+
     (cut<list.length?'<div class="morebar"><button type="button" class="btn sm" data-act="agendaMore" aria-expanded="'+agendaMore+'">'+(agendaMore?'收起':'再顯示 '+(list.length-cut)+' 天')+'</button></div>':'');
 }
 function agendaPanelHTML(){
-  return'<section class="panel" id="agenda" aria-labelledby="agendaH"><div class="phead"><h2 class="dash-h" id="agendaH" data-ico="1">'+icb("cal","sky")+'近期安排</h2>'+
-    '<div class="ag-legend" aria-hidden="true"><span class="ag-k k-team">固定團</span><span class="ag-k k-ev">揪團</span><span class="ag-lg-away"><i></i>請假</span></div></div>'+
-    '<div id="agendaBody">'+agendaBodyHTML()+'</div>'+
-    '<p class="ag-foot">接下來 14 天。固定團時間以團長登記的既定活動為準，出席調查裡最多人有空的時段不會當成開團時間。完整內容在 <a href="schedule.html">出席調查</a>・<a href="events.html">揪團活動</a>・<a href="away.html">請假行事曆</a>。</p></section>';
+  return'<section class="panel" id="agenda" aria-labelledby="agendaH"><div class="phead"><h2 class="dash-h" id="agendaH" data-ico="1">'+icb("cal","sky")+'接下來的冒險</h2>'+
+    '<div class="phead-acts"><a class="btn sm" href="events.html">全部揪團</a></div></div>'+
+    '<div id="agendaBody">'+agendaBodyHTML()+'</div></section>';
 }
 
 /* 飛地回憶：大廳只放最新 3 筆，完整內容在 memories.html */
@@ -903,22 +849,32 @@ function membersPanelHTML(){
     '<div class="morebar"><button type="button" class="btn sm" data-act="membersToggle" aria-expanded="'+membersOpen+'">'+(membersOpen?'收起':'看大家的靈魂水晶')+'</button></div></div>';
 }
 
-/* 飛地大廳：依「今天要做什麼 → 常用功能 → 近期安排 → 大家 → 工具」排列 */
+/* 飛地大廳：問候 → 下一場冒險＋待辦 → 我的固定團 → 接下來的冒險 → 飛地的大家
+   功能入口都在導覽列（下拉選單）；請假行事曆、揪團列表、工具在各自的頁面 */
 function lobbyHTML(){
-  const p=users[me.uid],t=new Date();
-  return'<section class="hero"><p class="greet-line" style="margin:0 0 4px">今日飛地・'+(t.getMonth()+1)+' 月 '+t.getDate()+' 日（'+WKD2[t.getDay()]+'）</p>'+
+  const p=users[me.uid],t=new Date(),noTodo=!todoItems().length;
+  /* 最近的回憶已經有照片時，就不再放團體合照，避免同一批照片出現兩次 */
+  const memPh=memState==="ok"&&recentMems.some(m=>m.thumb);
+  return'<section class="hero hero-lobby"><p class="greet-line" style="margin:0 0 4px">今日飛地・'+(t.getMonth()+1)+' 月 '+t.getDate()+' 日（'+WKD2[t.getDay()]+'）</p>'+
       '<h1>'+greetHello(p)+'</h1><p class="greet-line" id="greetLine">'+greetLine()+'</p></section>'+
-    '<div class="dash-top">'+nextPanelHTML()+todoPanelHTML()+'</div>'+
-    quickHTML()+
+    '<div class="dash-top'+(noTodo?' solo':'')+'">'+nextPanelHTML()+todoPanelHTML()+'</div>'+
+    teamsPanelHTML()+
     agendaPanelHTML()+
-    eventsPanelHTML()+
-    '<div class="panel" id="away"><div class="phead"><h2>請假行事曆</h2><div class="phead-acts"><a class="btn sm primary" href="away.html?new=1">＋ 我要請假</a><a class="btn sm" href="away.html">完整行事曆</a></div></div><div id="awayMini" class="am"><p class="muted" style="margin:0">載入中…</p></div></div>'+
-    '<div class="panel" id="teams"><div class="phead"><h2>固定團</h2>'+(isOwner?'<button class="btn sm" data-act="create">＋ 建立固定團</button>':'')+'</div>'+
-      (statics.length?'<div class="teams">'+statics.map(teamCardHTML).join("")+'</div>':'<p class="muted">還沒有固定團。</p>')+'</div>'+
-    '<h2 class="sec-title">飛地的大家</h2>'+groupFigure()+memoriesPanelHTML()+
-    membersPanelHTML()+
-    linksPanelHTML();
+    '<h2 class="sec-title">飛地的大家</h2>'+(memPh?'':groupFigure())+memoriesPanelHTML()+
+    membersPanelHTML();
 }
+/* 我的固定團：先放自己所屬（成員或團長）的團，其他團收在下面（申請加入、總團長管理用） */
+function teamsPanelHTML(){
+  const ids=myTeamIds(),mine=statics.filter(s=>ids.includes(s.id)),others=statics.filter(s=>!ids.includes(s.id));
+  const showOthers=!mine.length||otherTeamsOpen;
+  return'<div class="panel" id="teams"><div class="phead"><h2>'+(mine.length?'我的固定團':'固定團')+'</h2>'+(isOwner?'<button class="btn sm" data-act="create">＋ 建立固定團</button>':'')+'</div>'+
+    (!statics.length?'<p class="muted" style="margin:0">還沒有固定團。</p>':
+      (mine.length?'<div class="teams">'+mine.map(teamCardHTML).join("")+'</div>':'<p class="muted" style="margin:0 0 12px">你還沒有加入固定團，看看有哪些團，可以申請加入。</p>')+
+      (others.length&&mine.length?'<div class="morebar"><button type="button" class="btn sm" data-act="otherTeams" aria-expanded="'+otherTeamsOpen+'">'+(otherTeamsOpen?'收起其他固定團':'其他固定團（'+others.length+'）')+'</button></div>':'')+
+      (others.length&&showOthers?'<div class="teams'+(mine.length?' teams-other':'')+'">'+others.map(teamCardHTML).join("")+'</div>':''))+'</div>';
+}
+/* 工具與推薦網站：獨立畫面（導覽列「工具」），審核、分享、置頂都在這裡 */
+function toolsViewHTML(){return linksPanelHTML();}
 
 function teamCardHTML(st){
   const ms=membersOf(st.id),act=activeIds(st.id),mine=me&&ms[me.uid];
@@ -977,7 +933,7 @@ function linkCardHTML(l,mode){
 }
 function linkFormHTML(){
   const d=linkDraft,editing=!!d.id;
-  return'<div style="margin-bottom:12px"><button class="linkbtn" data-act="linkCancel">← 回飛地大廳</button></div>'+
+  return'<div style="margin-bottom:12px"><button class="linkbtn" data-act="linkCancel">← 回工具與推薦網站</button></div>'+
     '<div class="panel"><h2>'+(editing?'修改連結':'分享連結')+'</h2>'+(isOwner?'':'<p class="muted small">送出後由總團長審核，通過後就會顯示在大廳。</p>')+
     '<div class="form">'+
     '<label>網址<input id="lUrl" maxlength="500" inputmode="url" value="'+esc(d.url)+'" placeholder="https://"></label><div class="warn" id="lDup" hidden></div>'+
@@ -1010,7 +966,7 @@ async function saveLink(btn){
     }else{
       await addDoc(collection(db,"links"),{...data,by:me.uid,byName:nameOf(users[me.uid])||"總團長",status:isOwner?"approved":"pending",pinned:false,createdAt:Date.now()});
     }
-    toast(isOwner?"已儲存":"已送出，等待總團長審核");linkDraft=null;formDirty=false;go("lobby",null);
+    toast(isOwner?"已儲存":"已送出，等待總團長審核");linkDraft=null;formDirty=false;go("tools",null);
   }catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"沒有權限或格式不符":"儲存失敗，請再試一次");btn.disabled=false;}
 }
 async function seedLinks(btn){
@@ -1682,15 +1638,12 @@ document.addEventListener("click",async e=>{
   try{
     if(view==="mod"&&await bisClick(t,e))return;
     const jp=t.closest("[data-jump]");if(jp){e.preventDefault();jump(jp.dataset.jump);return;}
-    const rmb=t.closest("[data-remember]");if(rmb&&rmb.dataset.tid){lastTeamSet(rmb.dataset.tid);quickPick=null;}
+    const rmb=t.closest("[data-remember]");if(rmb&&rmb.dataset.tid)lastTeamSet(rmb.dataset.tid);
     if(act){
       const a=act.dataset.act;
       if(a==="openManage"){e.preventDefault();go("manage",act.dataset.tid);return;}
       if(a==="openTeam"){e.preventDefault();go("team",act.dataset.tid);return;}
       if(a==="openBis"){e.preventDefault();bisTab="mine";go("mod",act.dataset.tid);return;}
-      if(a==="qpick"){e.preventDefault();const k=act.dataset.pick;quickPick=quickPick===k?null:k;render();
-        const f=quickPick&&document.querySelector("#qpick .qp");if(f)f.focus();else{const b=document.querySelector('[data-pick="'+esc(k)+'"]');if(b)b.focus();}return;}
-      if(a==="qpickClose"){const k=quickPick;quickPick=null;render();const b=document.querySelector('[data-pick="'+esc(k)+'"]');if(b)b.focus();return;}
       if(a==="agendaMore"){agendaMore=!agendaMore;render();const b=document.querySelector('[data-act="agendaMore"]');if(b)b.focus();return;}
       if(a==="membersToggle"){membersOpen=!membersOpen;render();const b=document.querySelector('[data-act="membersToggle"]');if(b)b.focus();return;}
       if(a==="dclogin"){location.href=W+"/auth/discord/login?return="+encodeURIComponent(location.origin+location.pathname+location.search);return;}
@@ -1702,7 +1655,9 @@ document.addEventListener("click",async e=>{
       if(a==="saveProfile")return saveProfile(act);
       if(a==="create"){go("create",null);return;}
       if(a==="linkNew"){linkDraft={url:"",title:"",desc:"",cat:LINK_CATS[0],lang:"繁中"};view="linkform";window.scrollTo(0,0);render();return;}
-      if(a==="linkCancel"){linkDraft=null;formDirty=false;go("lobby",null);return;}
+      if(a==="linkCancel"){linkDraft=null;formDirty=false;go("tools",null);return;}
+      if(a==="openTools"){e.preventDefault();go("tools",null);return;}
+      if(a==="otherTeams"){otherTeamsOpen=!otherTeamsOpen;render();const b=document.querySelector('[data-act="otherTeams"]');if(b)b.focus();return;}
       if(a==="linkSave")return saveLink(act);
       if(a==="seedLinks")return seedLinks(act);
       if(a==="createStatic")return createStatic(act);
@@ -1790,7 +1745,6 @@ document.addEventListener("click",async e=>{
     }
   }catch(e2){console.error(e2);toast(e2&&e2.code==="permission-denied"?"沒有權限執行這個動作":"操作失敗，請再試一次");}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&quickPick){const k=quickPick;quickPick=null;render();const b=document.querySelector('[data-pick="'+esc(k)+'"]');if(b)b.focus();}});
 document.addEventListener("change",async e=>{
   const t=e.target;
   try{

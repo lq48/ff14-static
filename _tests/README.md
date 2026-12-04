@@ -21,10 +21,10 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 
 | 檔案 | 內容 |
 |---|---|
-| `test_lobby_nav.py` | 導覽列、使用者選單、深淺色、舊版外觀、登出、Discord 登入導向、跳到區塊 |
+| `test_lobby_nav.py` | 導覽列（下拉快捷入口、手機選單）、使用者選單、深淺色、舊版外觀、登出、Discord 登入導向、工具畫面 |
 | `test_core.py` | 建立請假、發起揪團、回覆、分享到 Discord（帶 idToken）、一般團員與總團長權限、各頁登出 |
 | `test_survey.py` | 出席調查：填寫與修改、送出回饋、團長未回覆名單、DC 提醒防重複、儲存失敗 |
-| `test_agenda.py` | 大廳近期安排、請假權限（看不到別人的請假） |
+| `test_agenda.py` | 大廳「接下來的冒險」：只列已確定的活動、不重複下一場冒險、大廳精簡 |
 | `test_consistency.py` | 同一場揪團在大廳和揪團頁的成團狀態一致 |
 | `test_bis.py` | BiS 完成度計算（含未設定、待強化、開荒裝不算）、全團摘要、手機卡片 |
 | `test_guide_lc.py` | 絕亞生命計數法（來來式）小工具：點名、補位結果、站位圖步驟；不分職能的隊員圖示、絕亞 P3 地板 |
@@ -32,7 +32,7 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 | `test_mit.py` | 「我的減傷」和完整時間軸逐格一致、篩選、手機預設列表 |
 | `test_undo.py`、`test_loot_undo.py` | 可復原操作、未儲存保護 |
 | `test_memories.py` | 回憶錄：列表、詳情、新增（真實照片壓縮）、編輯、刪除與復原、權限 |
-| `test_team_picker.py` | 多個固定團時的選擇 |
+| `test_team_picker.py` | 多個固定團時，導覽列「固定團」選單依權限列出各團入口 |
 | `test_keyboard.py` | 鍵盤 Tab 焦點都看得見 |
 | `test_xss.py` | 三種 XSS 攻擊 × 15 個畫面 |
 | `report_layout.py` | （報告，不算測試）360／390／768／1280 寬度的溢位、版面跳動、小按鈕 |

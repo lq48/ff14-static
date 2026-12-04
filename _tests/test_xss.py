@@ -30,7 +30,7 @@ async def m():
     b=await browser(pw)
     for label,fn in ATTACKS:
       MUT=open(os.path.join(H,"attacks",fn),encoding="utf-8").read();CUR=label
-      await visit(b,"index.html?mock=owner","大廳（總團長）",[("展開成員",C('[data-act="membersToggle"]')),("近期安排更多",C('[data-act="agendaMore"]')),("選固定團",C('[data-pick="team"]'))])
+      await visit(b,"index.html?mock=owner","大廳（總團長）",[("展開成員",C('[data-act="membersToggle"]')),("近期安排更多",C('[data-act="agendaMore"]')),("固定團選單",C('[data-dd="team"]')),("工具選單",C('[data-dd="tools"]')),("工具",C('.sb-nav [data-navk="tools"]'))])
       await visit(b,"index.html?mock=member","大廳（團員）",[("靈魂水晶",C('[data-nav="profile"]'))])
       await visit(b,"index.html?mock=owner&team=s1","固定團頁",[("管理",C('[data-act="manage"]')),("管理-團隊資料",C('[data-mg="team"]')),("管理-權限",C('[data-mg="leaders"]'))])
       await visit(b,"index.html?mock=owner&team=s1&mod=bis","BiS",[("全團",C('[data-bistab="all"]')),("分裝",C('[data-bistab="loot"]')),("設定",C('[data-bistab="settings"]'))])

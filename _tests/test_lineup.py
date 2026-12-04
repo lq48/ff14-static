@@ -24,15 +24,10 @@ async def m():
     # 需要有人轉職才湊得滿：自動排到第二志願並標示
     ctx,p,errs,calls=await open_page(b,"events.html?mock=member&e=e3",1280,900);await p.wait_for_timeout(500)
     await ctx.close()
-    # 近期安排
+    # 接下來的冒險：請假與候選時間不放在大廳
     for w in (1280,390):
       ctx,p,errs,calls=await open_page(b,"index.html?mock=member",w,900);await p.wait_for_timeout(600)
-      n_ag=await p.evaluate("document.querySelectorAll('#agendaBody .ag-away').length");ok(n_ag==0,f"[{w}] 請假不再用活動卡片")
-      st=await p.evaluate("""(()=>{const a=document.querySelector('#agendaBody .ag-awayl a'),e=document.querySelector('#agendaBody a.ag');if(!a||!e)return null;const A=getComputedStyle(a),E=getComputedStyle(e);return {af:parseFloat(A.fontSize),ef:parseFloat(E.fontSize),ah:a.getBoundingClientRect().height,eh:e.getBoundingClientRect().height,bg:A.backgroundColor}})()""")
-      ok(st and st["af"]<st["ef"] and st["ah"]<st["eh"] and st["bg"] in ("rgba(0, 0, 0, 0)","transparent"),f"[{w}] 請假是較小、無底色的一行 {st}")
-      q=await p.evaluate("[...document.querySelectorAll('#agendaBody .ag-day.quiet')].map(d=>d.getBoundingClientRect().height)")
-      nq=await p.evaluate("[...document.querySelectorAll('#agendaBody .ag-day:not(.quiet)')].map(d=>d.getBoundingClientRect().height)")
-      ok(q and max(q)<min(nq),f"[{w}] 只有請假的日子縮成矮的一行 {q[:3]} vs {nq[:3]}")
+      n=await p.evaluate("document.querySelectorAll('#agendaBody .ag-away,#agendaBody .ag-awayl,#agendaBody .ag-evc').length");ok(n==0,f"[{w}] 接下來的冒險只列已確定的活動")
       ok(await p.evaluate("document.documentElement.scrollWidth-innerWidth")<=0,f"[{w}] 無水平溢位")
       ok(errs==[],f"[{w}] 沒有 JS 錯誤 "+str(errs[:1]))
       el=await p.query_selector("#agenda");await el.scroll_into_view_if_needed();await el.screenshot(path=OUT+f"/AG-{w}.png")

@@ -326,14 +326,14 @@ textarea.f{min-height:96px;resize:vertical}
 .lnote{margin:0;font-size:12.5px;color:var(--muted)}
 @media (max-width:480px){.litem{grid-template-columns:52px 1fr;gap:10px;padding:10px 12px}}
 </style>
-<link rel="stylesheet" href="cozy.css?v=14">
+<link rel="stylesheet" href="cozy.css?v=16">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
-import { mountNav } from "./nav.js?v=2";
+import { mountNav } from "./nav.js?v=4";
 import { JOBS as JOBS_ALL, jobIcon, safeUrl } from "./common.js?v=5";
 import { hpCheck, hpCfg, aoeOf, parseDmg, fmtN, AOE, ROLE_N, HP_DEF, CHAIN_DEF, TANK_MIT_DEF } from "./mit-hp.js?v=3";
 import { undoToast } from "./ui.js?v=1";

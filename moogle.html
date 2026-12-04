@@ -52,7 +52,7 @@ button,input,select{font:inherit;color:inherit}
 .intro p{margin:8px 0 0;color:var(--muted);max-width:62ch}
 
 /* sticky budget */
-.budget{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 18px -14px rgba(30,20,70,.5)}
+.budget{position:sticky;top:var(--sb-h,env(safe-area-inset-top,0px));z-index:5;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 6px 18px -14px rgba(30,20,70,.5)}
 .budget .wrap{padding-top:12px;padding-bottom:12px}
 .brow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px}
 .stat{display:flex;flex-direction:column}
@@ -141,7 +141,7 @@ footer a{color:var(--muted)}
 }
 @media (prefers-reduced-motion:reduce){.meter span,.meter .cap{transition:none}}
 </style>
-<link rel="stylesheet" href="cozy.css?v=14">
+<link rel="stylesheet" href="cozy.css?v=16">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -402,6 +402,6 @@ $('themeBtn').addEventListener('click',()=>{
 
 render();
 </script>
-<script type="module">import { mountNav } from "./nav.js?v=2";mountNav({page:"tools"});</script>
+<script type="module">import { mountNav } from "./nav.js?v=4";mountNav({page:"tools"});</script>
 </body>
 </html>

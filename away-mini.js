@@ -105,7 +105,7 @@ export function initAwayMini({db,getCtx}){
       const cw=c.getBoundingClientRect().width||22,diff=gw.clientWidth-tb.getBoundingClientRect().width,add=Math.floor(diff/cw);
       const n=Math.max(14,Math.min(184,nDays+add));if(n===nDays)break;nDays=n;draw();}}
   function draw(){
-    const el=document.getElementById("awayMini");if(!el)return;
+    const el=document.getElementById("awayMini");if(!el){window.dispatchEvent(new Event("awaymini"));return;} // 大廳不放預覽時，仍通知問候語與下一場冒險更新
     const {me,isOwner,users,statics,mem,avatarUrl,nameOf}=getCtx();if(!me)return;
     const t=new Date();t.setHours(0,0,0,0);const D=[];for(let i=0;i<nDays;i++){const x=new Date(t);x.setDate(t.getDate()+i);D.push(ymd(x));}
     const {ids,sel}=rowIds(),N=ids.length,first=D[0],last=D[D.length-1];
