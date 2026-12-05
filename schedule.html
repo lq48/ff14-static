@@ -210,6 +210,14 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .ranges .when{font-weight:700}
 .ranges .when.hol{color:var(--holc)}
 .ranges .miss{font-size:13px;color:var(--muted)}
+.ranges .rtop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.qev-btn{flex:none}
+.qev{margin-top:8px;padding:10px;border-radius:12px;background:var(--surface2);display:grid;gap:8px}
+.qev-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qev-d{font-weight:700;margin-right:4px}
+.qev select{min-height:36px}
+.qev input{min-height:40px;width:100%;box-sizing:border-box}
+.qev-acts{display:flex;justify-content:flex-end;gap:6px}
 .detail .slot{font-family:"Noto Serif TC",serif;font-weight:600;font-size:17px;margin-bottom:8px}
 
 /* manage */
@@ -497,6 +505,7 @@ let lastWho={},lastResponders=[];
 /* 請假提醒：只在畫面上提示，不寫進調查。依請假行事曆的權限讀取（總團長／有檢視權限的人看全部，其他人只看自己） */
 let leave={},leaveAll=false,leaveSubs={},dcUid={};
 let evBuf=null; // {sid, list:[...], form:{d,a,b,label}} 正在編輯既定活動的調查
+let qev=null; // {sid,key,d,a,b,label} 結果頁：團長把某個時段直接登記成出團時間（既定活動）
 let didBuf=null; // {sid, vals:[...]} 正在編輯 Discord ID 的調查
 
 /* ---------- 小工具 ---------- */
@@ -774,6 +783,28 @@ function tally(sv){
   for(const m of responders){const sl=r[m].slots||{};for(const d of sv.dates)(sl[d]||[]).forEach(i=>{const k=d+"|"+i;if(ev[k])return;(who[k]||(who[k]=new Set())).add(m);});}
   return{who,responders};
 }
+/* 結果頁的「登記成出團時間」：日期與時間先帶好，可以微調，填名稱就能儲存（寫入同一個既定活動欄位） */
+function qevFormHTML(r){
+  let fo="",to="";
+  for(let i=0;i<48;i++)fo+='<option value="'+i+'"'+(i===qev.a?' selected':'')+'>'+slotT(i)+'</option>';
+  for(let i=1;i<=48;i++)to+='<option value="'+i+'"'+(i===qev.b?' selected':'')+'>'+(i===48?'24:00':slotT(i))+'</option>';
+  return'<div class="qev"><div class="qev-row"><span class="qev-d">'+md(qev.d)+' '+WD[wd(qev.d)]+'</span><select data-qf="a" aria-label="開始時間">'+fo+'</select><span class="muted">到</span><select data-qf="b" aria-label="結束時間">'+to+'</select></div>'+
+    '<input data-qf="label" maxlength="20" placeholder="活動名稱，例如 M6S 開荒" aria-label="活動名稱" value="'+esc(qev.label)+'">'+
+    '<div class="qev-acts"><button type="button" class="btn sm" data-qact="cancel">取消</button><button type="button" class="btn sm primary" data-qact="save"'+(qev.busy?' disabled':'')+'>'+(qev.busy?'儲存中…':'登記')+'</button></div></div>';
+}
+async function qevSave(){
+  const sv=cur();if(!qev||!sv||qev.sid!==sv.id||qev.busy)return;
+  const label=(qev.label||"").trim();
+  if(!label){toast("請輸入活動名稱");const i=document.querySelector('[data-qf="label"]');if(i)i.focus();return;}
+  if(qev.b<=qev.a){toast("結束時間要晚於開始時間");return;}
+  const list=eventsOf(sv);if(list.some(e=>e.d===qev.d&&qev.a<e.b&&qev.b>e.a)){toast("和已登記的既定活動時間重疊了");return;}
+  qev.busy=true;renderResults();
+  try{
+    await updateDoc(doc(db,"surveys",sv.id),{events:list.map(e=>({d:e.d,a:e.a,b:e.b,label:e.label})).concat([{d:qev.d,a:qev.a,b:qev.b,label}])});
+    if(evBuf&&evBuf.sid===sv.id){evBuf=null;renderSList(true);}
+    const t=md(qev.d)+" "+slotT(qev.a);qev=null;renderResults();toast("已登記出團時間："+t+"　"+label);
+  }catch(err){console.error(err);qev.busy=false;renderResults();toast(err&&err.code==="permission-denied"?"沒有權限登記這份調查的活動":"登記失敗，請稍後再試");}
+}
 function renderResults(){
   const v=$("#resultsView");const sv=cur();
   if(!sv){v.innerHTML='';return;}
@@ -809,10 +840,12 @@ function renderResults(){
   if(LB&&Object.keys(LB).length)side+=leavePanelHTML(sv,LB);
   const best='<div class="panel"><h2>'+(max===TOTAL?'全員到齊的時段':max>0?'最多人有空（'+max+' 人）':'最佳時段')+'</h2>'+
     (max===0?'<p class="muted">還沒有人勾選時間。</p>':'<ul class="ranges">'+top.map(r=>{
-      const miss=MEM.filter(m=>!r.people.includes(m.k)).map(m=>m.n);
-      return'<li><div class="when'+(hol.has(r.d)?' hol':'')+'">'+md(r.d)+' '+WD[wd(r.d)]+'　'+slotT(r.a)+'–'+(r.b===48?'24:00':slotT(r.b))+'</div><div class="muted" style="font-size:13px">'+((r.b-r.a)/2)+' 小時</div>'+(miss.length?'<div class="miss">缺：'+esc(miss.join("、"))+'</div>':'')+'</li>';
+      const miss=MEM.filter(m=>!r.people.includes(m.k)).map(m=>m.n),key=r.d+"|"+r.a+"|"+r.b,mg=canManageSurvey(sv),open=mg&&qev&&qev.sid===sv.id&&qev.key===key;
+      return'<li><div class="rtop"><div><div class="when'+(hol.has(r.d)?' hol':'')+'">'+md(r.d)+' '+WD[wd(r.d)]+'　'+slotT(r.a)+'–'+(r.b===48?'24:00':slotT(r.b))+'</div><div class="muted" style="font-size:13px">'+((r.b-r.a)/2)+' 小時</div></div>'+
+        (mg&&!open?'<button type="button" class="btn sm qev-btn" data-qev="'+esc(key)+'">登記成出團時間</button>':'')+'</div>'+
+        (miss.length?'<div class="miss">缺：'+esc(miss.join("、"))+'</div>':'')+(open?qevFormHTML(r):'')+'</li>';
     }).join("")+'</ul>'+(ranges.length>8?'<p class="muted" style="font-size:13px;margin:8px 0 0">只列出最長的 8 段。</p>':'')+
-    '<p class="besthint">這是大家勾選的空檔統計，<b>不代表已經確定開團</b>。'+(canManageSurvey(sv)?'確定時間後，可以到「發起與管理調查」把它登記成既定活動，大廳就會顯示。':'實際開團時間以團長公告為準。')+'</p>')+'</div>';
+    '<p class="besthint">這是大家勾選的空檔統計，<b>不代表已經確定開團</b>。'+(canManageSurvey(sv)?'確定後按「登記成出團時間」，就會加進既定活動，大廳的「接下來的冒險」會顯示；調查可以繼續開放，之後的時間照常統計。':'實際開團時間以團長公告為準。')+'</p>')+'</div>';
   let det='<div class="panel detail"><h2>這個時段誰有空</h2>';
   if(picked&&sv.dates.includes(picked.d)){
     const s=who[picked.d+"|"+picked.i]||new Set();
@@ -822,10 +855,12 @@ function renderResults(){
   det+='</div>';
 
   const lo=spanLo();let hid=0;if(lo)for(const k in who)if(+k.split("|")[1]<lo)hid=Math.max(hid,who[k].size);
+  const qf=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.qf,qs=qf==="label"?document.activeElement.selectionStart:null;
   v.innerHTML='<div class="sumrow">'+best+reply+'</div>'+
     '<div class="cols"><div><p class="ghint">數字＝有空人數，顏色越深人越多，<b>金框</b>＝'+TOTAL+' 人全到。'+(matchMedia("(hover:hover)").matches?'滑鼠移到格子上看名單，':'')+'點格子看完整名單。</p>'+
     (hid?'<p class="hidnote">未顯示的時段也有人勾選（最多 '+hid+' 人） <button class="linkbtn" data-span="all">顯示全天</button></p>':'')+
     '<div class="gridwrap heatmode" id="heatGrid">'+gridHTML(sv,LBm)+'</div></div><div>'+det+side+'</div></div>';
+  if(qf){const el=v.querySelector('[data-qf="'+qf+'"]');if(el){el.focus();if(qs!=null)try{el.setSelectionRange(qs,qs);}catch(_){}}}
   document.querySelectorAll("#heatGrid td.cell").forEach(c=>{
     if(c.classList.contains("ev"))return;
     const s=who[c.dataset.date+"|"+c.dataset.slot];const n=s?s.size:0;
@@ -1189,6 +1224,8 @@ function setupEvents(){
   });
   $("#resultsView").addEventListener("click",e=>{
     const rm=e.target.closest("[data-remove]");if(rm){removeResp(rm.dataset.remove,rm);return;}
+    const qb=e.target.closest("[data-qev]");if(qb){const[d,a,bb]=qb.dataset.qev.split("|");qev={sid:curSid,key:qb.dataset.qev,d,a:+a,b:+bb,label:""};renderResults();const i=document.querySelector('[data-qf="label"]');if(i)i.focus();return;}
+    const qa=e.target.closest("[data-qact]");if(qa){if(qa.dataset.qact==="save")qevSave();else{const k=qev&&qev.key;qev=null;renderResults();const b=k&&document.querySelector('[data-qev="'+CSS.escape(k)+'"]');if(b)b.focus();}return;}
     if(e.target.id==="postTag"){postTag=e.target.checked;return;}
     const pb=e.target.closest('[data-act="postdc"]');if(pb){const last=dcLastGet(curSid);if(last&&Date.now()-last<DC_COOL&&!armedTwice("dc"+curSid,pb,"確定再發一次？"))return;postStatus();return;}
     const c=e.target.closest("td.cell");if(!c||c.classList.contains("ev"))return;
@@ -1198,6 +1235,10 @@ function setupEvents(){
   $("#legend").addEventListener("click",e=>{const b=e.target.closest("[data-span]");if(b)setSpan(b.dataset.span);});
   fv.addEventListener("click",e=>{const b=e.target.closest("[data-span]");if(b)setSpan(b.dataset.span);});
   $("#resultsView").addEventListener("click",e=>{const b=e.target.closest("[data-span]");if(b)setSpan(b.dataset.span);});
+  $("#resultsView").addEventListener("input",e=>{const f=e.target.closest("[data-qf]");if(!f||!qev)return;if(f.dataset.qf==="label")qev.label=f.value;else qev[f.dataset.qf]=+f.value;});
+  $("#resultsView").addEventListener("change",e=>{const f=e.target.closest("select[data-qf]");if(f&&qev)qev[f.dataset.qf]=+f.value;});
+  $("#resultsView").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches('[data-qf="label"]')&&!e.isComposing){e.preventDefault();qevSave();}
+    if(e.key==="Escape"&&qev&&e.target.closest(".qev")){const k=qev.key;qev=null;renderResults();const b=document.querySelector('[data-qev="'+CSS.escape(k)+'"]');if(b)b.focus();}});
   renderSpan();
   setupTip();
   window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
