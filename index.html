@@ -659,6 +659,8 @@ function evActive(){const pd=n=>String(n).padStart(2,"0"),t=new Date(),td=t.getF
 function syncEvRs(){const want=new Set(evActive().slice(0,6).map(e=>e.id));
   /* 「接下來的冒險」兩週內已定案的揪團都要知道我有沒有報名 */
   {const e=new Date();e.setDate(e.getDate()+AG_DAYS-1);const to=ymdOf(e);evUpcoming().forEach(x=>{if(x.d<=to)want.add(x.ev.id);});}
+  /* 「籌備中的冒險」要知道我回覆了沒 */
+  evPlanning().forEach(e=>want.add(e.id));
   Object.keys(evSubs).forEach(id=>{if(!want.has(id)){evSubs[id]();delete evSubs[id];delete evRs[id];}});
   want.forEach(id=>{if(evSubs[id])return;evSubs[id]=onSnapshot(collection(db,"events",id,"rsvp"),s=>{evRs[id]={};s.forEach(d=>{evRs[id][d.id]=cleanRsvp(d.data());});render(true);},()=>{});});}
 /* 大廳問候語：依時段打招呼，再用一句話說今天的狀況 */
@@ -677,7 +679,7 @@ function greetLine(){
   if(n)return"今天飛地有 "+n+" 場冒險，看看下面有沒有想參加的。";
   return evActive().length?"最近沒有你排定的團，看看大家在揪什麼吧。":"最近沒有排定的行程，想打本的話來發起一場揪團吧。";
 }
-window.addEventListener("awaymini",()=>{const el=document.getElementById("greetLine");if(el)el.innerHTML=greetLine();const ab=document.getElementById("agendaBody");if(ab)ab.innerHTML=agendaBodyHTML();});
+window.addEventListener("awaymini",()=>{const el=document.getElementById("greetLine");if(el)el.innerHTML=greetLine();const ab=document.getElementById("agendaBody");if(ab)ab.innerHTML=agendaBodyHTML()+planningHTML();});
 /* =====================================================================
    今日飛地（大廳 Dashboard）
    資料來源全部是既有的訂閱：users、statics、members、events/rsvp、surveys/responses、away（請假預覽模組）
@@ -859,10 +861,31 @@ function agendaBodyHTML(){
   });
   return h+'</ol>'+(cut<groups.length?'<div class="morebar"><button type="button" class="btn sm" data-act="agendaMore" aria-expanded="'+agendaMore+'">'+(agendaMore?'收起':'再顯示 '+(groups.length-cut)+' 天')+'</button></div>':'');
 }
+/* 籌備中的冒險：還在時間調查、尚未定案的揪團（依 evActive：沒關閉、最後一個候選日還沒過）
+   填完問卷後待辦會消失，但活動還沒定，所以在這裡持續顯示；定案後自動移到上面的列表
+   只顯示候選「日期」，不寫成正式時間 */
+function evPlanning(){return evActive().filter(e=>e.status!=="fixed").sort((a,b)=>(evDue(a)||9e15)-(evDue(b)||9e15)||((a.slots||[]).map(x=>x.d).sort()[0]||"").localeCompare((b.slots||[]).map(x=>x.d).sort()[0]||""));}
+function planningHTML(){
+  const L=evPlanning();if(!L.length)return"";
+  const td=ymdOf(new Date());
+  return'<div class="ag-plan"><h3 class="ag-plan-h">籌備中的冒險<span>時間還沒定，定案後會移到上面</span></h3><ul class="ag-plan-list">'+L.map(e=>{
+    const ds=[...new Set((e.slots||[]).map(x=>x.d).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")&&d>=td))].sort();
+    const shown=ds.slice(0,4).map(d=>{const t=parseYmd(d);return(t.getMonth()+1)+"/"+t.getDate()+"（"+WKD2[t.getDay()]+"）";}).join("、")+(ds.length>4?" 等 "+ds.length+" 天":"");
+    const over=dueOver(e),v=evDue(e),R=evRs[e.id],mine=R&&me?R[me.uid]:undefined;
+    const st=over?'<span class="stp">等待定案</span>':'<span class="stp plan">時間調查中'+(v?'・'+esc(dueTxt(v))+' 截止':'')+'</span>';
+    let my="";
+    if(R&&me){
+      if(!mine)my=over?'<span class="stp">你沒有回覆</span>':'<span class="stp warm">你還沒填寫</span>';
+      else if(mine.go==="n")my='<span class="stp">你這次不行</span>';
+      else{const n=Object.values(mine.slots||{}).filter(x=>x==="y"||x==="m").length;my='<span class="stp good">✓ 你已填寫'+(n?'（'+n+' 個時間可以）':'')+'</span>';}
+    }
+    return'<li><a class="ag-p" href="events.html?e='+encodeURIComponent(e.id)+'"><span class="ag-pn"><b>'+esc(e.title||"揪團")+'</b>'+(e.kind?'<small>'+esc(e.kind)+'</small>':'')+'</span>'+
+      '<span class="ag-pd">候選日期：'+(shown||'還沒有候選時間')+'</span><span class="ag-ps">'+st+my+'<span class="ag-pgo">查看活動 ›</span></span></a></li>';}).join("")+'</ul></div>';
+}
 function agendaPanelHTML(){
   return'<section class="panel" id="agenda" aria-labelledby="agendaH"><div class="phead"><h2 class="dash-h" id="agendaH" data-ico="1">'+icb("cal","sky")+'接下來的冒險</h2><span class="muted ag-sub">全飛地・兩週內</span>'+
     '<div class="phead-acts"><a class="btn sm" href="events.html">全部揪團</a></div></div>'+
-    '<div id="agendaBody">'+agendaBodyHTML()+'</div></section>';
+    '<div id="agendaBody">'+agendaBodyHTML()+planningHTML()+'</div></section>';
 }
 
 /* 飛地回憶：大廳只放最新 3 筆，完整內容在 memories.html */
