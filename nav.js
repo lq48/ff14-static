@@ -1,7 +1,7 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=4";
+     import { mountNav } from "./nav.js?v=5";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
@@ -106,7 +106,7 @@ function mobileHTML(){
 function userHTML(){
   const u=S.user?{...S.user,...(S.over||{})}:null;
   if(!u)return (!S.auth||S.page==="lobby")?"":'<a class="sb-login" href="index.html">登入</a>';
-  const theme=store.get("themePref"),classic=store.get("skinPref")==="classic";
+  const theme=store.get("themePref"),D=document.documentElement,sAvail=D.getAttribute("data-season-avail"),sOn=!!D.getAttribute("data-season");
   let h='<button type="button" class="sb-ubtn" id="sbUbtn" aria-expanded="'+S.open+'" aria-controls="sbMenu">'+
     (u.avatar?'<img src="'+esc(u.avatar)+'" alt="">':icon("users",20))+'<span class="nm">'+esc(u.name)+'</span>'+icon("down",16)+'</button>';
   if(S.open){
@@ -115,7 +115,7 @@ function userHTML(){
       '<a href="index.html#profile" data-nav="profile">'+icon("users")+'我的靈魂水晶</a>'+
       '<hr><div class="mh">深淺色</div><div class="sb-seg" role="group" aria-label="深淺色">'+
         [["","跟隨系統"],["light","淺色"],["dark","深色"]].map(([v,n])=>'<button type="button" data-theme-set="'+v+'" aria-pressed="'+(theme===v)+'">'+n+'</button>').join("")+'</div>'+
-      '<button type="button" class="mi" data-nav="skin">'+icon("refresh")+(classic?'換成溫馨外觀':'暫時換回舊版外觀')+'</button>'+
+      (sAvail?'<div class="mh">季節主題</div><div class="sb-seg" role="group" aria-label="星芒節限定主題"><button type="button" data-season-set="on" aria-pressed="'+sOn+'">星芒節</button><button type="button" data-season-set="off" aria-pressed="'+!sOn+'">原本外觀</button></div>':'')+
       '<hr><button type="button" class="mi" data-nav="logout">'+icon("logout")+'登出</button></div>';
   }
   return h;
@@ -142,11 +142,13 @@ async function onDocClick(e){
   if(th){const v=th.dataset.themeSet;store.set("themePref",v);
     if(v)document.documentElement.setAttribute("data-theme",v);else document.documentElement.removeAttribute("data-theme");
     paint();const nb=document.querySelector('[data-theme-set="'+v+'"]');if(nb)nb.focus();return;}
+  const ss=t.closest("[data-season-set]");
+  if(ss){const on=ss.dataset.seasonSet==="on",D=document.documentElement;store.set("seasonPref",on?"on":"off");
+    if(on)D.setAttribute("data-season",D.getAttribute("data-season-avail"));else D.removeAttribute("data-season");
+    paint();const nb=document.querySelector('[data-season-set="'+(on?"on":"off")+'"]');if(nb)nb.focus();return;}
   const a=t.closest("[data-nav]");if(!a)return;
   const k=a.dataset.nav;
   if(k==="profile"&&S.opts.onProfile){e.preventDefault();S.open=false;paint();S.opts.onProfile();return;}
-  if(k==="skin"){const classic=store.get("skinPref")==="classic";store.set("skinPref",classic?"cozy":"classic");
-    if(classic)document.documentElement.setAttribute("data-skin","cozy");else document.documentElement.removeAttribute("data-skin");S.open=false;paint();return;}
   if(k==="logout"&&S.auth){S.open=false;store.set(CACHE_K,"");paint();try{const {signOut}=await import(FB_AUTH);await signOut(S.auth);}catch(err){console.error(err);}if(S.opts.onLogout)S.opts.onLogout();}
   /* 大廳內部跳到區塊：同一頁時交給大廳處理，不重新載入 */
 }

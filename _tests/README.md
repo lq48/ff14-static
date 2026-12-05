@@ -21,7 +21,7 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 
 | 檔案 | 內容 |
 |---|---|
-| `test_lobby_nav.py` | 導覽列（下拉快捷入口、手機選單）、使用者選單、深淺色、舊版外觀、登出、Discord 登入導向、工具畫面 |
+| `test_lobby_nav.py` | 導覽列（下拉快捷入口、手機選單）、使用者選單、深淺色、季節主題開關、登出、Discord 登入導向、工具畫面 |
 | `test_core.py` | 建立請假、發起揪團、回覆、分享到 Discord（帶 idToken）、一般團員與總團長權限、各頁登出 |
 | `test_survey.py` | 出席調查：填寫與修改、送出回饋、團長未回覆名單、DC 提醒防重複、儲存失敗 |
 | `test_quick_event.py` | 出席調查結果頁：團長把最多人有空的時段直接登記成出團時間 |

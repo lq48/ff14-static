@@ -18,8 +18,11 @@ async def m():
         await p.click("#sbUbtn");await p.click('[data-theme-set="dark"]');await p.wait_for_timeout(100)
         ok(await p.evaluate("document.documentElement.dataset.theme")=="dark" and await p.evaluate("localStorage.themePref")=="dark","切換深色並記住")
         await p.click('[data-theme-set=""]');ok(await p.evaluate("!document.documentElement.dataset.theme"),"切回跟隨系統")
-        await p.click('[data-nav="skin"]');ok(await p.evaluate("!document.documentElement.dataset.skin && localStorage.skinPref==='classic'"),"可換回舊版外觀")
-        await p.click("#sbUbtn");await p.click('[data-nav="skin"]');ok(await p.evaluate("document.documentElement.dataset.skin==='cozy'"),"可換回溫馨外觀")
+        ok(not await p.query_selector('[data-nav="skin"]'),"已移除「暫時換回舊版外觀」")
+        if await p.query_selector('[data-season-set="off"]'):   # 只有在季節主題期間才有
+            await p.click('[data-season-set="off"]');ok(await p.evaluate("!document.documentElement.dataset.season && localStorage.seasonPref==='off'"),"可關閉季節主題並記住")
+            await p.click('[data-season-set="on"]');ok(await p.evaluate("document.documentElement.dataset.season==='christmas'"),"可重新開啟季節主題")
+        await p.keyboard.press("Escape")
         # profile via menu
         await p.click("#sbUbtn");await p.click('[data-nav="profile"]');await p.wait_for_timeout(150)
         ok(await p.is_visible("#pNick"),"選單「我的靈魂水晶」打開編輯表單")
@@ -93,7 +96,7 @@ async def m():
         ctx,p,errs=await ctxp(b,"events.html?mock=member");await p.click("#sbUbtn");await p.click('[data-nav="logout"]');await p.wait_for_timeout(300)
         ok("signOut" in await p.evaluate("__log.join()"),"揪團頁選單可以登出");await ctx.close()
         # old skin pref ignored
-        ctx=await b.new_context();await ctx.add_init_script("localStorage.setItem('skin','classic');"+FIX);await ctx.route("**/*",route);p=await ctx.new_page()
-        await p.goto("http://localhost:8765/index.html?mock=signedout");ok(await p.evaluate("document.documentElement.dataset.skin")=="cozy","舊試用設定 skin=classic 不會擋住新外觀");await ctx.close()
+        ctx=await b.new_context();await ctx.add_init_script("localStorage.setItem('skin','classic');localStorage.setItem('skinPref','classic');"+FIX);await ctx.route("**/*",route);p=await ctx.new_page()
+        await p.goto("http://localhost:8765/index.html?mock=signedout");ok(await p.evaluate("document.documentElement.dataset.skin")=="cozy","舊版外觀設定（skin／skinPref=classic）不再生效");await ctx.close()
         await b.close()
 asyncio.run(m())
