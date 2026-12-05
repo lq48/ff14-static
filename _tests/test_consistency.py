@@ -19,14 +19,14 @@ async def m():
     await p.goto("http://localhost:8765/index.html?mock=member");await p.wait_for_timeout(1200)
     # 大廳不再列出還在調查的揪團（成團狀態只在揪團頁算），已定案的才放進「下一場冒險／接下來的冒險」
     ok(not await p.evaluate("!!document.querySelector('#events')"),"大廳沒有獨立的揪團列表")
-    lob=" ".join((await p.inner_text("#nextBody")+" "+await p.inner_text("#agendaBody")).split())
+    lob=" ".join((await p.inner_text("#agendaBody")).split())
     ok("絕伊甸 練習" in lob and "職能測試團" not in lob and "勉強成團" not in lob,"大廳只顯示已定案的揪團")
     for eid in ["e3","e4"]:
         await p.goto(f"http://localhost:8765/events.html?mock=member&e={eid}");await p.wait_for_timeout(900)
         pills=await p.evaluate("""[...document.querySelectorAll('.res.best .pill')].map(x=>x.textContent).join('|')""")
         print(f"  {eid}: 揪團頁={pills}")
     await p.goto("http://localhost:8765/index.html?mock=nosurvey");await p.wait_for_timeout(1200)
-    next_=" ".join((await p.inner_text("#nextBody")).split())
+    next_=" ".join((await p.inner_text("#agendaBody")).split())
     ok("2 人確定參加" in next_,"下一場冒險：只勾「想參加」沒勾時間的人不算確定（2 人）："+next_[:60])
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]))
     await b.close();print(RES)
