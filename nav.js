@@ -1,13 +1,13 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=5";
+     import { mountNav } from "./nav.js?v=6";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
    這個模組只負責顯示與登出，不會讀寫 Firestore。
    ===================================================================== */
-import { icon } from "./icons.js?v=5";
+import { icon } from "./icons.js?v=6";
 import { OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 const FB_AUTH="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"; // 只有傳入 auth 的頁面才會載入
 
@@ -47,7 +47,7 @@ function subLinks(k){
   else if(k==="memories"){L.push({h:"memories.html",n:"全部回憶"},{h:"memories.html?new=1",n:"＋ 新增回憶"});}
   else if(k==="tools"){
     (Array.isArray(c&&c.p)?c.p:[]).slice(0,5).forEach(x=>{const u=x&&httpUrl(x.u);if(u)L.push({h:u,n:x.t||u,ext:1,pin:1});});
-    L.push({h:"schedule.html",n:"出席時間調查"},{h:"moogle.html",n:"莫古莫古大收集試算"},{h:"index.html#tools",n:"全部工具與推薦網站",all:1,navk:"tools"});
+    L.push({h:"schedule.html",n:"出席時間調查"},{h:"moogle.html",n:"莫古莫古大收集試算"},{h:"index.html#tools",n:"冒險工具箱",all:1,navk:"tools"});
   }
   return L;
 }
