@@ -361,6 +361,19 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .ag-me.soft{background:var(--surface);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .teams-other{margin-top:12px}
 #agenda .agenda{gap:0}
+/* 接下來的冒險裡的「下一場」：同一個列表中的醒目卡片 */
+.ag-day.ag-next{display:block;padding:4px 0 10px}
+.ag-day.ag-next+.ag-day{border-top:0}
+.ag-nextcard{display:grid;gap:6px;padding:14px 18px 16px;border-radius:var(--r-lg,18px);background:color-mix(in srgb,var(--sage) 70%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sage-ink) 28%,transparent)}
+.nx-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nx-badge{display:inline-flex;align-items:center;padding:3px 12px;border-radius:var(--r-pill);background:var(--sage-ink);color:var(--surface);font-size:13px;font-weight:700}
+.nx-rel{font-size:14px;font-weight:700;color:var(--sage-ink)}
+.ag-nextcard .ag-me{margin-left:auto}
+.ag-nextcard .next-what{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ag-nextcard .next-what small{font-size:13px;font-weight:500;color:var(--muted)}
+.ag-nextcard .next-meta:empty{display:none}
+.ag-nextcard .next-acts{margin-top:6px}
+#agenda+.todo-none,#agenda+.panel{margin-top:0}
 #agenda .ag-day{padding:6px 0}
 /* 近期安排：固定團（桃）、揪團（奶油黃）、揪團候選（虛線）、請假（霧藍） */
 .ag-legend{display:flex;gap:6px;flex-wrap:wrap}

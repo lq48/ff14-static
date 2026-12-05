@@ -298,7 +298,7 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .crfoot{margin:48px auto 24px;padding:0 16px;max-width:900px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
-<link rel="stylesheet" href="cozy.css?v=18">
+<link rel="stylesheet" href="cozy.css?v=19">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -650,17 +650,19 @@ function syncEvRs(){const want=new Set(evActive().slice(0,6).map(e=>e.id));
 function greetHello(p){const h=new Date().getHours(),n=p?esc(nameOf(p)):"";
   const w=h>=5&&h<11?"早安":h<14?"午安":h<18?"午安":h<23?"晚上好":"夜深了";
   return p?(w==="夜深了"?"夜深了，"+n+"，早點休息喔。":w+"，"+n+"。"):"歡迎來到光之戰士飛地。";}
+/* 問候語下的一句話：先講今天和我有關的活動，沒有就講我的下一場；不再拿別人的請假當主要內容 */
 function greetLine(){
-  const pd=n=>String(n).padStart(2,"0"),t=new Date(),td=t.getFullYear()+"-"+pd(t.getMonth()+1)+"-"+pd(t.getDate()),parts=[];
-  const act=evActive();
-  const today=act.map(e=>{const f=e.status==="fixed"&&(e.slots||[]).find(s=>s.id===e.fixed);return f&&f.d===td?{e,t:f.t||""}:null;}).filter(Boolean).sort((a,b)=>a.t.localeCompare(b.t));
-  today.forEach(x=>parts.push((x.t&&x.t>="17"?"今晚 ":"今天 ")+(x.t?x.t+" ":"")+'有 <a href="events.html?e='+encodeURIComponent(x.e.id)+'">'+esc(x.e.title)+'</a>'));
-  const o=awayMini&&awayMini.todayOff?awayMini.todayOff():null;
-  if(o&&o.off.length)parts.push('今天 <b>'+o.off.length+'</b> 人請假'+(o.off.length<=3?'（'+o.off.map(id=>esc(nameOf(users[id]))).join("、")+'）':''));
-  if(!parts.length)return act.length?"今天沒有排定的團，看看大家在揪什麼吧。":"今天沒有排定的行程，想打本的話來發起一場揪團吧。";
-  return parts.join("，")+"。";
+  const all=agendaAll(),td=ymdOf(new Date()),link=x=>'<a href="'+esc(x.href)+'">'+esc(x.title)+'</a>';
+  const when=x=>x.k==="team"?slotHM(x.a):(/^\d{1,2}:\d{2}/.exec(x.s.t||"")||[""])[0];
+  const mineToday=all.filter(x=>x.d===td&&x.mine);
+  if(mineToday.length)return mineToday.slice(0,2).map(x=>{const w=when(x);return(w&&w>="17"?"今晚 ":"今天 ")+(w?w+" ":"")+"有 "+link(x)+(x.mark&&x.mark.c==="soft"?"（"+esc(x.mark.t)+"）":"");}).join("，")+(mineToday.length>2?"，還有 "+(mineToday.length-2)+" 場":"")+"。";
+  const nx=agendaNext(all);
+  if(nx){const rel=relDay(nx.d),w=when(nx);return"你的下一場是 "+(rel?rel+" ":"")+esc(mdw(nx.d))+(w?" "+w:"")+" 的 "+link(nx)+"。";}
+  const n=all.filter(x=>x.d===td).length;
+  if(n)return"今天飛地有 "+n+" 場冒險，看看下面有沒有想參加的。";
+  return evActive().length?"最近沒有你排定的團，看看大家在揪什麼吧。":"最近沒有排定的行程，想打本的話來發起一場揪團吧。";
 }
-window.addEventListener("awaymini",()=>{const el=document.getElementById("greetLine");if(el)el.innerHTML=greetLine();const nb=document.getElementById("nextBody");if(nb)nb.innerHTML=nextBodyHTML();const ab=document.getElementById("agendaBody");if(ab)ab.innerHTML=agendaBodyHTML();});
+window.addEventListener("awaymini",()=>{const el=document.getElementById("greetLine");if(el)el.innerHTML=greetLine();const ab=document.getElementById("agendaBody");if(ab)ab.innerHTML=agendaBodyHTML();});
 /* =====================================================================
    今日飛地（大廳 Dashboard）
    資料來源全部是既有的訂閱：users、statics、members、events/rsvp、surveys/responses、away（請假預覽模組）
@@ -721,42 +723,32 @@ function evCount(e){
   if(mine){const a=(mine.slots||{})[e.fixed];my=mine.go==="n"||a==="n"?"no":a==="y"?"yes":a==="m"?"maybe":"unset";}
   return {sure,my};
 }
-function nextBodyHTML(){
-  const sv=svUpcoming(),ev=evUpcoming();
-  const main=sv[0]||ev[0];
-  if(!main)return'<div class="empty-state"><p class="big">還沒有排定的下一場冒險</p>'+
-    '<p>團長在出席調查排好時間後，就會出現在這裡。想先找人一起玩，也可以發起一場揪團。</p>'+
-    '<div class="next-acts"><a class="btn sm primary" href="events.html?new=1">發起揪團</a><a class="btn sm" href="schedule.html">看出席調查</a></div></div>';
-  const rel=relDay(main.d);
-  let h='<div class="next-main">';
-  if(main.src==="sv"){
-    const x=main,crew=svCrew(x),info=awayMini&&awayMini.dayInfo?awayMini.dayInfo(x.d,crew.concat(me?[me.uid]:[])):null;
+/* 接下來的冒險裡「下一場」的醒目卡片：沿用原本「下一場冒險」的內容（請假、出席調查、報名狀態） */
+function nextCardHTML(x){
+  const rel=relDay(x.d);
+  let h='<div class="ag-nextcard"><div class="nx-top"><span class="nx-badge">下一場</span>'+(rel?'<span class="nx-rel">'+rel+'</span>':'')+(x.mark?'<span class="ag-me '+x.mark.c+'">'+esc(x.mark.t)+'</span>':'')+'</div>';
+  if(x.src==="sv"){
+    const crew=svCrew(x),info=awayMini&&awayMini.dayInfo?awayMini.dayInfo(x.d,crew.concat(me?[me.uid]:[])):null;
     const k=mySvKey(x.sv),R=svRs[x.sv.id],filled=k&&R?!!R[k]:null;
-    h+='<span class="next-team">'+esc(svTeamName(x.sv))+'・固定團</span>'+
-      '<span class="next-when">'+esc(mdw(x.d))+' '+slotHM(x.a)+'–'+slotHM(x.b)+(rel?'<small>'+rel+'</small>':'')+'</span>'+
-      '<span class="next-what">'+esc(x.e.label||"固定團活動")+'</span><div class="next-meta">';
+    h+='<span class="next-when">'+esc(mdw(x.d))+' '+slotHM(x.a)+'–'+slotHM(x.b)+'</span>'+
+      '<span class="next-what"><span class="ag-k k-team">'+esc(svTeamName(x.sv))+'</span>'+esc(x.e.label||"固定團活動")+'</span><div class="next-meta">';
     if(info&&info.full&&crew.length){const off=crew.filter(id=>info.off.includes(id)),mb=crew.filter(id=>info.maybe.includes(id));
       h+=off.length?'<span class="stp soft">這天 '+off.length+' 人請假（'+esc(off.slice(0,3).map(id=>nameOf(users[id])).join("、"))+(off.length>3?" 等":"")+'）</span>':'<span class="stp good">'+crew.length+' 人都沒有請假</span>';
       if(mb.length)h+='<span class="stp">'+mb.length+' 人可能不在</span>';}
-    if(info&&me){h+=info.off.includes(me.uid)?'<span class="stp soft">你這天有請假</span>':info.maybe.includes(me.uid)?'<span class="stp soft">你這天可能不在</span>':'';}
     if(filled===false&&svOpenFor(x.sv))h+='<span class="stp warm">出席調查你還沒填</span>';
     else if(filled===true)h+='<span class="stp info">出席調查已填</span>';
     h+='</div><div class="next-acts"><a class="btn sm primary" href="schedule.html?s='+encodeURIComponent(x.sv.id)+'">'+(filled===false&&svOpenFor(x.sv)?'去填出席調查':'看出席調查')+'</a>'+
       (x.sv.tid&&statics.some(s=>s.id===x.sv.tid)?'<a class="btn sm" href="?team='+encodeURIComponent(x.sv.tid)+'" data-act="openTeam" data-tid="'+esc(x.sv.tid)+'">前往固定團</a>':'')+
       '<a class="btn sm" href="away.html?new=1">我要請假</a></div>';
   }else{
-    const e=main.ev,c=evCount(e);
-    h+='<span class="next-team">揪團・'+esc(e.kind||"其他")+'</span>'+
-      '<span class="next-when">'+esc(mdw(main.d))+(slotTimeTxt(main.s)?' '+esc(slotTimeTxt(main.s)):'')+(rel?'<small>'+rel+'</small>':'')+'</span>'+
-      '<span class="next-what">'+esc(e.title||"揪團活動")+'</span><div class="next-meta">';
-    if(c){h+='<span class="stp good">'+c.sure+' 人確定參加</span>';
-      h+=({yes:'<span class="stp info">你會參加</span>',maybe:'<span class="stp soft">你是勉強可以</span>',no:'<span class="stp">你這次不行</span>',todo:'<span class="stp warm">你還沒回覆</span>',unset:'<span class="stp warm">你還沒勾這個時間</span>'})[c.my];}
+    const e=x.ev,c=evCount(e);
+    h+='<span class="next-when">'+esc(mdw(x.d))+(slotTimeTxt(x.s)?' '+esc(slotTimeTxt(x.s)):'')+'</span>'+
+      '<span class="next-what"><span class="ag-k k-ev">揪團</span>'+esc(e.title||"揪團活動")+(e.kind?'<small>'+esc(e.kind)+'</small>':'')+'</span><div class="next-meta">';
+    if(c)h+='<span class="stp good">'+c.sure+' 人確定參加</span>';
     h+='</div><div class="next-acts"><a class="btn sm primary" href="events.html?e='+encodeURIComponent(e.id)+'">查看活動</a></div>';
   }
-  h+='</div>';
-  return h;
+  return h+'</div>';
 }
-function nextPanelHTML(){return'<section class="panel" aria-labelledby="nextH"><h2 class="dash-h" id="nextH" data-ico="1">'+icb("clock","peach")+'下一場冒險</h2><div id="nextBody">'+nextBodyHTML()+'</div></section>';}
 
 /* 我的待辦：只列和自己直接相關、而且能從現有資料確定的事 */
 function todoItems(){
@@ -803,35 +795,54 @@ function syncNavCache(){
   setNavCache({t,p});
 }
 
-/* 接下來的冒險：全飛地已確定的固定團活動（團長在出席調查登記的既定活動）＋已定案的揪團
-   - 「下一場冒險」已經完整顯示的那一場不再重複
+/* 接下來的冒險（含下一場）：全飛地已確定的固定團活動（團長在出席調查登記的既定活動）＋已定案的揪團
+   - 依時間排成同一個列表，和我有關的最近一場用醒目卡片標「下一場」，不另開區塊、不重複
+   - 今天還沒結束的活動也在（固定團看結束時間；揪團沒有結束時間，當天都算）
    - 標籤只用資料裡已有的關聯：調查有連結固定團就寫團名，揪團寫「揪團」與類型，不依標題猜
-   - 和我有關的加記號：我的團（這天請假就改寫請假）、揪團我回覆可以／勉強
+   - 和我有關：我的團（這天請假就改寫請假）、揪團我回覆可以／勉強
    - 請假、還在調查的候選時間不放在大廳（請假行事曆、揪團頁都有完整內容） */
 const AG_DAYS=14;let agendaMore=false;
-const agKey=x=>x.src==="sv"?"sv|"+x.sv.id+"|"+x.d+"|"+x.a:"ev|"+x.ev.id;
-function agendaItems(){
-  const t=new Date(),from=ymdOf(t),e=new Date(t);e.setDate(t.getDate()+AG_DAYS-1);const to=ymdOf(e);
-  const mainX=svUpcoming()[0]||evUpcoming()[0],mk=mainX?agKey(mainX):"",days={},add=(d,x)=>{if(d<from||d>to)return;(days[d]=days[d]||[]).push(x);};
+function agendaAll(){
   const offOn=d=>{const i=me&&awayMini&&awayMini.dayInfo?awayMini.dayInfo(d,[me.uid]):null;return i?(i.off.includes(me.uid)?"off":i.maybe.includes(me.uid)?"maybe":""):"";};
-  svUpcoming(true).forEach(x=>{if(agKey(x)===mk)return;
-    let mine=svRelevant(x.sv)||(!!me&&svCrew(x).includes(me.uid)),mark=null;
+  const L=[];
+  svUpcoming(true).forEach(x=>{
+    const mine=svRelevant(x.sv)||(!!me&&svCrew(x).includes(me.uid));let mark=null;
     if(mine){const o=offOn(x.d);mark=o==="off"?{c:"soft",t:"你這天請假"}:o==="maybe"?{c:"soft",t:"你可能不在"}:{c:"ok",t:"✓ 你的團"};}
-    add(x.d,{k:"team",sort:"0"+slotHM(x.a),time:slotHM(x.a)+"–"+slotHM(x.b),title:x.e.label||"固定團活動",tag:svTeamName(x.sv),mine,mark,href:"schedule.html?s="+encodeURIComponent(x.sv.id)});});
-  evUpcoming().forEach(x=>{if(agKey(x)===mk)return;
-    const c=evCount(x.ev),my=c&&c.my,mark=my==="yes"?{c:"ok",t:"✓ 你會來"}:my==="maybe"?{c:"soft",t:"你勉強可以"}:null;
-    add(x.d,{k:"ev",sort:"1"+(x.s.t||"99"),time:slotTimeTxt(x.s),title:x.ev.title||"揪團",tag:"揪團",sub:x.ev.kind||"",mine:!!mark,mark,href:"events.html?e="+encodeURIComponent(x.ev.id)});});
-  return Object.keys(days).sort().map(d=>({d,items:days[d].sort((a,b)=>a.sort.localeCompare(b.sort))}));
+    L.push(Object.assign(x,{k:"team",sort:x.d+"0"+slotHM(x.a),time:slotHM(x.a)+"–"+slotHM(x.b),title:x.e.label||"固定團活動",tag:svTeamName(x.sv),mine,mark,href:"schedule.html?s="+encodeURIComponent(x.sv.id)}));});
+  evUpcoming().forEach(x=>{
+    const c=evCount(x.ev),my=c&&c.my,mark=my==="yes"?{c:"ok",t:"✓ 你會參加"}:my==="maybe"?{c:"soft",t:"你勉強可以"}:null;
+    L.push(Object.assign(x,{k:"ev",sort:x.d+"1"+(x.s.t||"99"),time:slotTimeTxt(x.s),title:x.ev.title||"揪團",tag:"揪團",sub:x.ev.kind||"",mine:!!mark,mark,href:"events.html?e="+encodeURIComponent(x.ev.id)}));});
+  /* 同一天依開始時間；固定團有確切起訖，揪團沒寫時間的排在當天最後 */
+  return L.sort((a,b)=>a.start-b.start||a.sort.localeCompare(b.sort));
+}
+/* 和我有關的最近一場（請假的那場不算「下一場」） */
+const agendaNext=L=>L.find(x=>x.mine&&!(x.mark&&x.mark.c==="soft"&&x.k==="team"))||null;
+function agendaItems(){
+  const t=new Date(),e=new Date(t);e.setDate(t.getDate()+AG_DAYS-1);const to=ymdOf(e);
+  const all=agendaAll(),nx=agendaNext(all),days={};
+  all.forEach(x=>{if(x.d>to&&x!==nx)return;(days[x.d]=days[x.d]||[]).push(x);});
+  return{nx,groups:Object.keys(days).sort().map(d=>({d,items:days[d]}))};
+}
+function agItemHTML(x){
+  return'<li><a class="ag ag-'+x.k+(x.mine?' mine':'')+'" href="'+esc(x.href)+'"><span class="ag-k">'+esc(x.tag)+'</span>'+(x.time?'<span class="ag-t">'+esc(x.time)+'</span>':'')+
+    '<span class="ag-n">'+esc(x.title)+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span>'+(x.mark?'<span class="ag-me '+x.mark.c+'">'+esc(x.mark.t)+'</span>':'')+'</a></li>';
 }
 function agendaBodyHTML(){
-  const list=agendaItems();
-  if(!list.length)return'<p class="muted ag-none">接下來兩週沒有其他已確定的冒險。看看 <a href="events.html">揪團活動</a> 有沒有正在找人的吧。</p>';
-  const cut=Math.min(list.length,5),shown=agendaMore?list:list.slice(0,cut);
-  return'<ol class="agenda">'+shown.map(g=>{const dt=parseYmd(g.d),rel=relDay(g.d);
-    return'<li class="ag-day"><div class="ag-date"><b>'+(dt.getMonth()+1)+'/'+dt.getDate()+'</b><span>週'+WKD2[dt.getDay()]+'</span>'+(rel?'<small>'+rel+'</small>':'')+'</div><ul class="ag-items">'+
-      g.items.map(x=>'<li><a class="ag ag-'+x.k+(x.mine?' mine':'')+'" href="'+esc(x.href)+'"><span class="ag-k">'+esc(x.tag)+'</span>'+(x.time?'<span class="ag-t">'+esc(x.time)+'</span>':'')+
-        '<span class="ag-n">'+esc(x.title)+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span>'+(x.mark?'<span class="ag-me '+x.mark.c+'">'+esc(x.mark.t)+'</span>':'')+'</a></li>').join("")+'</ul></li>';}).join("")+'</ol>'+
-    (cut<list.length?'<div class="morebar"><button type="button" class="btn sm" data-act="agendaMore" aria-expanded="'+agendaMore+'">'+(agendaMore?'收起':'再顯示 '+(list.length-cut)+' 天')+'</button></div>':'');
+  const{nx,groups}=agendaItems();
+  if(!groups.length)return'<div class="empty-state"><p class="big">還沒有排定的冒險</p>'+
+    '<p>團長在出席調查登記出團時間後，就會出現在這裡。想先找人一起玩，也可以發起一場揪團。</p>'+
+    '<div class="next-acts"><a class="btn sm primary" href="events.html?new=1">發起揪團</a><a class="btn sm" href="schedule.html">看出席調查</a></div></div>';
+  /* 收合時至少顯示到「下一場」那天，再多 4 天 */
+  const ni=nx?groups.findIndex(g=>g.items.includes(nx)):-1,cut=Math.min(groups.length,Math.max(5,ni+5)),shown=agendaMore?groups:groups.slice(0,cut);
+  let h='<ol class="agenda">';
+  shown.forEach(g=>{
+    const dt=parseYmd(g.d),rel=relDay(g.d),date='<div class="ag-date"><b>'+(dt.getMonth()+1)+'/'+dt.getDate()+'</b><span>週'+WKD2[dt.getDay()]+'</span>'+(rel?'<small>'+rel+'</small>':'')+'</div>';
+    const ix=g.items.indexOf(nx),before=ix<0?g.items:g.items.slice(0,ix),after=ix<0?[]:g.items.slice(ix+1);
+    if(before.length)h+='<li class="ag-day">'+date+'<ul class="ag-items">'+before.map(agItemHTML).join("")+'</ul></li>';
+    if(ix>=0){h+='<li class="ag-day ag-next">'+nextCardHTML(nx)+'</li>';
+      if(after.length)h+='<li class="ag-day">'+date+'<ul class="ag-items">'+after.map(agItemHTML).join("")+'</ul></li>';}
+  });
+  return h+'</ol>'+(cut<groups.length?'<div class="morebar"><button type="button" class="btn sm" data-act="agendaMore" aria-expanded="'+agendaMore+'">'+(agendaMore?'收起':'再顯示 '+(groups.length-cut)+' 天')+'</button></div>':'');
 }
 function agendaPanelHTML(){
   return'<section class="panel" id="agenda" aria-labelledby="agendaH"><div class="phead"><h2 class="dash-h" id="agendaH" data-ico="1">'+icb("cal","sky")+'接下來的冒險</h2><span class="muted ag-sub">全飛地・兩週內</span>'+
@@ -860,17 +871,17 @@ function membersPanelHTML(){
     '<div class="morebar"><button type="button" class="btn sm" data-act="membersToggle" aria-expanded="'+membersOpen+'">'+(membersOpen?'收起':'看大家的靈魂水晶')+'</button></div></div>';
 }
 
-/* 飛地大廳：問候 → 下一場冒險＋待辦 → 我的固定團 → 接下來的冒險 → 飛地的大家
+/* 飛地大廳：問候 → 接下來的冒險（含下一場）→ 我的待辦 → 我的固定團 → 飛地的大家
    功能入口都在導覽列（下拉選單）；請假行事曆、揪團列表、工具在各自的頁面 */
 function lobbyHTML(){
-  const p=users[me.uid],t=new Date(),noTodo=!todoItems().length;
+  const p=users[me.uid],t=new Date();
   /* 最近的回憶已經有照片時，就不再放團體合照，避免同一批照片出現兩次 */
   const memPh=memState==="ok"&&recentMems.some(m=>m.thumb);
   return'<section class="hero hero-lobby"><p class="greet-line" style="margin:0 0 4px">今日飛地・'+(t.getMonth()+1)+' 月 '+t.getDate()+' 日（'+WKD2[t.getDay()]+'）</p>'+
       '<h1>'+greetHello(p)+'</h1><p class="greet-line" id="greetLine">'+greetLine()+'</p></section>'+
-    '<div class="dash-top'+(noTodo?' solo':'')+'">'+nextPanelHTML()+todoPanelHTML()+'</div>'+
-    teamsPanelHTML()+
     agendaPanelHTML()+
+    todoPanelHTML()+
+    teamsPanelHTML()+
     '<h2 class="sec-title">飛地的大家</h2>'+(memPh?'':groupFigure())+memoriesPanelHTML()+
     membersPanelHTML();
 }
