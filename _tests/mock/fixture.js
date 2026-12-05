@@ -39,6 +39,10 @@ if(full){
  db["surveys/sv1"]={team:"週三零式團",tid:"s1",title:"12 月第一週",dates:ds,holidays:[],note:"",closed:false,createdAt:now,
    members:[{k:"a",n:"飛雷虛",did:"390511952625008640"},{k:"b",n:"Satoru",did:"886243755051601921"},{k:"c",n:"諾爾",did:"867669258992222208"},{k:"d",n:"Jman",did:"517588902006095883"},{k:"e",n:"小明"}],memberKeys:["a","b","c","d","e"],
    events:[{d:day(2),a:40,b:46,label:"M6S 開荒"},{d:day(5),a:41,b:46,label:"M6S 複習＋M7S 看機制"}]};
+ /* 別的固定團（u1 不在裡面）：已截止的調查也會有既定活動，全飛地都看得到 */
+ db["surveys/sv2"]={team:"絕伊甸挑戰團",tid:"s2",title:"絕伊甸 12 月",dates:[day(3)],holidays:[],note:"",closed:true,createdAt:now-5000,
+   members:[{k:"a",n:"Satoru",did:"886243755051601921"},{k:"b",n:"山壯",did:"513206089303719936"}],memberKeys:["a","b"],
+   events:[{d:day(3),a:42,b:46,label:"P5 練習"}]};
  db["surveys/sv1/responses/b"]={slots:{[day(1)]:[40,41,42]}};
  db["away/u3"]={entries:[{from:day(2),to:day(2),kind:"off"}]};db["away/u4"]={entries:[{from:day(5),to:day(6),kind:"maybe"}]};
  db["away/u1"]={entries:[{from:day(0),to:day(0),kind:"off"}]};
