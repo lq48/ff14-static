@@ -16,7 +16,23 @@ async def m():
     ok(marks.get("M6S 複習＋M7S 看機制")=="✓ 你的團" and marks.get("P5 練習")=="","自己的團有記號，別團沒有")
     ok(marks.get("M6S 開荒")=="✓ 你的團","下一場之後的我的團也有記號")
     ok(await p.evaluate("[...document.querySelectorAll('#agendaBody .ag.mine')].length")==2,"和我有關的活動加外框")
-    ok("候選" not in t and "週末挖寶團" not in t and "幻 青龍初見團" not in t,"還在調查的揪團不放在大廳（在揪團頁與待辦）")
+    lst=await p.inner_text("#agendaBody .agenda");pl=await p.inner_text("#agendaBody .ag-plan")
+    ok("週末挖寶團" not in lst and "幻 青龍初見團" not in lst,"還在調查的揪團不放進已定案的列表")
+    ok("籌備中的冒險" in pl and "週末挖寶團" in pl and "幻 青龍初見團" in pl and "絕伊甸 練習" not in pl,"籌備中的冒險列出還在調查的揪團（已定案的不重複）")
+    import re
+    ok("候選日期：" in pl and "時間調查中" in pl and "等待定案" in pl and not re.search(r"\d{1,2}:\d{2}(?! 截止)",pl),"只寫候選日期與調查狀態（截止時間除外不寫時間），不把候選時間寫成正式時間")
+    ok("你已填寫" in pl or "你還沒填寫" in pl,"顯示我的回覆狀態")
+    hrefs=await p.evaluate("[...document.querySelectorAll('.ag-plan a')].map(a=>a.getAttribute('href'))");ok(hrefs and all(h.startswith("events.html?e=") for h in hrefs),"每項都能查看活動")
+    # 填完問卷：待辦消失，但仍在籌備中；定案後移到上面的列表
+    FS="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
+    await p.evaluate("async u=>{const f=await import(u);await f.setDoc(f.doc(null,'events','e2','rsvp','u1'),{go:'y',slots:{"+'"'+"x"+'"'+":'y'}});}",FS)
+    await p.wait_for_timeout(300)
+    todo=await p.inner_text("#todoH >> xpath=..");pl=await p.inner_text("#agendaBody .ag-plan")
+    ok("週末挖寶團" not in todo and "週末挖寶團" in pl and "你已填寫" in pl,"填完問卷後待辦移除，籌備中的冒險仍在並顯示「你已填寫」")
+    await p.evaluate("async u=>{const f=await import(u);const s=(await f.getDoc(f.doc(null,'events','e2'))).data();await f.updateDoc(f.doc(null,'events','e2'),{status:'fixed',fixed:s.slots[0].id});}",FS)
+    await p.wait_for_timeout(300)
+    pl=await p.evaluate("(document.querySelector('#agendaBody .ag-plan')||{}).textContent||''");lst=await p.inner_text("#agendaBody .agenda")
+    ok("週末挖寶團" not in pl and "週末挖寶團" in lst,"定案後從籌備中移到已定案的列表，不重複")
     ok("請假" not in t and "諾爾" not in t and not await p.evaluate("!!document.querySelector('#awayMini,#events,.quick')"),"大廳不再有請假逐日資訊、揪團列表、功能快捷卡片")
     hrefs=await p.evaluate("[...document.querySelectorAll('#agendaBody .ag')].map(a=>a.getAttribute('href'))");ok(hrefs and all(h.startswith(("schedule.html?s=","events.html?e=")) for h in hrefs),"每一項都連到原本的完整頁面")
     ok("12:00" not in t and "最多人有空" not in t,"不把調查空檔當成開團時間")
@@ -28,6 +44,7 @@ async def m():
     # 沒資料
     ctx,p,errs,calls=await open_page(b,"index.html?mock=empty",375,812);await p.wait_for_timeout(400)
     t=await p.inner_text("#agendaBody");ok("還沒有排定的冒險" in t,"沒有資料時顯示空狀態")
+    ok(not await p.evaluate("!!document.querySelector('.ag-plan')"),"沒有籌備中的揪團時整個子區域隱藏")
     h=await p.evaluate("document.querySelector('.todo-none')?document.querySelector('.todo-none').getBoundingClientRect().height:0");ok(0<h<110,f"沒有待辦時縮成一行（{h:.0f}px）")
     ok(await p.evaluate("document.documentElement.scrollWidth-innerWidth")<=0,"手機無溢位");await ctx.close()
     ctx,p,errs,calls=await open_page(b,"index.html?mock=member",375,812);await p.wait_for_timeout(400)
