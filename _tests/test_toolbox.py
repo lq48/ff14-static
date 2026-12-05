@@ -1,0 +1,46 @@
+# 冒險工具箱：分區、搜尋＋分類、管理模式、Favicon 備援
+import asyncio
+from lib import *
+async def ctxp(b,url,w=1280,h=900):
+    ctx=await b.new_context(viewport={"width":w,"height":h},is_mobile=w<500,has_touch=w<500)
+    await ctx.add_init_script(FIX);await ctx.route("**/*",route);p=await ctx.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)))
+    await p.goto("http://localhost:8765/"+url);await p.wait_for_timeout(900);return ctx,p,errs
+def ok(c,msg):print(("PASS " if c else "FAIL ")+msg)
+vis=lambda p,sel:p.evaluate("[...document.querySelectorAll('"+sel+"')].filter(e=>e.offsetParent).length")
+async def m():
+    async with async_playwright() as pw:
+        b=await pw.chromium.launch(**LAUNCH)
+        ctx,p,errs=await ctxp(b,"index.html?mock=owner#tools")
+        ok((await p.inner_text("#tools .phead h2")).strip().endswith("冒險工具箱"),"標題是「冒險工具箱」")
+        secs=await p.evaluate("[...document.querySelectorAll('#tools .lsec')].map(s=>s.dataset.lsec)")
+        ok(secs==["self","pick","all"],"分區順序：飛地自製 → 飛地精選 → 所有工具 "+str(secs))
+        ok(await p.evaluate("document.querySelector('[data-lsec=self] .lfav svg')!==null"),"自製工具有 SVG 圖示")
+        ok(await p.evaluate("document.querySelectorAll('#tools .lshow').length")==2 and await p.evaluate("document.querySelectorAll('[data-lsec=pick] .lcard').length")==1,"置頂的網站只出現在精選，不重複")
+        ok(await vis(p,"#tools .lshow .lops")==0,"管理操作預設隱藏")
+        await p.click('[data-act="linkManage"]');await p.wait_for_timeout(100)
+        ok(await vis(p,"#tools .lshow .lops")==2 and await p.get_attribute('[data-act="linkManage"]',"aria-pressed")=="true","管理模式打開後出現置頂、編輯、下架")
+        await p.click('[data-lsec=all] [data-lpin]');await p.wait_for_timeout(400)
+        ok(await p.evaluate("document.querySelectorAll('[data-lsec=pick] .lcard').length")==2 and await vis(p,"#tools .lshow .lops")==2,"置頂後移到精選，管理模式維持開啟")
+        ok(await vis(p,".review .lops")>=1,"待審核的操作照常顯示")
+        await p.click('[data-act="linkManage"]')
+        # 搜尋
+        await p.fill("#lQ","fflogs");await p.wait_for_timeout(100)
+        ok(await vis(p,"#tools .lsec .lcard")==1 and await p.evaluate("document.activeElement.id")=="lQ","搜尋涵蓋精選區，打字時焦點不跑掉")
+        await p.fill("#lQ","xivtc.com");await p.wait_for_timeout(100);ok(await vis(p,"#tools .lsec .lcard")==1,"可以用網址搜尋")
+        await p.fill("#lQ","莫古");await p.wait_for_timeout(100);ok(await vis(p,"[data-lsec=self] .lcard")==1 and await vis(p,"[data-lsec=pick]")==0,"可以搜到自製工具，沒結果的區塊隱藏")
+        await p.fill("#lQ","資料查詢");await p.wait_for_timeout(100);ok(await vis(p,"#tools .lsec .lcard")==1,"可以用分類搜尋")
+        await p.fill("#lQ","不存在的東西");await p.wait_for_timeout(100);ok(await p.is_visible("#tools .lnone"),"沒結果時顯示提示")
+        await p.fill("#lQ","");await p.click('[data-lf="戰鬥與排行"]');await p.wait_for_timeout(100)
+        ok(await vis(p,"#tools .lsec .lcard")==1 and await vis(p,"[data-lsec=self]")==0,"分類篩選照常運作")
+        await p.fill("#lQ","繁中");await p.wait_for_timeout(100);ok(await vis(p,"#tools .lsec .lcard")==0,"搜尋和分類同時套用")
+        await p.click('[data-lf="全部"]');await p.wait_for_timeout(100);ok(await vis(p,"#tools .lsec .lcard")==1,"切回全部後保留搜尋字")
+        ok(await p.evaluate("[...document.querySelectorAll('.lshow .lfav')].every(f=>f.querySelector('svg'))"),"Favicon 有通用圖示備援")
+        ok(await p.evaluate("[...document.querySelectorAll('.lshow')].every(c=>!c.querySelector('a .lops,a button'))"),"管理按鈕不在連結裡，不會誤觸")
+        ok(not errs,"沒有 JS 錯誤 "+str(errs[:2]))
+        await ctx.close()
+        ctx,p,errs=await ctxp(b,"index.html?mock=member#tools")
+        ok(not await p.query_selector('[data-act="linkManage"]') and await vis(p,"#tools .lshow .lops")==0,"一般成員沒有管理模式")
+        ctx2,p2,_=await ctxp(b,"index.html?mock=member#tools",w=390,h=800)
+        ok(await p2.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),"手機寬度不會橫向捲動")
+        await b.close()
+asyncio.run(m())
