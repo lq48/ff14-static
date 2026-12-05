@@ -71,7 +71,8 @@ async def m():
     ctx,p,errs,calls=await open_page(b,"schedule.html?mock=member&s=sv1",1280,900);await p.wait_for_timeout(800)
     if await p.locator('[data-member="a"]').count():await p.click('[data-member="a"]');await p.wait_for_timeout(300)
     t=await p.inner_text("#fillView")
-    ok("請假 12/4" in t and "請假行事曆提醒" not in t,"填寫的人看到自己的請假日期（說明預設收合）")
+    import datetime;td=datetime.date.today();md=f"{td.month}/{td.day}"  # 測試資料的請假是「今天」，不能寫死日期
+    ok("請假 "+md in t and "請假行事曆提醒" not in t,"填寫的人看到自己的請假日期（說明預設收合）")
     await p.click('[data-act="lvMore"]');await p.wait_for_timeout(200);t=await p.inner_text("#fillView")
     ok("請假行事曆提醒" in t and "你在" in t,"點開後看到完整請假提醒")
     ok(await p.locator("#fillGrid th.dh .lvm.lv-off").count()==1,"自己請假的日期在表格上標出來")
