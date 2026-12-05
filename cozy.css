@@ -1,7 +1,7 @@
 /* =====================================================================
    光之戰士飛地：全站樣式（Cozy 設計系統）
    - 預設套用溫馨風格（<html data-skin="cozy">，由 skin.js 設定）
-   - 網址加 ?skin=classic 或在使用者選單切換，可暫時換回舊版外觀
+   - 季節主題（<html data-season="christmas">，由 skin.js 依日期設定）在檔案最後覆寫色票
    - 各頁自己的 <style> 定義版面；這個檔案提供 tokens、主題覆寫與共用元件
    ===================================================================== */
 
@@ -12,16 +12,6 @@
   --r-sm:10px; --r-md:14px; --r-lg:20px; --r-pill:999px;
   --ico-sm:16px; --ico-md:18px; --ico-lg:22px; --ico-box:32px;
   --tap:44px; --bnav-h:0px;
-}
-/* 舊版外觀沒有定義的色彩，給共用元件一個安全的預設值（:where 權重為 0，各頁原本的設定優先） */
-:where(:root){
-  --surface2:color-mix(in srgb,var(--bg) 55%,var(--surface));
-  --accent-soft:var(--accent);
-  --peach:color-mix(in srgb,var(--accent) 12%,var(--surface)); --peach-ink:var(--accent);
-  --sage:color-mix(in srgb,#2E8B57 14%,var(--surface)); --sage-ink:var(--ink);
-  --butter:color-mix(in srgb,#B8860B 16%,var(--surface)); --butter-ink:var(--ink);
-  --sky:color-mix(in srgb,var(--accent) 8%,var(--surface)); --sky-ink:var(--ink);
-  --shadow-sm:0 0 0 1px var(--line); --shadow:0 0 0 1px var(--line);
 }
 
 /* ---------- 2. Cozy 色彩：淺色 ---------- */
@@ -339,7 +329,6 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .quick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 16px}
 @media (max-width:900px){.quick{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .qt{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:96px;padding:14px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow-sm);color:var(--ink);text-decoration:none;border:1px solid transparent;transition:transform .15s ease,box-shadow .15s ease}
-:root:not([data-skin="cozy"]) .qt{border-color:var(--line)}
 .qt:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 .qt .qi{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:12px}
 .qt .qn{font-weight:700;font-size:15px;line-height:1.3}
@@ -347,7 +336,6 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 @media (max-width:480px){.quick{gap:8px}.qt{padding:12px 10px;min-height:92px}.qt .qn{font-size:14px}.qt .qd{display:none}}
 .qt.on{box-shadow:0 0 0 2px var(--accent-soft),var(--shadow-sm)}
 .qpick{margin:-4px 0 16px;padding:14px 16px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow)}
-:root:not([data-skin="cozy"]) .qpick{border:1px solid var(--line)}
 .qpick-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:15px}
 .qpick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .qp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:var(--tap);padding:10px 12px;border-radius:var(--r-md);background:var(--surface2);color:var(--ink);text-decoration:none}
@@ -482,7 +470,6 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .welcome .group{margin:0}
 .welcome .pub{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;text-align:left}
 .welcome .pub a{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 14px;border-radius:var(--r-md);background:var(--surface);box-shadow:var(--shadow-sm);color:var(--ink);text-decoration:none}
-:root:not([data-skin="cozy"]) .welcome .pub a{border:1px solid var(--line)}
 .welcome .pub a small{display:block;color:var(--muted);font-size:12.5px}
 .welcome .pub .qi{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:12px;flex:none}
 .welcome .alt{font-size:13px;color:var(--muted)}
@@ -497,3 +484,60 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 /* 職業圖示 */
 img.jico{display:inline-block;vertical-align:-4px;margin:0 4px 0 0!important;padding:0!important;border:0!important;border-radius:4px!important;box-shadow:none!important;flex:none;object-fit:contain;background:none!important}
 .jb .jico,.jt .jico{margin-right:3px}
+
+/* =====================================================================
+   季節主題：星芒節限定（data-season="christmas"）
+   冬日森林小屋／復古聖誕；只覆寫色票與少量裝飾，原本的 cozy 色票不變
+   期間由 skin.js 控制（2026/12/5 ～ 2027/1/1 00:00 台北時間），使用者選單可關閉
+   對比：ink/bg 10.6、muted/surface 4.6、白字/accent 8.4、accent/bg 7.6；深色 ink/bg 13、muted/bg 7.2、accent/bg 7.9
+   ===================================================================== */
+:root[data-skin="cozy"][data-season="christmas"]{
+  --bg:#F3EFE5; --surface:#FFFBF3; --surface2:#EEE8DA; --ink:#303E33; --muted:#76694F; --line:#E3DCCB;
+  --accent:#315747; --accent-ink:#FFFFFF; --accent-soft:#4E7A64; --gold:#8A6A2C; --danger:#A8402B;
+  --berry:#A3544D; --champagne:#C6A66A;
+  --peach:#EFDAD5; --peach-ink:#8E433C; --sage:#DCE5D8; --sage-ink:#2F5242; --butter:#F3E6C4; --butter-ink:#735716;
+  --shadow-sm:0 1px 2px rgba(40,62,50,.10),0 4px 12px -8px rgba(40,62,50,.30);
+  --shadow:0 10px 26px -16px rgba(40,62,50,.45),0 2px 6px -3px rgba(40,62,50,.16);
+  --shadow-lg:0 18px 40px -18px rgba(40,62,50,.5);
+  --focus:0 0 0 3px color-mix(in srgb,var(--champagne) 55%,transparent);
+  --weekend:#ECE7DA; --hol:#F1E1D8; --hol-ink:#9A4740;
+  --yes:#2F5E48; --yes-bg:#DCE5D8;
+  --off:#A3544D; --off-ink:#FFFFFF;
+}
+@media (prefers-color-scheme:dark){
+  :root[data-skin="cozy"][data-season="christmas"]:not([data-theme="light"]){
+    --bg:#1B2822; --surface:#293930; --surface2:#2F4136; --ink:#F1E9D7; --muted:#A7B4A3; --line:#3B5042;
+    --accent:#9CC9AC; --accent-ink:#13221A; --accent-soft:#426B54; --gold:#D5B97F; --danger:#F08A73;
+    --berry:#D49791; --champagne:#D5B97F;
+    --peach:#4A302D; --peach-ink:#F0BDB7; --sage:#2E4638; --sage-ink:#B9DCC4; --butter:#423A24; --butter-ink:#EBD49A;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow:0 10px 26px -16px rgba(0,0,0,.7); --shadow-lg:0 18px 40px -18px rgba(0,0,0,.8);
+    --weekend:#223129; --hol:#3A2E29; --hol-ink:#E9A59E;
+    --yes:#9CC9AC; --yes-bg:#2B4234;
+    --off:#D49791; --off-ink:#2A1816;
+  }
+}
+:root[data-skin="cozy"][data-season="christmas"][data-theme="dark"]{
+  --bg:#1B2822; --surface:#293930; --surface2:#2F4136; --ink:#F1E9D7; --muted:#A7B4A3; --line:#3B5042;
+  --accent:#9CC9AC; --accent-ink:#13221A; --accent-soft:#426B54; --gold:#D5B97F; --danger:#F08A73;
+  --berry:#D49791; --champagne:#D5B97F;
+  --peach:#4A302D; --peach-ink:#F0BDB7; --sage:#2E4638; --sage-ink:#B9DCC4; --butter:#423A24; --butter-ink:#EBD49A;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow:0 10px 26px -16px rgba(0,0,0,.7); --shadow-lg:0 18px 40px -18px rgba(0,0,0,.8);
+  --weekend:#223129; --hol:#3A2E29; --hol-ink:#E9A59E;
+  --yes:#9CC9AC; --yes-bg:#2B4234;
+  --off:#D49791; --off-ink:#2A1816;
+}
+/* 功能色：請假行事曆的確定請假用柔和莓果紅（出席調查熱圖跟著 --accent 變成松柏綠） */
+[data-season="christmas"] .cal{--bar-off:color-mix(in srgb,var(--berry) 55%,var(--surface))}
+[data-season="christmas"] .legend .sw.off{background:color-mix(in srgb,var(--berry) 55%,var(--surface))}
+[data-season="christmas"] .grid td.cell.on,[data-season="christmas"] .gkey .sw.on{background-color:var(--accent-soft);border-color:var(--accent-soft)}
+/* 小屋 Logo：深綠底＋右上角香檳金小星 */
+html:root[data-skin][data-season="christmas"] .sb-logo,html:root[data-skin][data-season="christmas"] .welcome .wl-logo{position:relative;color:#FFF8EA}
+[data-season="christmas"] .sb-logo::after,[data-season="christmas"] .welcome .wl-logo::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;pointer-events:none;
+  background:var(--champagne);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z'/%3E%3C/svg%3E") center/contain no-repeat}
+[data-season="christmas"] .welcome .wl-logo::after{width:18px;height:18px;top:-5px;right:-5px}
+/* 導覽列底部細緻燈飾（絕對定位，不佔高度、不擋點擊） */
+[data-season="christmas"] .sitebar::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:5px;pointer-events:none;opacity:.8;
+  background:radial-gradient(circle,var(--champagne) 0 1.6px,transparent 2.2px) 0 50%/34px 5px repeat-x,radial-gradient(circle,var(--berry) 0 1.6px,transparent 2.2px) 17px 50%/34px 5px repeat-x}
+/* 首頁問候區：低調的「星芒節限定」 */
+[data-season="christmas"] .hero-lobby .greet-line:first-child::after{content:"❄ 星芒節限定 ✦";display:inline-block;margin-left:10px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:700;line-height:20px;vertical-align:1px;color:var(--peach-ink);background:var(--peach);letter-spacing:.06em}
+[data-season="christmas"] .hero h1{background:linear-gradient(transparent 60%,var(--sage) 60%,var(--sage) 92%,transparent 92%)}
