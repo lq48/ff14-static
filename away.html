@@ -140,12 +140,14 @@ table.cal{border-collapse:separate;border-spacing:0;width:max-content}
 .top h1{margin:0}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted);box-shadow:none}
 .btn.ghost:hover{color:var(--accent)}
-.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--surface);border-radius:14px;padding:8px 10px;margin:0 0 10px;box-shadow:var(--shadow-sm,0 0 0 1px var(--line))}
+.bar{display:flex;flex-direction:column;gap:6px;background:var(--surface);border-radius:14px;padding:8px 10px;margin:0 0 10px;box-shadow:var(--shadow-sm,0 0 0 1px var(--line))}
 .nav3{display:inline-flex;gap:4px;align-items:center}
 .nav3 .btn{min-height:34px;padding:3px 10px}
 .rng{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;margin:0 4px;white-space:nowrap}
 .bar .f{min-height:34px;padding:3px 8px}
-.bar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1 1 200px;min-width:0}
+.bar .br{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.bar .br2{padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.bar .chips{flex-wrap:wrap;flex:1 1 240px;min-width:0;gap:5px}
 .bar .chips::-webkit-scrollbar{display:none}
 .bar .chip{min-height:32px;padding:3px 11px;font-size:12.5px;white-space:nowrap;flex:none}
 .bar .tg input[type="checkbox"]{width:16px;height:16px;min-height:0;margin:0;flex:none}
@@ -184,7 +186,15 @@ table.cal{border-collapse:separate;border-spacing:0;width:max-content}
 .more>summary .n{color:var(--muted);font-weight:500}
 .more .up{padding:0 14px 10px}
 .more .empty{padding:0 14px 12px;text-align:left}
-@media (max-width:640px){.bar{gap:6px 8px}.bar .legend{margin-left:0}.rng{flex:1}.bar .chips{flex-basis:100%}}
+.cal thead .nm.rl{font-size:11.5px;font-weight:700;color:var(--muted);text-align:right;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal tbody .nm{z-index:2}
+.cal td.day .bt{position:absolute;left:7px;top:6px;bottom:6px;z-index:1;display:block;font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;line-height:24px}
+.cal td.lv-maybe .bt{text-shadow:0 0 3px var(--surface),0 0 3px var(--surface)}
+.cal tr.mine td.day{background-image:linear-gradient(color-mix(in srgb,var(--accent) 6%,transparent),color-mix(in srgb,var(--accent) 6%,transparent))}
+.cal tr.mine .nm{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.cal .nm .tw{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.cal .nm .tip{font-size:10.5px;color:var(--accent);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px){.bar .legend{margin-left:0}.rng{flex:1}.bar .chips{flex-basis:100%}}
 </style>
 <link rel="stylesheet" href="cozy.css?v=17">
 </head>
@@ -269,14 +279,14 @@ function render(){
   if(!canList)h+='<p class="hint" style="margin:0 0 8px">你目前只看得到自己'+(editableIds().length>1?'和你負責代填的人':'')+'的請假；需要看全部成員請找網站管理員開權限。</p>';
   // 工具列：時間範圍、固定團篩選、開關
   const EM=eventMarks(evs),hasEv=D.some(d=>EM[d]);
-  h+='<div class="bar"><div class="nav3"><button class="btn" data-a="mprev" aria-label="上個月">‹</button><button class="btn" data-a="mnow">今天</button><button class="btn" data-a="mnext" aria-label="下個月">›</button></div>'+
+  h+='<div class="bar"><div class="br"><div class="nav3"><button class="btn" data-a="mprev" aria-label="上個月">‹</button><button class="btn" data-a="mnow">今天</button><button class="btn" data-a="mnext" aria-label="下個月">›</button></div>'+
     '<span class="rng">'+dm(D0)+' – '+dm(D1)+'</span>'+
     '<select class="f" style="width:auto" id="months" aria-label="顯示範圍">'+[1,3,6].map(m=>'<option value="'+esc(m)+'"'+(m===months?" selected":"")+'>'+m+' 個月</option>').join("")+'</select>'+
     (canList?'<div class="chips" role="group" aria-label="固定團篩選（可多選）"><button class="chip" data-a="selall" aria-pressed="'+(!sel.size)+'">全部</button>'+
-      statics.map(s=>'<button class="chip" data-a="selst" data-t="'+esc(s.id)+'" aria-pressed="'+sel.has(s.id)+'">'+esc(s.name)+'</button>').join("")+'</div>'+
-      '<label class="tg"><input type="checkbox" id="onlyAway"'+(onlyAway?" checked":"")+'>只看請假者</label>':'')+
+      statics.map(s=>'<button class="chip" data-a="selst" data-t="'+esc(s.id)+'" aria-pressed="'+sel.has(s.id)+'">'+esc(s.name)+'</button>').join("")+'</div>':'')+'</div><div class="br br2">'+
+    (canList?'<label class="tg"><input type="checkbox" id="onlyAway"'+(onlyAway?" checked":"")+'>只看請假者</label>':'')+
     (hasEv?'<label class="tg"><input type="checkbox" id="showEv"'+(showEv?" checked":"")+'>顯示活動</label>':'')+
-    '<div class="legend"><span><span class="sw off"></span>請假</span><span><span class="sw maybe"></span>可能不在</span><span><span class="sw hol"></span>假日</span>'+(hasEv?'<span title="已定案的揪團；○ 為調查中的候選日"><span style="color:var(--gold,#B8860B)">★</span> 活動</span>':'')+'<span title="上方數字是當天沒有任何請假紀錄的人數（橘色小字是可能不在的人數），不代表已確認出席">數字＝無請假紀錄人數</span></div></div>';
+    '<div class="legend"><span><span class="sw off"></span>請假</span><span><span class="sw maybe"></span>可能不在</span><span><span class="sw hol"></span>假日</span></div></div></div>';
   // 近期清單（行事曆下方，預設收合）
   const up=[];ids.forEach(id=>entriesOf(id).forEach(e=>{if(e.to>=D0&&e.from<=D1)up.push({id,e});}));up.sort((a,b)=>a.e.from.localeCompare(b.e.from)||a.e.to.localeCompare(b.e.to));
   const upH='<details class="more" id="upList"'+(upOpen?' open':'')+'><summary>近期請假 <span class="n">'+up.length+' 筆</span></summary>'+(up.length?'<ul class="up">'+up.map(({id,e})=>{const l=labelOf(id,e);
@@ -284,25 +294,26 @@ function render(){
   // 行事曆
   if(!ids.length){h+='<div class="panel empty">沒有符合條件的成員。</div>'+upH;app.innerHTML=h;return;}
   const months0=[];D.forEach((d,i)=>{const m=d.slice(0,7);if(!months0.length||months0[months0.length-1].m!==m)months0.push({m,n:0,i});months0[months0.length-1].n++;});
-  let t='<div class="gw" id="gw"><table class="cal"><thead><tr class="m"><th class="nm" rowspan="'+(hasEv?4:3)+'" style="vertical-align:bottom;padding:6px 8px;font-size:12px;color:var(--muted)">成員（'+ids.length+'）</th>'+
+  let t='<div class="gw" id="gw"><table class="cal"><thead><tr class="m"><th class="nm" rowspan="2" style="vertical-align:bottom;padding:6px 8px;font-size:12px;color:var(--muted)">成員（'+ids.length+'）</th>'+
     months0.map(x=>{const d=parse(x.m+"-01");return '<th colspan="'+x.n+'">'+d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月</th>';}).join("")+'</tr><tr class="d">';
   D.forEach((d,i)=>{const x=parse(d);t+='<th class="day'+bg(d,x)+(x.getDate()===1&&i?" mstart":"")+(d===today?" today":"")+'" title="'+md(d)+hn(d)+'">'+x.getDate()+'<br>'+WK[x.getDay()]+'</th>';});
-  t+='</tr><tr class="c">';
+  t+='</tr><tr class="c"><th class="nm rl" title="當天沒有任何請假紀錄的人數，不代表已確認出席；橘色小字是可能不在的人數">無請假紀錄</th>';
   D.forEach((d,i)=>{let ok=0,mb=0;ids.forEach(id=>{const s=dayState(id,d);if(!s)ok++;else if(s==="maybe"){mb++;}});const x=parse(d);
     t+='<th class="day cnt'+(ok+mb===ids.length&&!mb?" full":ok+mb<ids.length?" low":"")+bg(d,x)+(x.getDate()===1&&i?" mstart":"")+'" title="'+md(d)+hn(d)+'：無請假紀錄 '+ok+' 人'+(mb?'，可能不在 '+mb+' 人':'')+'，請假 '+(ids.length-ok-mb)+' 人">'+ok+(mb?'<small>+'+mb+'?</small>':'')+'</th>';});
-  if(hasEv){t+='</tr><tr class="ev">';D.forEach((d,i)=>{const a=EM[d],x=parse(d);t+='<th class="day'+bg(d,x)+(x.getDate()===1&&i?" mstart":"")+'">'+(a?'<a class="evm'+(a.some(z=>z.fixed)?" fx":"")+'" href="events.html'+(a.length===1?'?e='+encodeURIComponent(a[0].id):'')+'" title="'+esc(md(d)+"\n"+markTip(a))+'">'+(a.some(z=>z.fixed)?"★":"○")+'</a>':'')+'</th>';});}
+  if(hasEv){t+='</tr><tr class="ev"><th class="nm rl" title="★ 已定案的揪團　○ 調查中的候選日">已定案活動</th>';D.forEach((d,i)=>{const a=EM[d],x=parse(d);t+='<th class="day'+bg(d,x)+(x.getDate()===1&&i?" mstart":"")+'">'+(a?'<a class="evm'+(a.some(z=>z.fixed)?" fx":"")+'" href="events.html'+(a.length===1?'?e='+encodeURIComponent(a[0].id):'')+'" title="'+esc(md(d)+"\n"+markTip(a))+'">'+(a.some(z=>z.fixed)?"★":"○")+'</a>':'')+'</th>';});}
   t+='</tr></thead><tbody>';
   const AT=attendMap(evs,rs);
   ids.forEach(id=>{const u=users[id],ed=canEdit(id),at=AT[id]||{};
-    t+='<tr><th class="nm" scope="row">'+(ed?'<button class="in" data-a="edit" data-u="'+esc(id)+'" title="編輯 '+esc(nameOf(u))+' 的請假">':'<div class="in">')+'<img src="'+esc(avatarUrl(u))+'" alt="" loading="lazy"><span class="t">'+esc(nameOf(u))+'</span>'+(id===me.uid?'<span class="me">你</span>':'')+(ed?'</button>':'</div>')+'</th>';
+    const mine=id===me.uid;t+='<tr'+(mine?' class="mine"':'')+'><th class="nm" scope="row">'+(ed?'<button class="in" data-a="edit" data-u="'+esc(id)+'" title="編輯 '+esc(nameOf(u))+' 的請假">':'<div class="in">')+'<img src="'+esc(avatarUrl(u))+'" alt="" loading="lazy">'+(mine&&ed?'<span class="tw"><span class="t">'+esc(nameOf(u))+'<span class="me">你</span></span><span class="tip">點格子即可請假</span></span>':'<span class="t">'+esc(nameOf(u))+'</span>'+(mine?'<span class="me">你</span>':''))+(ed?'</button>':'</div>')+'</th>';
     const ST=D.map(d=>dayState(id,d));
     D.forEach((d,i)=>{const s=ST[i],x=parse(d),ev=showEv?at[d]:null;let tip=nameOf(u)+" "+md(d)+hn(d);
       if(s){const e=entriesOf(id).find(e=>e.from<=d&&d<=e.to&&(s==="off"?e.kind==="off":true)),l=labelOf(id,e);tip+="："+(s==="off"?"請假":"可能不在")+(l.t?"（"+l.t+"）":"");}
-      const run=s?" lv-"+s+(ST[i-1]!==s?" bs":"")+(ST[i+1]!==s?" be":""):"";
-      t+='<td class="day'+bg(d,x)+run+(x.getDate()===1&&i?" mstart":"")+(d===today?" today":"")+(ed?" ed":"")+'"'+(ed?' data-a="edit" data-u="'+esc(id)+'" data-d="'+esc(d)+'"':'')+' title="'+esc(tip+(ev?"\n揪團："+ev.map(z=>(z.t?z.t+" ":"")+z.title+(z.sure?"":"（勉強）")).join("、")+(s==="off"?"（但這天請假了！）":""):""))+'">'+(ev?'<span class="evd'+(ev.some(z=>z.sure)?"":" mb")+(s==="off"?" cf":"")+'">★</span>':'')+'</td>';});
+      const run=s?" lv-"+s+(ST[i-1]!==s?" bs":"")+(ST[i+1]!==s?" be":""):"";let bt="";
+      if(s&&ST[i-1]!==s){let L=1;while(ST[i+L]===s)L++;if(L>=3){const e=entriesOf(id).find(e=>e.from<=d&&d<=e.to&&e.kind===s),sd=z=>{const q=parse(z);return (q.getMonth()+1)+"/"+q.getDate();};
+        bt='<span class="bt" style="width:calc('+L+'00% - 14px)">'+sd(d)+'–'+sd(D[i+L-1])+(e&&e.label?'　'+esc(e.label):'')+'</span>';}}
+      t+='<td class="day'+bg(d,x)+run+(x.getDate()===1&&i?" mstart":"")+(d===today?" today":"")+(ed?" ed":"")+'"'+(ed?' data-a="edit" data-u="'+esc(id)+'" data-d="'+esc(d)+'"':'')+' title="'+esc(tip+(ev?"\n揪團："+ev.map(z=>(z.t?z.t+" ":"")+z.title+(z.sure?"":"（勉強）")).join("、")+(s==="off"?"（但這天請假了！）":""):""))+'">'+bt+(ev?'<span class="evd'+(ev.some(z=>z.sure)?"":" mb")+(s==="off"?" cf":"")+'">★</span>':'')+'</td>';});
     t+='</tr>';});
   h+=t+'</tbody></table></div>';
-  if(editableIds().length)h+='<p class="hint">點自己那一列的格子，可從那天開始新增請假。</p>';
   h+=upH;
   const og=$("#gw"),sx=og&&!resetScroll?og.scrollLeft:0,sy=og?og.scrollTop:0;resetScroll=false;
   app.innerHTML=h;const ng=$("#gw");if(ng){ng.scrollLeft=sx;ng.scrollTop=sy;}
