@@ -213,32 +213,38 @@ a{color:var(--accent)}
 .lsearch input{border:0;background:transparent;padding:7px 0;flex:1;min-width:0;outline:none;color:var(--ink)}
 .lsearch:focus-within{border-color:var(--accent)}
 .lfilter{margin:0}
-.lsec{margin-bottom:16px}
+.lsec{margin-bottom:14px;min-width:0}
 .lsec[hidden],.lcard[hidden]{display:none}
 .lsech{display:flex;align-items:center;gap:6px;font-size:14px;margin:0 0 8px;color:var(--muted)}
 .lsech .svgi{color:var(--gold)}
-.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.lduo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 16px}
+.lduo .links{grid-template-columns:1fr}
+.lduo .ld{-webkit-line-clamp:1}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .lcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden;min-width:0}
 .lcard:hover{border-color:var(--accent)}
-.lmain{display:grid;gap:3px;padding:9px 11px;color:var(--ink);text-decoration:none;flex:1;align-content:start}
+.lmain{display:block;padding:8px 10px;color:var(--ink);text-decoration:none;flex:1}
 .lmain:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.lhead{display:flex;align-items:flex-start;gap:9px;min-width:0}
-.lfav{position:relative;flex:none;width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--surface);color:var(--muted);overflow:hidden}
-.lfav img{position:absolute;inset:6px;width:16px;height:16px}
-.lname{display:grid;min-width:0;flex:1}
-.lmain .lt{font-weight:700;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
-.lmain .ldom{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lext{flex:none;color:var(--muted);margin-top:2px;opacity:.7}
+.lhead{display:flex;align-items:center;gap:10px;min-width:0}
+.lfav{position:relative;flex:none;width:36px;height:36px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:var(--surface);color:var(--muted);overflow:hidden}
+.lfav img{position:absolute;inset:7px;width:22px;height:22px}
+.lname{display:grid;gap:1px;min-width:0;flex:1}
+.lmain .lt{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+.lmain .ld{font-size:12.5px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.lext{flex:none;align-self:flex-start;color:var(--muted);margin-top:2px;opacity:.7}
 .lcard:hover .lext{opacity:1;color:var(--accent)}
-.lmain .ld{font-size:12.5px;color:var(--muted);line-height:1.45}
-.ltags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px}
 .tag{font-size:11px;padding:0 7px;border-radius:4px;border:1px solid var(--line);background:var(--surface)}
+.lt .tag{font-weight:400;flex:none}
 .tag.wait{border-color:var(--gold);color:var(--gold)}
 .tag.bad{border-color:var(--danger);color:var(--danger)}
-.ltags .by{font-size:10.5px;color:var(--muted);opacity:.75;margin-left:auto}
-.lops{display:flex;flex-wrap:wrap;gap:6px;padding:6px 11px;border-top:1px solid var(--line);background:var(--surface)}
+.lmeta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px;font-size:11px;color:var(--muted)}
+.lmeta .ldom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.lmeta .by{opacity:.8}
+#tools:not(.managing) .lshow .lmeta{display:none}
+.lops{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px;border-top:1px solid var(--line);background:var(--surface)}
 #tools:not(.managing) .lshow .lops{display:none}
 #tools.managing .lshow{outline:1px dashed var(--line);outline-offset:2px}
+#tools.panel,[data-skin="cozy"] #tools.panel{background:none;border:0;box-shadow:none;padding:4px 0 0}
 [data-act="linkManage"][aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .review{padding:12px;border:1px dashed var(--line);border-radius:10px;margin-bottom:14px;display:grid;gap:8px}
 .loadhelp{max-width:560px;margin:24px auto;padding:20px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left}
@@ -989,9 +995,9 @@ function linksPanelHTML(){
   h+='<div class="ltools"><label class="lsearch">'+icon("search",16)+'<input id="lQ" type="search" placeholder="搜尋名稱、網址、描述或分類" aria-label="搜尋工具" autocomplete="off" value="'+esc(linkQuery)+'"></label>'+
     '<div class="chips lfilter">'+cats.map(c=>'<button class="chip" data-lf="'+esc(c)+'" aria-pressed="'+(c===linkFilter)+'">'+esc(c)+'</button>').join("")+'</div></div>';
   const sec=(k,t,cards)=>'<section class="lsec" data-lsec="'+k+'"><h3 class="lsech">'+t+'</h3><div class="links">'+cards+'</div></section>';
-  h+=sec("self","飛地自製",SELF_TOOLS.map(selfCardHTML).join(""));
-  if(pinned.length)h+=sec("pick",icon("pin",15)+' 飛地精選',pinned.map(l=>linkCardHTML(l,"show")).join(""));
-  if(rest.length)h+=sec("all","所有工具",rest.map(l=>linkCardHTML(l,"show")).join(""));
+  h+='<div class="lduo">'+sec("self","飛地自製",SELF_TOOLS.map(selfCardHTML).join(""))+
+    (pinned.length?sec("pick",icon("pin",15)+' 飛地精選',pinned.map(l=>linkCardHTML(l,"show")).join("")):'')+'</div>';
+  if(rest.length)h+=sec("all","探索工具",rest.map(l=>linkCardHTML(l,"show")).join(""));
   h+='<p class="muted lnone" hidden>找不到符合的工具，換個關鍵字或分類試試。</p>';
   return h+'</div>';
 }
@@ -1011,13 +1017,13 @@ function applyLinkFilter(){
   const none=root.querySelector(".lnone");if(none)none.hidden=any||!root.querySelector(".lsec .lcard");
 }
 const linkQ=(...xs)=>esc(xs.filter(Boolean).join(" ").toLowerCase());
-const favHTML=u=>{const d=domainOf(u);return'<span class="lfav" aria-hidden="true">'+icon("globe",16)+(d?'<img class="lfavimg" src="https://icons.duckduckgo.com/ip3/'+encodeURIComponent(d)+'.ico" alt="" loading="lazy" referrerpolicy="no-referrer">':'')+'</span>';};
+const favHTML=u=>{const d=domainOf(u);return'<span class="lfav" aria-hidden="true">'+icon("globe",20)+(d?'<img class="lfavimg" src="https://icons.duckduckgo.com/ip3/'+encodeURIComponent(d)+'.ico" alt="" loading="lazy" referrerpolicy="no-referrer">':'')+'</span>';};
 /* Favicon 載入失敗：拿掉圖片，露出底下的通用圖示 */
 document.addEventListener("error",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("lfavimg"))t.remove();},true);
 function selfCardHTML(t){
   return'<div class="lcard self" data-cat="飛地自製" data-q="'+linkQ(t.title,t.url,t.desc,"飛地自製")+'"><a class="lmain" href="'+esc(t.url)+'">'+
-    '<span class="lhead"><span class="lfav ico-'+esc(t.tone||"sage")+'" aria-hidden="true">'+icon(t.ico||"link",18)+'</span><span class="lname"><span class="lt">'+esc(t.title)+'</span></span></span>'+
-    '<span class="ld">'+esc(t.desc)+'</span></a></div>';
+    '<span class="lhead"><span class="lfav ico-'+esc(t.tone||"sage")+'" aria-hidden="true">'+icon(t.ico||"link",20)+'</span><span class="lname"><span class="lt">'+esc(t.title)+'</span>'+
+    '<span class="ld">'+esc(t.desc)+'</span></span></span></a></div>';
 }
 function linkCardHTML(l,mode){
   const by=l.byName||nameOf(users[l.by]);
@@ -1027,9 +1033,10 @@ function linkCardHTML(l,mode){
   else if(mode==="mine")ops='<button class="btn sm" data-ledit="'+esc(l.id)+'">'+(l.status==="rejected"?'修改後重新投稿':'修改')+'</button><button class="btn sm danger" data-ldel="'+esc(l.id)+'">撤回</button>';
   else if(isOwner)ops='<button class="linkbtn" data-lpin="'+esc(l.id)+'">'+(l.pinned?'取消置頂':'置頂')+'</button><button class="linkbtn" data-ledit="'+esc(l.id)+'">編輯</button><button class="linkbtn" data-ldel="'+esc(l.id)+'">下架</button>';
   return'<div class="lcard'+(mode==="show"?' lshow':'')+'" data-cat="'+esc(l.cat)+'" data-q="'+linkQ(l.title,l.url,l.desc,l.cat)+'"><a class="lmain" href="'+esc(safeUrl(l.url))+'" target="_blank" rel="noopener noreferrer">'+
-    '<span class="lhead">'+favHTML(l.url)+'<span class="lname"><span class="lt">'+esc(l.title)+'</span><span class="ldom">'+esc(domainOf(l.url))+'</span></span><span class="lext" title="另開新分頁">'+icon("ext",14)+'</span></span>'+
+    '<span class="lhead">'+favHTML(l.url)+'<span class="lname"><span class="lt">'+esc(l.title)+'<span class="tag llang">'+esc(l.lang)+'</span>'+st+'</span>'+
     (l.desc?'<span class="ld">'+esc(l.desc)+'</span>':'')+
-    '<span class="ltags"><span class="tag">'+esc(l.cat)+'</span><span class="tag">'+esc(l.lang)+'</span>'+st+'<span class="by">'+esc(by)+' 分享</span></span></a>'+
+    '<span class="lmeta"><span class="ldom">'+esc(domainOf(l.url))+'</span><span class="tag">'+esc(l.cat)+'</span><span class="by">'+esc(by)+' 分享</span></span></span>'+
+    '<span class="lext" title="另開新分頁">'+icon("ext",14)+'</span></span></a>'+
     (ops?'<div class="lops">'+ops+'</div>':'')+'</div>';
 }
 function linkFormHTML(){
