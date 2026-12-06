@@ -26,6 +26,7 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 | `test_survey.py` | 出席調查：填寫與修改、送出回饋、團長未回覆名單、DC 提醒防重複、儲存失敗 |
 | `test_quick_event.py` | 出席調查結果頁：團長把最多人有空的時段直接登記成出團時間 |
 | `test_agenda.py` | 大廳「接下來的冒險」：只列已確定的活動、不重複下一場冒險、大廳精簡 |
+| `test_season_deco.py` | 星芒節裝飾：只在季節主題時出現、問候區高度不變、不擋點擊、交換禮物活動標示、手機與減少動態 |
 | `test_consistency.py` | 同一場揪團在大廳和揪團頁的成團狀態一致 |
 | `test_bis.py` | BiS 完成度計算（含未設定、待強化、開荒裝不算）、全團摘要、手機卡片 |
 | `test_guide_lc.py` | 絕亞生命計數法（來來式）小工具：點名、補位結果、站位圖步驟；不分職能的隊員圖示、絕亞 P3 地板 |
