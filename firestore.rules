@@ -117,12 +117,18 @@ service cloud.firestore {
     function leaderMayUpdate() {
       let caps = resource.data.get('leaders', {}).get(request.auth.uid, {});
       let keys = request.resource.data.diff(resource.data).affectedKeys();
-      return keys.hasOnly(['name', 'slogan', 'intro', 'targets', 'size', 'roles', 'modules'])
-        && (caps.get('info', false) == true || !keys.hasAny(['name', 'slogan', 'intro', 'targets', 'size']))
+      return keys.hasOnly(['name', 'slogan', 'intro', 'targets', 'size', 'roles', 'modules', 'currentGoal', 'leaderNote'])
+        && (caps.get('info', false) == true || !keys.hasAny(['name', 'slogan', 'intro', 'targets', 'size', 'currentGoal', 'leaderNote']))
         && (caps.get('members', false) == true || !keys.hasAny(['roles']))
         && (caps.get('modules', false) == true || !keys.hasAny(['modules']));
     }
 
+    // 團隊備忘錄（可選欄位）：純文字、各 500 字以內
+    function memoOk() {
+      let d = request.resource.data;
+      return (!('currentGoal' in d) || (d.currentGoal is string && d.currentGoal.size() <= 500))
+        && (!('leaderNote' in d) || (d.leaderNote is string && d.leaderNote.size() <= 500));
+    }
     function myMemberDoc(tid) {
       return get(/databases/$(database)/documents/statics/$(tid)/members/$(request.auth.uid)).data;
     }
@@ -209,7 +215,7 @@ service cloud.firestore {
     match /statics/{tid} {
       allow read: if signedIn();
       allow create, delete: if isOwner();
-      allow update: if isOwner() || (signedIn() && leaderMayUpdate());
+      allow update: if (isOwner() || (signedIn() && leaderMayUpdate())) && memoOk();
 
       // 成員：自己只能送出「申請中」或取消／退出；核准、權限、移出由總團長或有成員管理權的團長處理
       match /members/{uid} {

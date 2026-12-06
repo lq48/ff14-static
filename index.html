@@ -208,6 +208,59 @@ a{color:var(--accent)}
 .mrow.jrow{grid-template-columns:minmax(160px,1.2fr) 150px minmax(150px,1.2fr) minmax(120px,1fr) minmax(120px,1fr) auto;align-items:start}
 .mrow.prow{grid-template-columns:minmax(150px,1.3fr) repeat(4,minmax(96px,1fr))}
 .mtable .inner{min-width:900px}
+/* 固定團頁：作戰中心 */
+.tm-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.tm-top .btn{display:inline-flex;align-items:center;gap:5px}
+.tm-hero{margin-bottom:14px}
+.tm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px}
+.tm-meta .targets{margin:0}
+.tm-count{font-size:13.5px;color:var(--muted)}
+.tm-next{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.tm-nx{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;flex:1 1 240px;min-width:0}
+.tm-nx:hover{border-color:var(--accent)}
+.tm-nx>.svgi:first-child{color:var(--accent);flex:none}
+.tm-nx>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;flex:1;min-width:0}
+.tm-nx small{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.tm-nx b{font-size:15px}
+.tm-nx>.svgi:last-child{color:var(--muted);flex:none}
+.tm-memo .phead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tm-memo .phead h2{margin:0}
+.memo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start;margin-top:12px}
+.memo-it{padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--tn) 45%,var(--surface));border:1px solid color-mix(in srgb,var(--tn-ink) 16%,transparent)}
+.memo-peach{--tn:var(--peach);--tn-ink:var(--peach-ink)} .memo-butter{--tn:var(--butter);--tn-ink:var(--butter-ink)}
+.memo-it h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;color:var(--tn-ink)}
+.memo-it .icb{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;flex:none}
+.memo-it p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.65;color:var(--ink)}
+.memo-form{margin-top:10px}
+.memo-lab{display:inline-flex;align-items:center;gap:6px}
+.memo-btns{display:flex;gap:8px}
+.tm-memo-add{margin:-4px 0 12px}
+.tm-prep .mods{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}
+.tm-mod{display:flex;align-items:center;gap:12px;padding:12px 14px;position:relative;text-align:left;font:inherit;cursor:pointer;width:100%}
+[data-skin="cozy"] .tm-mod{padding:12px 14px}
+.tm-mod .icb{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none}
+.tm-mod .mt{display:grid;gap:1px;flex:1;min-width:0}
+.tm-mod .t{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:15.5px}
+.tm-mod .d{font-size:12.5px}
+.tm-mod .go{color:var(--muted);flex:none}
+.tm-mod.wip{opacity:.7}
+.tm-lock{display:inline-flex;color:var(--muted)}
+.tm-flag{font-size:11px;font-weight:600;padding:0 7px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.tm-live{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 陣容卡：職責左上、職業右上，頭像與名字橫排 */
+.tm-roster .slot{align-items:stretch;text-align:left;min-height:0;padding:10px 12px 12px;gap:6px}
+.tm-roster .slot .sl-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:22px}
+.tm-roster .slot .lab{position:static}
+.tm-roster .slot .jb{margin:0;display:inline-flex;align-items:center;gap:3px;min-width:0;text-align:right}
+.tm-roster .slot .sl-who{display:flex;align-items:center;gap:10px;min-width:0}
+.tm-roster .slot img{width:44px;height:44px;margin:0;flex:none}
+.tm-roster .slot .sl-nm{min-width:0}
+.tm-roster .slot .nm{overflow-wrap:anywhere}
+.tm-roster .slot .bio{margin-top:0}
+.tm-roster .slot.empty{align-items:center;justify-content:center;min-height:96px}
+.tm-roster .slot.empty .lab{position:absolute;top:8px;left:12px}
+@media (max-width:480px){.tm-roster .slot img{width:38px;height:38px}.tm-roster .slot .sl-who{gap:8px}}
 .ltools{display:grid;gap:8px;margin:2px 0 14px}
 .lsearch{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:0 12px;color:var(--muted);max-width:420px}
 .lsearch input{border:0;background:transparent;padding:7px 0;flex:1;min-width:0;outline:none;color:var(--ink)}
@@ -401,8 +454,8 @@ a{color:var(--accent)}
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
 import { initAwayMini } from "./away-mini.js?v=gr4";
-import { startIcons, icon } from "./icons.js?v=7";
-import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=7";
+import { startIcons, icon } from "./icons.js?v=8";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=8";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -562,7 +615,7 @@ function syncDiscordInfo(){
 /* ---------- 導覽 ---------- */
 function go(v,tid){
   if(!leaveOk())return;
-  view=v;if(tid!==undefined)curTid=tid;
+  view=v;if(tid!==undefined)curTid=tid;memoEdit=null;memoDraft=null;
   if((v==="team"||v==="mod"||v==="manage")&&curTid)lastTeamSet(curTid);
   if(v!=="mod")bisStop();
   const inTeam=(v==="team"||v==="manage"||v==="mod")&&curTid;
@@ -642,7 +695,7 @@ function jump(id){
 }
 function isTyping(){const a=document.activeElement;return!!a&&$("#view").contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!/checkbox|radio/.test(a.type)));}
 document.addEventListener("focusout",()=>{if(!bisPending)return;setTimeout(()=>{if(bisPending&&!isTyping()&&!(view==="mod"&&bisTab==="settings")){bisPending=false;render();}},80);});
-document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ph&&t.type!=="checkbox")phDraft[t.dataset.ph]=t.value;if(t.id==="lQ"){linkQuery=t.value;applyLinkFilter();}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ph&&t.type!=="checkbox")phDraft[t.dataset.ph]=t.value;if(memoDraft&&(t.id==="memoGoal"||t.id==="memoNote"))memoDraft[t.id==="memoGoal"?"g":"n"]=t.value;if(t.id==="lQ"){linkQuery=t.value;applyLinkFilter();}});
 function renderMe(){
   const inTeam=view==="team"||view==="manage"||view==="mod";
   const st=inTeam?cur():null;
@@ -1637,20 +1690,49 @@ async function createStatic(btn){
   }catch(e){console.error(e);toast("建立失敗：請確認 Firestore 規則已更新");btn.disabled=false;}
 }
 
-/* 固定團頁 */
+/* 固定團頁：團名與進度 → 團隊備忘錄 → 冒險準備（功能入口）→ 陣容 */
+let memoEdit=null,memoDraft=null;
+const memoCanEdit=st=>isOwner||!!capsOf(st).info;
 function teamHTML(st){
   const m=myMember();
-  let h='<div style="margin-bottom:12px"><button class="linkbtn" data-act="lobby">← 回飛地大廳</button></div>'+heroHTML(st);
-  if(canManage(st))h+='<div style="margin:-8px 0 18px"><button class="btn sm" data-act="manage">管理固定團</button></div>';
+  let h='<div class="tm-top"><button class="linkbtn" data-act="lobby">← 回飛地大廳</button>'+
+    (canManage(st)?'<button class="btn sm" data-act="manage">'+icon("gear",15)+' 管理固定團</button>':'')+'</div>'+heroHTML(st);
   if(!isOwner&&!leaderOf(st)&&(!m||m.status!=="active"))return h+joinHTML(m);
-  return h+rosterHTML(st)+modulesHTML(st);
+  return h+teamNextHTML(st)+memoHTML(st)+modulesHTML(st)+rosterHTML(st);
 }
 function heroHTML(st){
-  const t=st.targets||[],ln=leaderNames(st);
-  return'<section class="hero"><h1>'+esc(st.name)+'</h1>'+(st.slogan?'<p class="slogan">'+esc(st.slogan)+'</p>':'')+
-    (ln.length?'<p class="small muted" style="margin:6px 0 0">團長：'+esc(ln.join("、"))+'</p>':'')+
-    (st.intro?'<p class="intro">'+esc(st.intro)+'</p>':'')+
-    (t.length?'<div class="targets">'+t.map(x=>'<span class="target'+(x.main?' main':'')+(x.done?' cleared':'')+'"'+(x.main?' title="主要目標"':'')+'>'+(x.done?'✓ ':'')+esc(x.n)+'</span>').join("")+'</div>':'')+'</section>';
+  const t=st.targets||[],ln=leaderNames(st),roles=st.roles||{},act=activeIds(st.id);
+  const main=slotsOf(st).filter(s=>roles[s.k]&&act.includes(roles[s.k])).length,bench=Math.max(0,act.length-main);
+  const meta=[act.length?main+' 位正選'+(bench?'・'+bench+' 位替補':''):'',ln.length?'團長：'+ln.join("、"):''].filter(Boolean);
+  return'<section class="hero tm-hero"><h1>'+esc(st.name)+'</h1>'+(st.slogan?'<p class="slogan">'+esc(st.slogan)+'</p>':'')+
+    ((t.length||meta.length)?'<div class="tm-meta">'+(t.length?'<span class="targets">'+t.map(x=>'<span class="target'+(x.main?' main':'')+(x.done?' cleared':'')+'"'+(x.main?' title="主要目標"':'')+'>'+(x.done?'✓ ':'')+esc(x.n)+'</span>').join("")+'</span>':'')+
+      (meta.length?'<span class="tm-count">'+esc(meta.join("　"))+'</span>':'')+'</div>':'')+
+    (st.intro?'<p class="intro">'+esc(st.intro)+'</p>':'')+'</section>';
+}
+/* 下次團練、進行中的出席調查：只用調查上已連結的固定團（sv.tid），不依名稱猜 */
+function teamNextHTML(st){
+  const nx=svUpcoming(true).find(x=>x.sv.tid===st.id),sv=teamSurvey(st.id);
+  if(!nx&&!sv)return"";
+  return'<div class="tm-next">'+
+    (nx?'<a class="tm-nx" href="schedule.html?s='+encodeURIComponent(nx.sv.id)+'">'+icon("clock",16)+'<span><small>下次團練</small><b>'+esc(mdw(nx.d)+" "+slotHM(nx.a))+'</b>'+(nx.e.label?'<span class="muted">'+esc(nx.e.label)+'</span>':'')+'</span></a>':'')+
+    (sv?'<a class="tm-nx" href="schedule.html?s='+encodeURIComponent(sv.id)+'">'+icon("check",16)+'<span><small>出席調查進行中</small><b>'+esc(sv.title||"出席時間調查")+'</b></span>'+icon("right",16)+'</a>':'')+'</div>';
+}
+/* 團隊備忘錄：目前目標＋團長公告（statics 的 currentGoal、leaderNote，可選欄位）
+   寫入權限由 firestore.rules 限制（總團長、或有「團隊資料」權限的團長），按鈕只是介面 */
+function memoHTML(st){
+  const can=memoCanEdit(st),g=st.currentGoal||"",n=st.leaderNote||"";
+  if(can&&memoEdit===st.id){
+    if(!memoDraft)memoDraft={g,n};
+    return'<section class="panel tm-memo" aria-labelledby="memoH"><div class="phead"><h2 id="memoH" data-ico="1">團隊備忘錄</h2></div><div class="form memo-form">'+
+      '<label><span class="memo-lab">'+icon("target",16)+' 目前目標</span><textarea id="memoGoal" rows="3" maxlength="500" placeholder="例如：完成剩餘場次、熟悉替換後的職責配置">'+esc(memoDraft.g)+'</textarea></label>'+
+      '<label><span class="memo-lab">'+icon("event",16)+' 團長公告</span><textarea id="memoNote" rows="3" maxlength="500" placeholder="例如：下次練習前請複習攻略，並備妥食物與爆發藥">'+esc(memoDraft.n)+'</textarea></label>'+
+      '<div class="memo-btns"><button class="btn primary" data-act="memoSave">儲存</button><button class="btn" data-act="memoCancel">取消</button></div></div></section>';
+  }
+  if(!g&&!n)return can?'<div class="tm-memo-add"><button class="linkbtn" data-act="memoEdit">＋ 新增團隊備忘錄</button></div>':'';
+  const item=(ic,tone,lab,txt)=>'<div class="memo-it memo-'+tone+'"><h3>'+icb(ic,tone)+lab+'</h3><p>'+esc(txt)+'</p></div>';
+  return'<section class="panel tm-memo" aria-labelledby="memoH"><div class="phead"><h2 id="memoH" data-ico="1">團隊備忘錄</h2>'+
+    (can?'<button class="btn sm" data-act="memoEdit">編輯</button>':'')+'</div><div class="memo-grid">'+
+    (g?item("target","peach","目前目標",g):'')+(n?item("event","butter","團長公告",n):'')+'</div></section>';
 }
 function joinHTML(m){
   if(m&&m.status==="pending")return'<div class="panel"><h2>已送出加入申請</h2><p class="muted">等待團長核准，核准後這裡會自動顯示完整內容。</p><button class="btn sm" data-act="withdraw">取消申請</button></div>';
@@ -1661,9 +1743,12 @@ function cardHTML(slot,uid){
   if(!u)return'<div class="slot r-'+slot.r+' empty'+pk+'" data-slotpick="'+esc(slot.k)+'" role="button" tabindex="0"><span class="lab">'+slot.k+'</span>尚未分配</div>';
   const also=alsoOf(curTid,uid).filter(k=>k!==slot.k);
   const tj=teamJob(curTid,uid),j=JOB[tj],alts=teamAlts(curTid,uid).filter(k=>JOB[k]);
-  return'<div class="slot r-'+slot.r+pk+'" data-slotpick="'+esc(slot.k)+'" role="button" tabindex="0" title="點一下看誰能補 '+slot.k+'"><span class="lab">'+slot.k+'</span><img src="'+esc(avatarUrl(u))+'" alt="" loading="lazy">'+
-    '<div class="nm">'+esc(nameOf(u))+'</div>'+phTag(u)+'<div class="ch">'+esc([u.charName,u.server].filter(Boolean).join(" @ "))+'</div>'+
-    (j?'<div class="jb">'+jobIcon(j.k)+esc(j.n)+'</div>':'')+(alts.length?'<div class="alts">備用：'+esc(alts.map(jobLabel).join("、"))+'</div>':'')+
+  /* 遊戲角色名稱和暱稱一樣就只寫伺服器 */
+  const nm=nameOf(u),ch=u.charName&&u.charName!==nm?[u.charName,u.server].filter(Boolean).join(" @ "):(u.server||"");
+  return'<div class="slot r-'+slot.r+pk+'" data-slotpick="'+esc(slot.k)+'" role="button" tabindex="0" title="點一下看誰能補 '+slot.k+'">'+
+    '<div class="sl-top"><span class="lab">'+slot.k+'</span>'+(j?'<span class="jb">'+jobIcon(j.k)+esc(j.n)+'</span>':'')+'</div>'+
+    '<div class="sl-who"><img src="'+esc(avatarUrl(u))+'" alt="" loading="lazy"><div class="sl-nm"><div class="nm">'+esc(nm)+phTag(u)+'</div>'+(ch?'<div class="ch">'+esc(ch)+'</div>':'')+'</div></div>'+
+    (alts.length?'<div class="alts">備用：'+esc(alts.map(jobLabel).join("、"))+'</div>':'')+
     (also.length?'<div class="alts">也可打 '+esc(also.join("、"))+'</div>':'')+
     (u.bio?'<div class="bio">「'+esc(u.bio)+'」</div>':'')+'</div>';
 }
@@ -1678,17 +1763,22 @@ function rosterHTML(st){
       (cands.length?'也可打：'+cands.map(id=>{const j=JOB[teamJob(st.id,id)];return esc(nameOf(users[id]))+'（'+(slotOf(id)?'正選 '+slotOf(id):'替補')+(j?'・'+esc(j.n):'')+'）';}).join("、"):'<span class="muted">目前沒有人標示也可以打這個位置</span>')+
       ' <button class="linkbtn" data-slotpick="'+esc(slotPick)+'">關閉</button></div>';
   }
-  return'<div class="panel"><h2>陣容</h2><div class="roster">'+slotsOf(st).map(s=>cardHTML(s,roles[s.k])).join("")+'</div>'+pick+
+  return'<div class="panel tm-roster"><h2>團隊陣容</h2><div class="roster">'+slotsOf(st).map(s=>cardHTML(s,roles[s.k])).join("")+'</div>'+pick+
     (rest.length?'<h3>替補成員（'+rest.length+'）</h3><div class="others">'+rest.map(id=>{const u=users[id];const j=JOB[teamJob(st.id,id)];const cv=alsoOf(st.id,id).join("、");return'<div class="person"><img src="'+esc(avatarUrl(u))+'" alt=""><span>'+esc(nameOf(u))+'</span>'+phTag(u)+(j?'<span class="jb '+j.r+'">'+jobIcon(j.k,16)+esc(j.n)+'</span>':'')+(cv?'<span class="small muted">也可打 '+esc(cv)+'</span>':'')+'</div>';}).join("")+'</div>':'')+'</div>';
 }
+/* 冒險準備：名稱和導覽列一致；只有團長看得到的加小鎖頭，建置中的降低存在感 */
+const MOD_UI={guide:["攻略整理","book","butter","機制解法與站位分配"],bis:["裝備進度","sword","peach","BiS 需求與取得進度"],mit:["減傷軸","shield","sky","團隊減傷技能分配"],review:["復盤紀錄","note","sky","每次開荒的進度與檢討"]};
 function modulesHTML(st){
   const mods=st.modules||{};const vis=MODULES.filter(x=>canSee(x.k));const mgr=isOwner||capsOf(st).modules;
-  return'<div class="panel"><h2>功能</h2><div class="mods">'+
-    '<a class="mod" href="schedule.html"><span class="t">出席時間調查</span><span class="d">填寫可以出團的時段</span><span class="badge open">使用中</span></a>'+
-    vis.map(x=>{const s=mods[x.k]||"owner";return'<button class="mod" data-mod="'+esc(x.k)+'"><span class="t">'+x.n+'</span><span class="d">'+x.d+'</span>'+
-      (x.k==="bis"||x.k==="mit"||x.k==="guide"?(mgr?'<span class="badge'+(s==="all"?' open':'')+'">'+MOD_STATUS[s]+'可見</span>':'<span class="badge open">使用中</span>'):
-       mgr?'<span class="badge'+(s==="all"?' open':'')+'">'+MOD_STATUS[s]+'可見・建置中</span>':'<span class="badge">建置中</span>')+'</button>';}).join("")+
-    '</div>'+(!mgr&&!vis.length?'<p class="muted small" style="margin:12px 0 0">更多功能準備中，敬請期待。</p>':'')+'</div>';
+  const sv=teamSurvey(st.id);
+  const card=(tag,attr,ic,tone,t,d,extra,cls)=>'<'+tag+' class="mod tm-mod'+(cls||'')+'" '+attr+'>'+icb(ic,tone)+'<span class="mt"><span class="t">'+t+'</span><span class="d">'+d+'</span></span>'+(extra||'')+'<span class="go" aria-hidden="true">'+icon("right",16)+'</span></'+tag+'>';
+  return'<section class="panel tm-prep" aria-labelledby="prepH"><h2 id="prepH" data-ico="1">冒險準備</h2><div class="mods">'+
+    card("a",'href="'+(sv?'schedule.html?s='+encodeURIComponent(sv.id):'schedule.html')+'"',"cal","sage","出席調查",sv?'進行中：'+esc(sv.title||"出席時間調查"):'安排下一次團練',sv?'<span class="tm-live" aria-label="進行中"></span>':'')+
+    vis.map(x=>{const s=mods[x.k]||"owner",u=MOD_UI[x.k]||[x.n,"note","sky",x.d],wip=!["bis","mit","guide"].includes(x.k);
+      const lock=mgr&&s==="owner"?'<span class="tm-lock" title="目前只有團長看得到，可在管理固定團的「功能開放」調整">'+icon("lock",13)+'<span class="sr">只有團長可見</span></span>':'';
+      const note=mgr&&s==="selected"?'<span class="tm-flag">指定成員</span>':'';
+      return card("button",'data-mod="'+esc(x.k)+'"',u[1],u[2],esc(u[0])+lock+note+(wip?'<span class="tm-flag">建置中</span>':''),esc(u[3]),'',wip?' wip':'');}).join("")+
+    '</div>'+(!mgr&&!vis.length?'<p class="muted small" style="margin:12px 0 0">更多功能準備中，敬請期待。</p>':'')+'</section>';
 }
 
 /* 管理 */
@@ -1877,6 +1967,16 @@ document.addEventListener("click",async e=>{
         const send=d.welcome;phDraft={did:"",nick:"",job:"",charName:"",server:"",welcome:false};
         toast((users[uid]&&!users[uid].placeholder?"他已經有靈魂水晶，已直接加入：":"已代建並加入：")+d.nick.trim());
         if(send){users[uid]=users[uid]||{dc:did,nick:d.nick.trim(),job:d.job};welcome(uid);}
+        return;
+      }
+      if(a==="memoEdit"){if(!memoCanEdit(cur()))return;memoEdit=curTid;memoDraft=null;render();setTimeout(()=>{const x=$("#memoGoal");if(x)x.focus();},0);return;}
+      if(a==="memoCancel"){memoEdit=null;memoDraft=null;formDirty=false;render();return;}
+      if(a==="memoSave"){
+        const st=cur();if(!st||!memoCanEdit(st))return;
+        const g=($("#memoGoal").value||"").trim().slice(0,500),n=($("#memoNote").value||"").trim().slice(0,500);
+        act.disabled=true;
+        try{await updateDoc(doc(db,"statics",curTid),{currentGoal:g,leaderNote:n});memoEdit=null;memoDraft=null;formDirty=false;toast("已儲存團隊備忘錄");render();}
+        catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"沒有權限修改備忘錄（請確認規則已更新）":"儲存失敗");act.disabled=false;}
         return;
       }
       if(a==="tgtAdd"){tgtDraft.push({n:"",t:"savage"});$("#tgtList").innerHTML=tgtListHTML();return;}
