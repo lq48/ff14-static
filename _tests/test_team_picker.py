@@ -18,7 +18,7 @@ async def m():
                 d=await p.evaluate("""(()=>{const o={};let g='';document.querySelectorAll('#sbDrop-team a').forEach(a=>{if(a.classList.contains('g')){g=a.textContent;o[g]=[];}else if(a.classList.contains('s'))o[g].push(a.textContent);});return o})()""");print(" ",d)
                 ok(list(d)==["週三零式團","絕伊甸挑戰團","休閒挖寶團"] or len(d)==3,"下拉列出我所屬的 3 個固定團")
                 ok("裝備進度" in d.get("週三零式團",[]) and not any("裝備進度" in v for k,v in d.items() if k!="週三零式團"),"依權限：只有開放 BiS 的團有「裝備進度」")
-                ok(sum("攻略與減傷" in v for v in d.values())==2 and "攻略與減傷" not in d.get("休閒挖寶團",[]),"依權限：2 團有「攻略與減傷」")
+                ok(sum("減傷軸" in v for v in d.values())==2 and "減傷軸" not in d.get("休閒挖寶團",[]),"依權限：2 團有「減傷軸」")
                 await p.click('#sbDrop-team a.g:has-text("休閒挖寶團")');await p.wait_for_timeout(300)
                 ok("team=s3" in p.url and await p.evaluate("localStorage.lastTeam")=="s3","選了「休閒挖寶團」就打開那一團並記住")
                 await p.click('.sb-nav [data-navk="lobby"]');await p.wait_for_timeout(300)
