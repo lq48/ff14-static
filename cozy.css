@@ -424,6 +424,51 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 @media (pointer:coarse){.ag-awayl a{min-height:32px}}
 .ag-foot{margin:12px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
 @media (max-width:480px){.ag-day{grid-template-columns:52px 1fr;gap:8px}.ag-day.quiet{grid-template-columns:auto 1fr}.ag-n{min-width:0;flex-basis:100%}}
+/* 已定案活動的統一排列：日期｜時間、名稱、標籤｜參加狀態與入口（下一場同樣排列，用背景與字級強調） */
+#agenda .ag-day{grid-template-columns:76px 1fr;gap:0;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+#agenda .ag-day:first-child,#agenda .ag-day.ag-next+.ag-day{border-top:0}
+#agenda .ag-date{padding:10px 12px 10px 4px;border-right:1px solid var(--line);align-self:stretch}
+#agenda .ag-date b{font-size:18px;font-weight:800}
+#agenda .ag-items{gap:0}
+#agenda .ag{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-height:52px;padding:8px 6px 8px 16px;border-radius:var(--r-md);background:transparent;box-shadow:none}
+#agenda .ag:hover{background:var(--surface2)}
+#agenda .ag.mine{box-shadow:none}
+.ag-mid{display:grid;gap:2px;flex:1;min-width:0}
+#agenda .ag-t{font-size:15px;font-weight:700}
+#agenda .ag-n{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;font-size:15px}
+.ag-title{min-width:0;overflow-wrap:anywhere}
+.ag-kind{display:inline-flex;align-items:center;padding:1px 9px;border-radius:var(--r-pill);background:var(--butter);color:var(--butter-ink);font-size:12px;font-weight:700;white-space:nowrap}
+.ag-side{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+#agenda .ag-side .ag-me{margin-left:0}
+.ag-go{font-size:20px;line-height:1;color:var(--muted);padding:0 4px}
+/* 下一場 */
+#agenda .ag-day.ag-next{display:block;padding:2px 0 8px}
+.ag-nextcard{display:grid;grid-template-columns:76px 1fr auto;grid-template-areas:"badge badge me" "date mid side";align-items:center;gap:8px 0;padding:12px 16px 14px 14px;border-radius:var(--r-lg,18px);background:color-mix(in srgb,var(--sage) 70%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sage-ink) 28%,transparent)}
+.nx-badge{grid-area:badge;justify-self:start;display:inline-flex;align-items:center;padding:3px 12px;border-radius:var(--r-pill);background:var(--sage-ink);color:var(--surface);font-size:13px;font-weight:700}
+.ag-nextcard>.ag-me{grid-area:me;justify-self:end;margin:0}
+.nx-date{grid-area:date;display:flex;flex-direction:column;line-height:1.2;padding:2px 12px 2px 4px;border-right:1px solid color-mix(in srgb,var(--sage-ink) 25%,transparent);align-self:stretch;justify-content:center}
+.nx-date b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.nx-date span{font-size:13px;color:var(--muted)}
+.nx-mid{grid-area:mid;display:grid;gap:6px;min-width:0;padding-left:16px}
+.nx-mid .ag-t{font-size:clamp(19px,3.4vw,24px);font-weight:800;line-height:1.2}
+.nx-mid .ag-n{font-size:16px;font-weight:700}
+.nx-mid .next-meta{margin:0}
+.nx-side{grid-area:side;display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding-left:12px}
+.nx-count{font-size:13px;color:var(--muted);font-weight:600}
+.nx-links{display:flex;gap:10px;font-size:12.5px}
+.nx-links a{color:var(--muted)}
+.nx-links a:hover{color:var(--ink)}
+@media (max-width:560px){
+  #agenda .ag-day{grid-template-columns:58px 1fr}
+  #agenda .ag-date{padding:8px 8px 8px 2px}
+  #agenda .ag{padding:8px 2px 8px 10px;align-items:flex-start;flex-wrap:wrap}
+  .ag-side{margin-left:auto}
+  .ag-nextcard{grid-template-columns:58px 1fr auto;grid-template-areas:"badge badge me" "date mid mid" "side side side";padding:12px}
+  #agenda .ag-side .ag-me{font-size:11.5px;padding:1px 7px}
+  .nx-date b{font-size:22px}
+  .nx-mid{padding-left:10px}
+  .nx-side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:6px 0 0;border-top:1px dashed color-mix(in srgb,var(--sage-ink) 25%,transparent)}
+}
 /* BiS 完成度：完成（綠）、待強化（黃）、尚缺（桃）、未設定（底色） */
 .bbar{display:flex;height:10px;border-radius:var(--r-pill);background:var(--surface2);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
 .bbar i{display:block;height:100%}.bbar .b-done{background:var(--heal)}.bbar .b-part{background:var(--maybe,#C4862A)}.bbar .b-need{background:var(--peach)}

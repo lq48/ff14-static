@@ -5,12 +5,12 @@ async def m():
     ctx,p,errs,calls=await open_page(b,"index.html?mock=member");await p.wait_for_timeout(500)
     t=await p.inner_text("#agendaBody");nx=" ".join((await p.inner_text("#agendaBody .ag-next")).split());print("  ---\n"+t[:900]+"\n  ---")
     ok("下一場" in nx and "絕伊甸 練習" in nx and "明天" in nx and t.count("絕伊甸 練習")==1,"下一場（依時間最早、和我有關）在同一個列表裡用醒目卡片顯示，不重複")
-    ok("你勉強可以" in nx and "2 人確定參加" in nx and "M6S 開荒" in t and t.index("絕伊甸 練習")<t.index("M6S 開荒"),"揪團比固定團早就排前面（不再固定團優先），卡片保留報名狀態")
+    ok("你勉強可以" in nx and "2 人參加" in nx and "M6S 開荒" in t and t.index("絕伊甸 練習")<t.index("M6S 開荒"),"揪團比固定團早就排前面（不再固定團優先），卡片保留報名狀態")
     ok(await p.evaluate("document.querySelector('#agendaBody .ag-next')===document.querySelector('#agendaBody .ag-day:has(.ag.mine), #agendaBody .ag-next')"),"下一場是列表中第一個和我有關的活動")
     order=await p.evaluate("['agenda','todoH','teams'].map(id=>document.getElementById(id).getBoundingClientRect().top)");ok(order==sorted(order) and await p.evaluate("document.getElementById('agenda').previousElementSibling.classList.contains('hero')"),"順序：問候 → 接下來的冒險 → 待辦 → 固定團")
-    gl=await p.inner_text("#greetLine");ok("絕伊甸 練習" in gl and "明天" in gl and "請假" not in gl,"問候語寫我的下一場，不放別人的請假："+gl)
+    gl=await p.inner_text("#greetLine");ok("明天" in gl and "絕伊甸 練習" not in gl and "請假" not in gl and "21:00" not in gl,"問候語是簡短摘要，不重複日期時間與名稱："+gl)
     ok("週三零式團" in t and "M6S 複習" in t and "20:30–23:00" in t,"固定團既定活動顯示團名（來自調查連結的固定團）與時間")
-    ok("揪團" in t and "絕伊甸 練習" in t,"顯示已定案揪團")
+    ok("高難本" in t and "絕伊甸 練習" in t,"顯示已定案揪團（性質標籤與名稱並排）")
     ok("絕伊甸挑戰團" in t and "P5 練習" in t and "21:00–23:00" in t,"不是我的固定團也看得到（全飛地）")
     marks=await p.evaluate("Object.fromEntries([...document.querySelectorAll('#agendaBody .ag')].map(a=>[a.querySelector('.ag-n').firstChild.textContent,(a.querySelector('.ag-me')||{}).textContent||'']))");print(" ",marks)
     ok(marks.get("M6S 複習＋M7S 看機制")=="✓ 你的團" and marks.get("P5 練習")=="","自己的團有記號，別團沒有")
@@ -23,6 +23,17 @@ async def m():
     ok("候選日期：" in pl and "時間調查中" in pl and "等待定案" in pl and not re.search(r"\d{1,2}:\d{2}(?! 截止)",pl),"只寫候選日期與調查狀態（截止時間除外不寫時間），不把候選時間寫成正式時間")
     ok("你已填寫" in pl or "你還沒填寫" in pl,"顯示我的回覆狀態")
     hrefs=await p.evaluate("[...document.querySelectorAll('.ag-plan a')].map(a=>a.getAttribute('href'))");ok(hrefs and all(h.startswith("events.html?e=") for h in hrefs),"每項都能查看活動")
+    # 名稱結尾和活動日期相同的後綴只在大廳省略（不改資料）；日期不同或星期不符就保留
+    import datetime;FS0="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
+    e1=await p.evaluate("async u=>{const f=await import(u);const s=(await f.getDoc(f.doc(null,'events','e1'))).data();return s.slots.find(x=>x.id===s.fixed).d;}",FS0)
+    dt=datetime.date.fromisoformat(e1);wk="一二三四五六日"[dt.weekday()];wrong="一二三四五六日"[(dt.weekday()+1)%7]
+    for t,exp,why in [(f"絕伊甸 練習 {dt.month}/{dt.day}（{wk}）","絕伊甸 練習","相同日期後綴省略"),(f"絕伊甸 練習 {dt.month}/{dt.day}（{wrong}）",f"絕伊甸 練習 {dt.month}/{dt.day}（{wrong}）","星期不符就保留"),(f"{dt.month}/{dt.day}",f"{dt.month}/{dt.day}","只有日期時保留原名")]:
+      await p.evaluate("async a=>{const f=await import(a[0]);await f.updateDoc(f.doc(null,'events','e1'),{title:a[1]});}",[FS0,t]);await p.wait_for_timeout(250)
+      shown=await p.evaluate("[...document.querySelectorAll('#agendaBody .ag-title')].map(x=>x.textContent)")
+      ok(exp in shown,f"名稱：{why}（{t} → {shown[0] if shown else ''}）")
+    await p.evaluate("async a=>{const f=await import(a);await f.updateDoc(f.doc(null,'events','e1'),{title:'絕伊甸 練習'});}",FS0);await p.wait_for_timeout(200)
+    nxh=await p.evaluate("document.querySelector('.ag-nextcard').getBoundingClientRect().height");ok(nxh<150,f"下一場卡片不佔太高（{nxh:.0f}px）")
+    ok("揪團" not in await p.inner_text("#agendaBody .agenda"),"揪團來源標籤省略，只留性質標籤")
     # 填完問卷：待辦消失，但仍在籌備中；定案後移到上面的列表
     FS="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"
     await p.evaluate("async u=>{const f=await import(u);await f.setDoc(f.doc(null,'events','e2','rsvp','u1'),{go:'y',slots:{"+'"'+"x"+'"'+":'y'}});}",FS)

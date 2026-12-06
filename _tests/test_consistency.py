@@ -27,7 +27,7 @@ async def m():
         print(f"  {eid}: 揪團頁={pills}")
     await p.goto("http://localhost:8765/index.html?mock=nosurvey");await p.wait_for_timeout(1200)
     next_=" ".join((await p.inner_text("#agendaBody")).split())
-    ok("2 人確定參加" in next_,"下一場冒險：只勾「想參加」沒勾時間的人不算確定（2 人）："+next_[:60])
+    ok("2 人參加" in next_,"下一場冒險：只勾「想參加」沒勾時間的人不算確定（2 人）："+next_[:60])
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]))
     await b.close();print(RES)
 asyncio.run(m())
