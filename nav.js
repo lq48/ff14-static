@@ -1,13 +1,13 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=6";
+     import { mountNav } from "./nav.js?v=7";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
    這個模組只負責顯示與登出，不會讀寫 Firestore。
    ===================================================================== */
-import { icon } from "./icons.js?v=6";
+import { icon } from "./icons.js?v=7";
 import { OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 const FB_AUTH="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"; // 只有傳入 auth 的頁面才會載入
 
