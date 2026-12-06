@@ -363,6 +363,19 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .ag-me.soft{background:var(--surface);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .teams-other{margin-top:12px}
 #agenda .agenda{gap:0}
+/* 籌備中的冒險：暖金色虛線框，和已定案的活動分開；只寫候選日期 */
+.ag-plan{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.ag-plan-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 8px;font-size:15px;font-weight:700;color:var(--butter-ink)}
+.ag-plan-h span{font-size:12.5px;font-weight:500;color:var(--muted)}
+.ag-plan-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ag-p{display:grid;gap:3px;padding:9px 12px;border-radius:var(--r-md);border:1.5px dashed color-mix(in srgb,var(--butter-ink) 45%,transparent);background:color-mix(in srgb,var(--butter) 35%,transparent);color:var(--ink);text-decoration:none;font-size:14px}
+.ag-p:hover{background:color-mix(in srgb,var(--butter) 60%,transparent)}
+.ag-pn{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ag-pn small{font-size:12.5px;color:var(--muted)}
+.ag-pd{font-size:13px;color:var(--muted)}
+.ag-ps{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.ag-ps .stp{font-size:12px}
+.stp.plan{background:var(--butter);color:var(--butter-ink)}
+.ag-pgo{margin-left:auto;font-size:13px;font-weight:700;color:var(--butter-ink);white-space:nowrap}
 /* 接下來的冒險裡的「下一場」：同一個列表中的醒目卡片 */
 .ag-day.ag-next{display:block;padding:4px 0 10px}
 .ag-day.ag-next+.ag-day{border-top:0}

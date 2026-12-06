@@ -19,7 +19,7 @@ async def m():
     await p.goto("http://localhost:8765/index.html?mock=member");await p.wait_for_timeout(1200)
     # 大廳不再列出還在調查的揪團（成團狀態只在揪團頁算），已定案的才放進「下一場冒險／接下來的冒險」
     ok(not await p.evaluate("!!document.querySelector('#events')"),"大廳沒有獨立的揪團列表")
-    lob=" ".join((await p.inner_text("#agendaBody")).split())
+    lob=" ".join((await p.inner_text("#agendaBody .agenda")).split())
     ok("絕伊甸 練習" in lob and "職能測試團" not in lob and "勉強成團" not in lob,"大廳只顯示已定案的揪團")
     for eid in ["e3","e4"]:
         await p.goto(f"http://localhost:8765/events.html?mock=member&e={eid}");await p.wait_for_timeout(900)
