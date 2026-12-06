@@ -245,6 +245,58 @@ a{color:var(--accent)}
 #tools:not(.managing) .lshow .lops{display:none}
 #tools.managing .lshow{outline:1px dashed var(--line);outline-offset:2px}
 #tools.panel,[data-skin="cozy"] #tools.panel{background:none;border:0;box-shadow:none;padding:4px 0 0}
+.lgo,.self .lext{display:none}
+/* 桌面版：特色自製卡片、精選橫向卡片、探索工具直式卡片（手機維持原樣） */
+@media (min-width:720px){
+  #tools .lduo{display:block}
+  #tools .lsec{margin-bottom:30px}
+  #tools .lsech{font-size:15.5px;font-weight:600;color:var(--ink);gap:8px;margin-bottom:14px}
+  #tools .lsech::after{content:"";flex:1;height:1px;background:var(--line);margin-left:6px}
+  #tools .lsec .lcard{border:1px solid var(--line);background:var(--surface);border-radius:16px;box-shadow:none;transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease}
+  #tools .lsec .lcard:hover{transform:translateY(-2px);box-shadow:var(--shadow);background:color-mix(in srgb,var(--surface) 88%,#fff);border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}
+  #tools .lext{opacity:.6}
+  #tools .lsec .lcard .lfav:not([class*="ico-"]){background:var(--surface2)}
+  /* 飛地自製 */
+  #tools [data-lsec=self] .links{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  #tools .lcard.self{border-radius:20px}
+  #tools .tone-sage{--tn:var(--sage);--tn-ink:var(--sage-ink)}
+  #tools .tone-butter{--tn:var(--butter);--tn-ink:var(--butter-ink)}
+  #tools .tone-peach{--tn:var(--peach);--tn-ink:var(--peach-ink)}
+  #tools .tone-sky{--tn:var(--sky);--tn-ink:var(--sky-ink)}
+  #tools .lsec .lcard.self{background:color-mix(in srgb,var(--tn) 80%,var(--surface));border-color:color-mix(in srgb,var(--tn-ink) 20%,transparent)}
+  #tools .lsec .lcard.self:hover{background:color-mix(in srgb,var(--tn) 65%,var(--surface))}
+  #tools .self .lmain{position:relative;padding:26px 28px 24px}
+  #tools .self .lhead{flex-direction:column;align-items:flex-start;gap:20px}
+  #tools .self .lfav{width:60px;height:60px;border-radius:16px;background:var(--tn-ink);color:var(--surface)}
+  #tools .self .lfav .svgi{width:28px;height:28px}
+  #tools .self .lname{gap:8px}
+  #tools .self .lt{font-size:21px;letter-spacing:.02em}
+  #tools .self .ld{font-size:14.5px;-webkit-line-clamp:2;color:color-mix(in srgb,var(--ink) 70%,var(--tn-ink))}
+  #tools .self .lgo{display:block;margin-top:6px;font-size:14px;color:var(--tn-ink);font-weight:600}
+  #tools .self .lext{display:block;position:absolute;top:26px;right:26px;color:var(--tn-ink)}
+  /* 飛地精選 */
+  #tools [data-lsec=pick] .links{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  #tools [data-lsec=pick] .lmain{padding:16px 20px}
+  #tools [data-lsec=pick] .lhead{gap:16px}
+  #tools [data-lsec=pick] .lfav{width:48px;height:48px;border-radius:50%}
+  #tools [data-lsec=pick] .lfav img{inset:10px;width:28px;height:28px}
+  #tools [data-lsec=pick] .lt{font-size:16.5px;font-weight:600}
+  #tools [data-lsec=pick] .ld{font-size:13.5px;margin-top:2px}
+  /* 探索工具 */
+  #tools [data-lsec=all] .links{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  #tools [data-lsec=all] .lmain{position:relative;padding:20px 22px 18px}
+  #tools [data-lsec=all] .lhead{flex-direction:column;align-items:flex-start;gap:14px}
+  #tools [data-lsec=all] .lfav{width:40px;height:40px;border-radius:50%}
+  #tools [data-lsec=all] .lfav img{inset:8px;width:24px;height:24px}
+  #tools [data-lsec=all] .lname{gap:6px;width:100%}
+  #tools [data-lsec=all] .lt{display:contents;font-size:16.5px;font-weight:600}
+  #tools [data-lsec=all] .ld{font-size:13.5px;min-height:2.8em}
+  #tools [data-lsec=all] .llang{order:3;border:0;background:none;padding:0;font-size:12px;color:var(--muted)}
+  #tools [data-lsec=all] .lmeta{order:4}
+  #tools [data-lsec=all] .lext{position:absolute;top:20px;right:20px;margin:0}
+}
+@media (min-width:1500px){#tools [data-lsec=all] .links{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){#tools .lsec .lcard:hover{transform:none}}
 [data-act="linkManage"][aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
 .review{padding:12px;border:1px dashed var(--line);border-radius:10px;margin-bottom:14px;display:grid;gap:8px}
 .loadhelp{max-width:560px;margin:24px auto;padding:20px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left}
@@ -349,8 +401,8 @@ a{color:var(--accent)}
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
 import { initAwayMini } from "./away-mini.js?v=gr4";
-import { startIcons, icon } from "./icons.js?v=6";
-import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=6";
+import { startIcons, icon } from "./icons.js?v=7";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=7";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -1021,9 +1073,10 @@ const favHTML=u=>{const d=domainOf(u);return'<span class="lfav" aria-hidden="tru
 /* Favicon 載入失敗：拿掉圖片，露出底下的通用圖示 */
 document.addEventListener("error",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("lfavimg"))t.remove();},true);
 function selfCardHTML(t){
-  return'<div class="lcard self" data-cat="飛地自製" data-q="'+linkQ(t.title,t.url,t.desc,"飛地自製")+'"><a class="lmain" href="'+esc(t.url)+'">'+
-    '<span class="lhead"><span class="lfav ico-'+esc(t.tone||"sage")+'" aria-hidden="true">'+icon(t.ico||"link",20)+'</span><span class="lname"><span class="lt">'+esc(t.title)+'</span>'+
-    '<span class="ld">'+esc(t.desc)+'</span></span></span></a></div>';
+  const tone=esc(t.tone||"sage");
+  return'<div class="lcard self tone-'+tone+'" data-cat="飛地自製" data-q="'+linkQ(t.title,t.url,t.desc,"飛地自製")+'"><a class="lmain" href="'+esc(t.url)+'">'+
+    '<span class="lhead"><span class="lfav ico-'+tone+'" aria-hidden="true">'+icon(t.ico||"link",20)+'</span><span class="lname"><span class="lt">'+esc(t.title)+'</span>'+
+    '<span class="ld">'+esc(t.desc)+'</span><span class="lgo">開始使用 →</span></span><span class="lext">'+icon("go",16)+'</span></span></a></div>';
 }
 function linkCardHTML(l,mode){
   const by=l.byName||nameOf(users[l.by]);
