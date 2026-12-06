@@ -371,7 +371,7 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .crfoot{margin:48px auto 24px;padding:0 16px;max-width:900px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
-<link rel="stylesheet" href="cozy.css?v=21">
+<link rel="stylesheet" href="cozy.css?v=22">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -815,7 +815,7 @@ function agMidHTML(x,big){
     '<span class="ag-n"><span class="ag-title">'+esc(title)+'</span>'+tags+'</span></div>';
 }
 function agItemHTML(x){
-  return'<li><a class="ag ag-'+x.k+(x.mine?' mine':'')+'" href="'+esc(x.href)+'">'+agMidHTML(x)+
+  return'<li><a class="ag ag-'+x.k+(x.mine?' mine':'')+(x.ev&&isGiftEv(x.ev)?' ag-gift':'')+'" href="'+esc(x.href)+'">'+(x.ev&&isGiftEv(x.ev)?XMAS_GIFT:'')+agMidHTML(x)+
     '<span class="ag-side">'+(x.mark?'<span class="ag-me '+x.mark.c+'">'+esc(x.mark.t)+'</span>':'')+'<span class="ag-go" aria-hidden="true">›</span></span></a></li>';
 }
 /* 「下一場」：同樣的排列（日期｜時間與名稱｜狀態與入口），用背景、字級與標籤強調 */
@@ -837,7 +837,8 @@ function nextCardHTML(x){
     const c=evCount(x.ev);
     side=(c?'<span class="nx-count">'+c.sure+' 人參加</span>':'')+'<a class="btn sm primary" href="events.html?e='+encodeURIComponent(x.ev.id)+'">查看活動</a>';
   }
-  return'<div class="ag-nextcard"><span class="nx-badge">下一場'+(rel?'・'+rel:'')+'</span>'+(x.mark?'<span class="ag-me '+x.mark.c+'">'+esc(x.mark.t)+'</span>':'')+
+  const gift=x.ev&&isGiftEv(x.ev);
+  return'<div class="ag-nextcard'+(gift?' ag-gift':'')+'"><span class="nx-badge">下一場'+(rel?'・'+rel:'')+'</span>'+(gift?'<span class="xmas-only xm-tag nx-xtag">'+XMAS_GIFT+'星芒節特別活動</span>':'')+(x.mark?'<span class="ag-me '+x.mark.c+'">'+esc(x.mark.t)+'</span>':'')+
     '<div class="nx-date"><b>'+(dt.getMonth()+1)+'/'+dt.getDate()+'</b><span>星期'+WKD2[dt.getDay()]+'</span></div>'+
     '<div class="nx-mid">'+agMidHTML(x)+(meta?'<div class="next-meta">'+meta+'</div>':'')+'</div>'+
     '<div class="nx-side">'+side+'</div></div>';
@@ -860,7 +861,7 @@ function todoItems(){
 function todoPanelHTML(){
   const it=todoItems();
   /* 沒有待辦：縮成一行，不佔大卡片 */
-  if(!it.length)return'<section class="panel todo-none" aria-labelledby="todoH"><h2 class="dash-h" id="todoH" data-ico="1">'+icb("check","sage")+'我的待辦</h2><p>目前沒有待辦，安心享受艾奧傑亞吧 ☕</p></section>';
+  if(!it.length)return'<section class="panel todo-none" aria-labelledby="todoH"><h2 class="dash-h" id="todoH" data-ico="1"><span class="xm-normal">'+icb("check","sage")+'</span>'+XMAS_COCOA+'我的待辦</h2><p><span class="xm-normal">目前沒有待辦，安心享受艾奧傑亞吧 ☕</span><span class="xmas-only xm-inl">目前沒有待辦，喝杯熱可可吧。</span></p></section>';
   return'<section class="panel" aria-labelledby="todoH"><h2 class="dash-h" id="todoH" data-ico="1">'+icb("check","sage")+'我的待辦'+(it.length?'<span class="stp warm" style="margin-left:auto">'+it.length+'</span>':'')+'</h2>'+
     (it.length?'<ul class="todo-list">'+it.slice(0,6).map(x=>'<li><a href="'+esc(x.href)+'"'+(x.act?' data-act="'+esc(x.act)+'" data-tid="'+esc(x.tid)+'"':'')+(x.jump?' data-jump="'+esc(x.jump)+'"':'')+'>'+
       '<span class="dot'+(x.dot?' '+x.dot:'')+'" aria-hidden="true"></span><span class="tx">'+esc(x.t)+'<small>'+esc(x.d)+'</small></span><span class="go">'+icon("right",16)+'</span></a></li>').join("")+'</ul>'+
@@ -951,7 +952,8 @@ function planningHTML(){
       else if(mine.go==="n")my='<span class="stp">你這次不行</span>';
       else{const n=Object.values(mine.slots||{}).filter(x=>x==="y"||x==="m").length;my='<span class="stp good">✓ 你已填寫'+(n?'（'+n+' 個時間可以）':'')+'</span>';}
     }
-    return'<li><a class="ag-p" href="events.html?e='+encodeURIComponent(e.id)+'"><span class="ag-pn"><b>'+esc(e.title||"揪團")+'</b>'+(e.kind?'<small>'+esc(e.kind)+'</small>':'')+'</span>'+
+    const gift=isGiftEv(e);
+    return'<li><a class="ag-p'+(gift?' ag-gift':'')+'" href="events.html?e='+encodeURIComponent(e.id)+'">'+(gift?XMAS_GIFT+'<span class="xmas-only xm-tag">星芒節特別活動</span>':'')+'<span class="ag-pn"><b>'+esc(e.title||"揪團")+'</b>'+(e.kind?'<small>'+esc(e.kind)+'</small>':'')+'</span>'+
       '<span class="ag-pd">候選日期：'+(shown||'還沒有候選時間')+'</span><span class="ag-ps">'+st+my+'<span class="ag-pgo">查看活動 ›</span></span></a></li>';}).join("")+'</ul></div>';
 }
 function agendaPanelHTML(){
@@ -988,13 +990,43 @@ function lobbyHTML(){
   /* 最近的回憶已經有照片時，就不再放團體合照，避免同一批照片出現兩次 */
   const memPh=memState==="ok"&&recentMems.some(m=>m.thumb);
   return'<section class="hero hero-lobby"><p class="greet-line" style="margin:0 0 4px">今日飛地・'+(t.getMonth()+1)+' 月 '+t.getDate()+' 日（'+WKD2[t.getDay()]+'）</p>'+
-      '<h1>'+greetHello(p)+'</h1><p class="greet-line" id="greetLine">'+greetLine()+'</p></section>'+
+      '<h1>'+greetHello(p)+'</h1><p class="greet-line" id="greetLine">'+greetLine()+'</p>'+XMAS_HOUSE+'</section>'+
     agendaPanelHTML()+
     todoPanelHTML()+
     teamsPanelHTML()+
     '<h2 class="sec-title">飛地的大家</h2>'+(memPh?'':groupFigure())+memoriesPanelHTML()+
     membersPanelHTML();
 }
+/* 星芒節裝飾（只在 <html data-season="christmas"> 時由 CSS 顯示，不影響版面與操作） */
+const XMAS_HOUSE='<svg class="xmas-only xm-hero" viewBox="0 0 280 132" aria-hidden="true" focusable="false">'+
+  '<ellipse cx="146" cy="122" rx="132" ry="9" class="xm-snow2"/>'+
+  /* 後方松樹 */
+  '<path d="M38 116 58 62 78 116z" class="xm-pine2"/><path d="M44 96 58 52 72 96z" class="xm-pine2"/><rect x="55" y="112" width="6" height="8" class="xm-trunk"/>'+
+  '<path d="M222 118 242 70 262 118z" class="xm-pine2"/><path d="M228 98 242 58 256 98z" class="xm-pine2"/>'+
+  /* 小屋 */
+  '<rect x="152" y="38" width="10" height="22" class="xm-roof"/><rect x="150" y="34" width="14" height="6" rx="2" class="xm-snow"/>'+
+  '<rect x="98" y="70" width="88" height="48" rx="3" class="xm-wall"/>'+
+  '<path d="M88 74 142 36 196 74z" class="xm-roof"/>'+
+  '<path d="M86 75 142 34 198 75 192 79 142 44 92 79z" class="xm-snow"/>'+
+  '<rect x="108" y="84" width="20" height="18" rx="2" class="xm-glow"/><path d="M118 84v18M108 93h20" class="xm-frame"/>'+
+  '<rect x="156" y="84" width="20" height="18" rx="2" class="xm-glow"/><path d="M166 84v18M156 93h20" class="xm-frame"/>'+
+  '<rect x="134" y="92" width="16" height="26" rx="2" class="xm-door"/><circle cx="146" cy="106" r="1.3" class="xm-gold"/>'+
+  '<circle cx="142" cy="60" r="6" class="xm-wreath"/><circle cx="142" cy="60" r="2.6" class="xm-wall"/><circle cx="139.5" cy="65" r="1.5" class="xm-berry"/>'+
+  /* 前方松樹 */
+  '<path d="M60 120 80 76 100 120z" class="xm-pine"/><path d="M66 100 80 64 94 100z" class="xm-pine"/><path d="M80 52l2 5 5 .5-4 3 1.4 5-4.4-2.8-4.4 2.8 1.4-5-4-3 5-.5z" class="xm-gold"/>'+
+  '<circle cx="76" cy="92" r="2" class="xm-berry"/><circle cx="86" cy="104" r="2" class="xm-gold"/><circle cx="74" cy="112" r="2" class="xm-berry"/>'+
+  /* 禮物 */
+  '<rect x="196" y="104" width="18" height="15" rx="2" class="xm-berry"/><path d="M205 104v15M196 110h18" class="xm-ribbon"/>'+
+  '<rect x="214" y="109" width="14" height="10" rx="2" class="xm-gold"/><path d="M221 109v10" class="xm-ribbon"/>'+
+  /* 星光與雪 */
+  '<path d="M206 14l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z" class="xm-gold"/><path d="M30 30l1.2 3.3 3.3 1.2-3.3 1.2-1.2 3.3-1.2-3.3-3.3-1.2 3.3-1.2z" class="xm-gold" opacity=".7"/>'+
+  '<g class="xm-flakes"><circle cx="110" cy="18" r="1.6"/><circle cx="250" cy="34" r="1.4"/><circle cx="20" cy="70" r="1.3"/><circle cx="176" cy="20" r="1.2"/><circle cx="268" cy="86" r="1.2"/></g>'+
+  '<g class="xm-fall"><circle cx="92" cy="0" r="1.6"/><circle cx="196" cy="0" r="1.3"/><circle cx="236" cy="0" r="1.5"/><circle cx="48" cy="0" r="1.2"/></g>'+
+'</svg>';
+const XMAS_GIFT='<svg class="xmas-only xm-gift" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M20 12c-3-6-11-6-9-1 1 3 6 2 9 1zm0 0c3-6 11-6 9-1-1 3-6 2-9 1z" class="xm-goldl"/><rect x="6" y="14" width="28" height="7" rx="2" class="xm-berry"/><rect x="8" y="20" width="24" height="16" rx="2" class="xm-berry2"/><rect x="18" y="14" width="4" height="22" class="xm-ribbon2"/></svg>';
+const XMAS_COCOA='<svg class="xmas-only xm-cocoa" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M14 4c-2 3 2 4 0 7M20 3c-2 3 2 4 0 7" class="xm-steam"/><path d="M8 14h20v13a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z" class="xm-berry2"/><path d="M28 17h2a4 4 0 0 1 0 8h-2" class="xm-handle"/><ellipse cx="18" cy="14" rx="10" ry="2.4" class="xm-cocoa-top"/><path d="M18 20v8M14.5 22l7 4M21.5 22l-7 4" class="xm-ribbon"/><rect x="5" y="35" width="26" height="2.4" rx="1.2" class="xm-goldl"/></svg>';
+/* 星芒祭交換禮物：只用既有資料辨識（類型是「聚會」且名稱有「交換禮物」） */
+const isGiftEv=e=>!!e&&e.kind==="聚會"&&/交換禮物/.test(e.title||"");
 /* 我的固定團：先放自己所屬（成員或團長）的團，其他團收在下面（申請加入、總團長管理用） */
 function teamsPanelHTML(){
   const ids=myTeamIds(),mine=statics.filter(s=>ids.includes(s.id)),others=statics.filter(s=>!ids.includes(s.id));
