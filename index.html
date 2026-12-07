@@ -813,10 +813,10 @@ const mdw=s=>{const d=parseYmd(s);return (d.getMonth()+1)+"/"+d.getDate()+"（"+
 function relDay(s){const t=new Date();t.setHours(0,0,0,0);const n=Math.round((parseYmd(s)-t)/864e5);return n===0?"今天":n===1?"明天":n===2?"後天":n>2&&n<7?n+" 天後":"";}
 const icb=(k,c)=>'<span class="icb ico-'+c+'">'+icon(k,18)+'</span>';
 
-/* 出席調查：我在這份調查裡的代號（和 schedule.html 同樣的判斷：先看這台裝置記住的名字，再看 Discord ID） */
+/* 出席調查：我在這份調查裡的代號（和 schedule.html 一樣用 Discord ID） */
 const svMembers=sv=>Array.isArray(sv.members)?sv.members:[];
-function svMeMap(){try{return JSON.parse(localStorage.getItem("ff14-me")||"{}")||{};}catch(_){return{};}}
-function mySvKey(sv){const ms=svMembers(sv),n=svMeMap()[sv.team||"固團"];let m=n&&ms.find(x=>x.n===n);if(!m&&claims.dc)m=ms.find(x=>x.did===claims.dc);return m?m.k:null;}
+/* 出席調查改成用 Discord ID 認本人（不再看這台裝置記住的名字） */
+function mySvKey(sv){const ms=svMembers(sv);const m=claims.dc&&ms.find(x=>x.did===claims.dc);return m?m.k:null;}
 const myTeamIds=()=>me?statics.filter(s=>((membersOf(s.id)[me.uid]||{}).status==="active")||leaderOf(s)).map(s=>s.id):[];
 const svRelevant=sv=>!!mySvKey(sv)||(!!sv.tid&&myTeamIds().includes(sv.tid));
 function svTeamName(sv){const st=sv.tid&&statics.find(s=>s.id===sv.tid);return st?st.name:(sv.team||"固定團");}
