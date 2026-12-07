@@ -218,6 +218,12 @@ a{color:var(--accent)}
 .tm-next{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .tm-nx{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;flex:1 1 240px;min-width:0}
 .tm-nx:hover{border-color:var(--accent)}
+.tm-sv{padding:0;flex-wrap:nowrap}.tm-sv:hover{border-color:var(--line)}
+.tm-svm{display:flex;align-items:center;gap:10px;padding:8px 14px;flex:1;min-width:0;color:var(--ink);text-decoration:none;border-radius:12px}
+.tm-svm:hover{background:var(--surface2)}
+.tm-svm>.svgi:first-child{color:var(--accent);flex:none}
+.tm-svm>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;flex:1;min-width:0}
+.tm-sv>.btn{margin-right:10px;flex:none}
 .tm-nx>.svgi:first-child{color:var(--accent);flex:none}
 .tm-nx>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;flex:1;min-width:0}
 .tm-nx small{flex-basis:100%;font-size:11.5px;color:var(--muted)}
@@ -455,7 +461,7 @@ a{color:var(--accent)}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
 import { initAwayMini } from "./away-mini.js?v=gr4";
 import { startIcons, icon } from "./icons.js?v=8";
-import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=8";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=10";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -818,6 +824,8 @@ const svOpenFor=sv=>{const td=ymdOf(new Date());return !sv.closed&&(sv.dates||[]
 /* 只訂閱和我有關的調查回覆（最多 6 份），用來判斷「還沒填」 */
 function syncSvRs(){
   const want=new Set(svs.filter(sv=>svOpenFor(sv)&&mySvKey(sv)).slice(0,6).map(sv=>sv.id));
+  /* 正在看的固定團：它進行中的調查也訂閱，團頁才顯示得出回覆進度 */
+  if(curTid)svs.filter(sv=>sv.tid===curTid&&svOpenFor(sv)).slice(0,3).forEach(sv=>want.add(sv.id));
   Object.keys(svSubs).forEach(id=>{if(!want.has(id)){svSubs[id]();delete svSubs[id];delete svRs[id];}});
   want.forEach(id=>{if(svSubs[id])return;svSubs[id]=onSnapshot(collection(db,"surveys",id,"responses"),s=>{svRs[id]={};s.forEach(d=>{svRs[id][d.id]=d.data();});render(true);},e=>console.warn("responses",e&&e.code));});
 }
@@ -934,6 +942,8 @@ function qpTeams(k){
 }
 /* 這個固定團的出席調查：只用調查上已經連結的固定團（sv.tid），不用標題猜；還在填的優先 */
 function teamSurvey(tid){const L=svs.filter(sv=>sv.tid===tid);return L.find(svOpenFor)||null;}
+const teamSurveys=tid=>svs.filter(sv=>sv.tid===tid&&svOpenFor(sv));
+const svHref=(sv,extra)=>"schedule.html?s="+encodeURIComponent(sv.id)+(sv.tid?"&team="+encodeURIComponent(sv.tid):"")+(extra||"");
 /* 存給導覽列（只存在這台裝置）：固定團名稱與看得到的功能、總團長置頂的工具 */
 function syncNavCache(){
   if(!me||!ready.statics||!ready.mem)return;
@@ -1753,11 +1763,16 @@ function heroHTML(st){
 }
 /* 下次團練、進行中的出席調查：只用調查上已連結的固定團（sv.tid），不依名稱猜 */
 function teamNextHTML(st){
-  const nx=svUpcoming(true).find(x=>x.sv.tid===st.id),sv=teamSurvey(st.id);
-  if(!nx&&!sv)return"";
+  const nx=svUpcoming(true).find(x=>x.sv.tid===st.id),L=teamSurveys(st.id);
+  if(!nx&&!L.length)return"";
+  if(L.some(sv=>!svSubs[sv.id]))queueMicrotask(syncSvRs);
   return'<div class="tm-next">'+
-    (nx?'<a class="tm-nx" href="schedule.html?s='+encodeURIComponent(nx.sv.id)+'">'+icon("clock",16)+'<span><small>下次團練</small><b>'+esc(mdw(nx.d)+" "+slotHM(nx.a))+'</b>'+(nx.e.label?'<span class="muted">'+esc(nx.e.label)+'</span>':'')+'</span></a>':'')+
-    (sv?'<a class="tm-nx" href="schedule.html?s='+encodeURIComponent(sv.id)+'">'+icon("check",16)+'<span><small>出席調查進行中</small><b>'+esc(sv.title||"出席時間調查")+'</b></span>'+icon("right",16)+'</a>':'')+'</div>';
+    (nx?'<a class="tm-nx" href="'+svHref(nx.sv)+'">'+icon("clock",16)+'<span><small>下次團練</small><b>'+esc(mdw(nx.d)+" "+slotHM(nx.a))+'</b>'+(nx.e.label?'<span class="muted">'+esc(nx.e.label)+'</span>':'')+'</span></a>':'')+
+    L.map(sv=>{const ds=sv.dates||[],R=svRs[sv.id],ms=svMembers(sv),k=mySvKey(sv);
+      const n=R?ms.filter(m=>R[m.k]).length:null,st2=k&&R?(R[k]?'<span class="stp info">你已填</span>':'<span class="stp warm">你還沒填</span>'):'';
+      return'<div class="tm-nx tm-sv"><a class="tm-svm" href="'+svHref(sv)+'">'+icon("check",16)+'<span><small>出席調查進行中</small><b>'+esc(sv.title||"出席時間調查")+'</b>'+
+        '<span class="muted">'+esc(mdw(ds[0])+" – "+mdw(ds[ds.length-1]))+(n!=null?'・'+n+' / '+ms.length+' 人已回覆':'')+'</span>'+st2+'</span></a>'+
+        '<a class="btn sm" href="'+svHref(sv,"&tab=results")+'">看結果</a></div>';}).join("")+'</div>';
 }
 /* 團隊備忘錄：目前目標＋團長公告（statics 的 currentGoal、leaderNote，可選欄位）
    寫入權限由 firestore.rules 限制（總團長、或有「團隊資料」權限的團長），按鈕只是介面 */
@@ -1812,10 +1827,10 @@ function rosterHTML(st){
 const MOD_UI={guide:["攻略整理","book","butter","機制解法與站位分配"],bis:["裝備進度","sword","peach","BiS 需求與取得進度"],mit:["減傷軸","shield","sky","團隊減傷技能分配"],review:["復盤紀錄","note","sky","每次開荒的進度與檢討"]};
 function modulesHTML(st){
   const mods=st.modules||{};const vis=MODULES.filter(x=>canSee(x.k));const mgr=isOwner||capsOf(st).modules;
-  const sv=teamSurvey(st.id);
+  const nOpen=teamSurveys(st.id).length;
   const card=(tag,attr,ic,tone,t,d,extra,cls)=>'<'+tag+' class="mod tm-mod'+(cls||'')+'" '+attr+'>'+icb(ic,tone)+'<span class="mt"><span class="t">'+t+'</span><span class="d">'+d+'</span></span>'+(extra||'')+'<span class="go" aria-hidden="true">'+icon("right",16)+'</span></'+tag+'>';
   return'<section class="panel tm-prep" aria-labelledby="prepH"><h2 id="prepH" data-ico="1">冒險準備</h2><div class="mods">'+
-    card("a",'href="'+(sv?'schedule.html?s='+encodeURIComponent(sv.id):'schedule.html')+'"',"cal","sage","出席調查",sv?'進行中：'+esc(sv.title||"出席時間調查"):'安排下一次團練',sv?'<span class="tm-live" aria-label="進行中"></span>':'')+
+    card("a",'href="schedule.html?team='+encodeURIComponent(st.id)+'"',"cal","sage","出席調查",nOpen?nOpen+' 份調查進行中':'安排下一次團練',nOpen?'<span class="tm-live" aria-label="進行中"></span>':'')+
     vis.map(x=>{const s=mods[x.k]||"owner",u=MOD_UI[x.k]||[x.n,"note","sky",x.d],wip=!["bis","mit","guide"].includes(x.k);
       const lock=mgr&&s==="owner"?'<span class="tm-lock" title="目前只有團長看得到，可在管理固定團的「功能開放」調整">'+icon("lock",13)+'<span class="sr">只有團長可見</span></span>':'';
       const note=mgr&&s==="selected"?'<span class="tm-flag">指定成員</span>':'';

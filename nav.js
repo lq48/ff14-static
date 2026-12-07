@@ -1,7 +1,7 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=8";
+     import { mountNav } from "./nav.js?v=10";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
@@ -38,7 +38,7 @@ function subLinks(k){
   if(k==="team"){
     (Array.isArray(c&&c.t)?c.t:[]).slice(0,4).forEach(t=>{if(!t||!t.id)return;
       L.push({h:"index.html?team="+enc(t.id),n:t.n||"固定團",grp:1,tid:t.id});
-      if(t.sv)L.push({h:"schedule.html?s="+enc(t.sv),n:"出席調查",sub:1});
+      if(t.sv)L.push({h:"schedule.html?team="+enc(t.id),n:"出席調查",sub:1});
       if(t.bis)L.push({h:"index.html?team="+enc(t.id)+"&mod=bis",n:"裝備進度",sub:1,tid:t.id,mod:"bis"});
       if(t.mit)L.push({h:"mit.html?team="+enc(t.id),n:"減傷軸",sub:1});});
     L.push({h:"index.html#teams",n:"全部固定團",all:1,navk:"team"});
