@@ -664,3 +664,42 @@ rect.xm-goldl{fill:var(--champagne,#C6A66A);stroke:none}
 /* 無待辦：熱可可 */
 [data-season="christmas"] .todo-none .xm-cocoa{width:28px;height:28px;flex:none}
 
+/* ---------- 大廳雙欄：左（待辦、固定團）＋右（拾起一段回憶） ---------- */
+.lobby-cols{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:16px;align-items:start;margin-bottom:16px}
+.lobby-cols.solo{grid-template-columns:minmax(0,1fr)}
+.lobby-cols .panel{margin-bottom:0}
+.lc-main{display:grid;gap:16px;min-width:0}
+/* 左欄固定團：緊湊橫向列表（團名、進度、成員頭像、入口都保留） */
+.lobby-cols:not(.solo) #teams .teams{grid-template-columns:1fr;gap:8px}
+.lobby-cols:not(.solo) #teams .teamcard{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;padding:12px 16px;align-items:center}
+.lobby-cols:not(.solo) #teams .teamcard>*{grid-column:1}
+.lobby-cols:not(.solo) #teams .teamcard::after{content:"›";grid-column:2;grid-row:1/span 9;align-self:center;font-size:22px;line-height:1;color:var(--muted)}
+.lobby-cols:not(.solo) #teams .teamcard .tn{font-size:17px}
+/* 拾起一段回憶：拍立得相框 */
+.mem-frame{position:relative;display:grid;gap:12px}
+.mem-frame .dash-h{display:flex;align-items:center;gap:8px;margin:0}
+.mf-heart{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.mf-polaroid{display:grid;gap:10px;padding:12px 12px 14px;border-radius:6px;background:#FFFCF5;color:#3B3A32;text-decoration:none;box-shadow:0 1px 2px rgba(60,50,30,.10),0 10px 24px -14px rgba(60,50,30,.45);transform:rotate(-.6deg);transition:transform .2s ease,box-shadow .2s ease}
+.mf-polaroid:hover{transform:rotate(0) translateY(-2px);box-shadow:0 2px 4px rgba(60,50,30,.12),0 16px 30px -14px rgba(60,50,30,.5)}
+.mf-ph{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:3px;background:#EDE6D6}
+.mf-ph img{display:block;width:100%;height:100%;object-fit:cover}
+.mf-cap{display:grid;gap:2px;padding:0 4px}
+.mf-cap b{font-size:16px;font-weight:700;overflow-wrap:anywhere}
+.mf-cap small{font-size:12.5px;color:#8A7F68;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.mf-quote{margin:0;font-size:13px;color:var(--muted);font-style:italic}
+.mf-acts{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.mf-next{display:inline-flex;align-items:center;gap:6px}
+.mf-all{font-size:14px;font-weight:700;color:var(--muted);text-decoration:none}
+.mf-all:hover{color:var(--ink)}
+:root[data-theme="dark"] .mf-polaroid{background:#F4EEE0;box-shadow:0 12px 28px -14px rgba(0,0,0,.8)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mf-polaroid{background:#F4EEE0;box-shadow:0 12px 28px -14px rgba(0,0,0,.8)}}
+@media (prefers-reduced-motion:reduce){.mf-polaroid,.mf-polaroid:hover{transform:none;transition:none}}
+/* 星芒節：相框角落一小枝松枝與星光（節慶結束自動恢復） */
+[data-season="christmas"] .mf-polaroid{position:relative}
+[data-season="christmas"] .mf-polaroid::before{content:"";position:absolute;left:-10px;top:-10px;width:46px;height:30px;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2046%2030'%3E%3Cpath%20d='M2%2026C12%2014%2024%206%2044%203'%20stroke='%233E6B55'%20stroke-width='2'%20fill='none'/%3E%3Cg%20stroke='%23557F68'%20stroke-width='1.6'%20stroke-linecap='round'%3E%3Cpath%20d='M10%2018l-4-7M10%2018l7-2M18%2012l-3-7M18%2012l7-1M27%208l-2-6M27%208l7%200M36%205l-1-5M36%205l6%201'/%3E%3C/g%3E%3Ccircle%20cx='13'%20cy='20'%20r='2.4'%20fill='%23A3544D'/%3E%3Ccircle%20cx='17'%20cy='22'%20r='2.1'%20fill='%23B8655D'/%3E%3C/svg%3E") center/contain no-repeat}
+[data-season="christmas"] .mf-polaroid::after{content:"";position:absolute;right:-7px;bottom:46px;width:16px;height:16px;pointer-events:none;background:var(--champagne);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z'/%3E%3C/svg%3E") center/contain no-repeat}
+/* 手機：單欄，回憶相框自然在固定團下面 */
+@media (max-width:900px){.lobby-cols{grid-template-columns:minmax(0,1fr)}.mem-frame{max-width:460px;width:100%;justify-self:center}}
+
