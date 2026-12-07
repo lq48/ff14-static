@@ -291,6 +291,10 @@ tr.p-eve{--pbg:var(--p-eve);--pc:var(--s-eve)}
 .scard .sr{font-size:14px}
 .scard .sm{font-size:13px;color:var(--muted)}
 .scard.closed{opacity:.75}
+.tcard{cursor:default}.tcard:hover{border-color:var(--line)}
+.tcard .sm b.ok{color:var(--good,#2f7a4a)}.tcard .sm b.todo{color:var(--warn,#b5562b)}
+.tcard .tacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hero .eyebrow .back{margin-right:6px}
 .teamtag{display:inline-block;margin-right:8px;padding:0 8px;border-radius:4px;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);font-size:13px;font-weight:700}
 .evadd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .evadd select,.evadd input{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:7px 8px}
@@ -451,7 +455,7 @@ p.hidnote{margin:0 0 6px}
 </script>
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
-import { mountNav } from "./nav.js?v=8";
+import { mountNav } from "./nav.js?v=10";
 import { undoToast } from "./ui.js?v=1";
 import { awayEntries, awayDay } from "./common.js?v=5";
 const NOTIFY_URL = WORKER_URL;   // 設定都在 config.js
@@ -487,6 +491,14 @@ let statics=[],staticsUnsub=null,leadTids=[];
 const canCreate=()=>isOwner||leadTids.length>0;
 const canManageSurvey=sv=>!!sv&&(isOwner||(!!sv.tid&&leadTids.includes(sv.tid)));
 let surveys=[],resps={},teams=[],curSid=null,tab="fill",firstLoad=true;
+/* 從固定團進來時帶著 ?team=（和大廳一樣的參數）：只列這個團的調查、顯示「回固定團」；網址跟著目前的團／調查，重新整理不會跑掉 */
+let ctxTid=null;
+const teamSv=tid=>surveys.filter(x=>x.tid===tid);
+function ctxName(){const st=ctxTid&&statics.find(x=>x.id===ctxTid);if(st&&st.name)return st.name;const sv=teamSv(ctxTid)[0];return sv?teamOf(sv):"固定團";}
+function syncUrl(){try{const q=new URLSearchParams(location.search);
+  if(curSid)q.set("s",curSid);else q.delete("s");
+  if(ctxTid)q.set("team",ctxTid);else q.delete("team");
+  q.delete("tab");const t=q.toString();history.replaceState(null,"",location.pathname+(t?"?"+t:"")+location.hash);}catch(_){}}
 let draft={},dirty=false,draftKey=null,myMember=null,changingName=false;
 /* 表格顯示範圍：只決定畫哪幾列，草稿、儲存、統計一律用全部 48 格 */
 const SPANS={eve:36,aft:24,all:0};
@@ -546,7 +558,7 @@ function rememberMe(sv,k){const map=meMap();map[teamOf(sv)]=nameOf(sv,k);store.s
 function armedTwice(key,btn,label){if(armed[key]&&Date.now()-armed[key]<4000)return true;armed[key]=Date.now();btn.textContent=label;return false;}
 function confirmLeave(){if(!dirty)return true;if(Date.now()-leaveArmed<4000)return true;leaveArmed=Date.now();toast("還有未儲存的變更，再按一次放棄");return false;}
 function showErr(e){console.error(e);toast(e&&e.code==="permission-denied"?"讀取被拒絕，請確認 Firestore 規則已更新並發布":"讀取資料失敗");if(e&&e.code==="permission-denied"&&window.__loadHelp&&!$("#loadingBox").hidden)window.__loadHelp("rules");}
-function selectSurvey(id){curSid=id;if(id)store.set("ff14-last",id);dirty=false;picked=null;changingName=false;syncDraft();renderAll();window.scrollTo({top:0});}
+function selectSurvey(id){curSid=id;syncUrlSoon();if(id)store.set("ff14-last",id);dirty=false;picked=null;changingName=false;syncDraft();renderAll();window.scrollTo({top:0});}
 
 /* ---------- 回覆狀況（個人／團長共用） ---------- */
 function replyStat(sv){const R=surveyResps(sv.id),keys=new Set(memOf(sv).map(m=>m.k));const yes=Object.keys(R).filter(k=>keys.has(k));
@@ -621,6 +633,22 @@ function surveyCard(s){
     '<span class="sr">'+md(s.dates[0])+' 到 '+md(s.dates[s.dates.length-1])+'</span>'+
     '<span class="sm">'+n+' / '+memOf(s).length+' 人已回覆'+(mine?(done?'，你已填寫':'，你還沒填'):'')+'</span></button>';
 }
+function syncUrlSoon(){queueMicrotask(syncUrl);}
+/* 固定團的調查列表：進行中的卡片可以直接填寫或看結果 */
+function teamCard(s){
+  const n=Object.keys(surveyResps(s.id)).filter(k=>memOf(s).some(m=>m.k===k)).length;
+  const mine=myKeyFor(s);const done=mine&&surveyResps(s.id)[mine];
+  return'<div class="scard tcard'+(s.closed?' closed':'')+'"><span class="st">'+esc(s.title||"出席調查")+(s.closed?'<span class="closedtag">已截止</span>':'')+'</span>'+
+    '<span class="sr">'+md(s.dates[0])+' '+WD[wd(s.dates[0])]+' 到 '+md(s.dates[s.dates.length-1])+' '+WD[wd(s.dates[s.dates.length-1])]+'</span>'+
+    '<span class="sm">'+n+' / '+memOf(s).length+' 人已回覆'+(mine?(done?'，<b class="ok">你已填寫</b>':'，<b class="todo">你還沒填</b>'):'')+'</span>'+
+    '<span class="tacts"><button class="btn sm'+(s.closed?'':' primary')+'" data-sid="'+esc(s.id)+'" data-go="fill">'+(s.closed?'看我的時間':done?'修改時間':'填寫時間')+'</button><button class="btn sm" data-sid="'+esc(s.id)+'" data-go="results">查看結果</button></span></div>';
+}
+function teamPickerHTML(){
+  const list=teamSv(ctxTid),open=list.filter(s=>!s.closed),closed=list.filter(s=>s.closed);
+  return'<div class="tgroup"><div class="scards">'+(open.length?open.map(teamCard).join(""):'<p class="muted" style="margin:0">目前沒有進行中的調查</p>')+'</div>'+
+    (closed.length?'<details><summary>已截止的調查（'+closed.length+'）</summary><div class="scards">'+closed.map(teamCard).join("")+'</div></details>':'')+'</div>';
+}
+const backTeam=()=>'<a class="linkbtn back" href="index.html?team='+encodeURIComponent(ctxTid)+'">← 回 '+esc(ctxName())+'</a>';
 function pickerHTML(){
   const groups=new Map();
   for(const s of surveys){const t=teamOf(s);if(!groups.has(t))groups.set(t,[]);groups.get(t).push(s);}
@@ -635,9 +663,10 @@ function pickerHTML(){
 function renderHero(){
   const sv=cur();const h=$("#hero");
   if(!surveys.length){h.innerHTML='<div class="hero"><h1>還沒有調查</h1><div class="range">'+(canCreate()?"按右上角「管理調查」建立第一份。":"團長發起調查後，這裡就能填寫。")+'</div></div>';return;}
+  if(!sv&&ctxTid){h.innerHTML='<div class="hero"><div class="eyebrow">'+backTeam()+'</div><h1>出席調查</h1><div class="range">'+esc(ctxName())+' <button class="linkbtn" data-act="allteams">切換固定團</button></div></div>'+teamPickerHTML();return;}
   if(!sv){h.innerHTML='<div class="hero"><h1>你要填哪個團？</h1><div class="range">選擇團和調查後就能開始勾時間。</div></div>'+pickerHTML();return;}
   const a=sv.dates[0],b=sv.dates[sv.dates.length-1];
-  h.innerHTML='<div class="hero"><div class="eyebrow">'+esc(teamOf(sv))+(surveys.length>1?' <button class="linkbtn" data-act="switch">切換團或調查</button>':'')+'</div>'+
+  h.innerHTML='<div class="hero"><div class="eyebrow">'+(ctxTid?backTeam()+' <button class="linkbtn" data-act="switch">'+esc(ctxName())+'的調查列表</button>':esc(teamOf(sv))+(surveys.length>1?' <button class="linkbtn" data-act="switch">切換團或調查</button>':''))+'</div>'+
     '<h1>'+esc(sv.title||"出席調查")+(sv.closed?'<span class="closedtag">已截止</span>':'')+'</h1>'+
     '<div class="range">'+md(a)+' '+WD[wd(a)]+' 到 '+md(b)+' '+WD[wd(b)]+'，共 '+sv.dates.length+' 天，'+memOf(sv).length+' 位隊員</div>'+
     (sv.note?'<div class="herorow"><div class="ann" role="note">'+IC_ANN+'<div><div class="ah">團長公告</div><p class="ab">'+esc(sv.note)+'</p></div></div>'+statCardHTML(sv)+'</div>'+mystatHTML(sv).replace('class="mystat"','class="mystat mob"'):'')+
@@ -1152,7 +1181,8 @@ function setupEvents(){
   $("#manageBtn").addEventListener("click",()=>{tab=tab==="manage"?"fill":"manage";renderTabs();renderHero();renderWho();window.scrollTo({top:0});});
   $("#who").addEventListener("click",e=>{if(!e.target.closest('[data-act="changeName"]'))return;changingName=true;tab="fill";renderTabs();renderHero();renderFill();});
   $("#hero").addEventListener("click",e=>{
-    const c=e.target.closest("[data-sid]");if(c){if(!confirmLeave())return;selectSurvey(c.dataset.sid);return;}
+    const c=e.target.closest("[data-sid]");if(c){if(!confirmLeave())return;if(c.dataset.go){tab=c.dataset.go;}selectSurvey(c.dataset.sid);return;}
+    if(e.target.closest('[data-act="allteams"]')){ctxTid=null;syncUrl();renderAll();return;}
     const sw=e.target.closest('[data-act="switch"]');if(sw){if(!confirmLeave())return;if(tab==="manage")tab="fill";selectSurvey(null);}
     if(e.target.closest('[data-act="goFill"]')){tab="fill";renderTabs();renderHero();const g=$("#fillGrid");if(g)g.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}
   });
@@ -1324,12 +1354,17 @@ mountNav({page:"team",auth});
     if(firstLoad){
       firstLoad=false;
       const open=surveys.filter(x=>!x.closed);const last=store.get("ff14-last");
-      if(want&&surveys.some(x=>x.id===want))curSid=want;
+      const qp=new URLSearchParams(location.search),wt=qp.get("team");
+      /* 帶了團或調查的 ID：只照指定的走，不自動挑；ID 無效就停在可選的列表 */
+      if(wt&&surveys.some(x=>x.tid===wt))ctxTid=wt;
+      if(want&&surveys.some(x=>x.id===want)){curSid=want;const sv0=surveys.find(x=>x.id===want);if(ctxTid&&sv0.tid!==ctxTid)ctxTid=null;if(qp.get("tab")==="results")tab="results";}
+      else if(want||wt)curSid=null;
       else if(open.length===1)curSid=open[0].id;
       else if(last&&open.some(x=>x.id===last))curSid=last;
       else if(!open.length&&surveys.length===1)curSid=surveys[0].id;
     }
-    syncDraft();renderAll();
+    if(ctxTid&&!teamSv(ctxTid).length)ctxTid=null;
+    syncUrl();syncDraft();renderAll();
   },e=>showErr(e));
   onSnapshot(collectionGroup(db,"responses"),s=>{
     resps={};
