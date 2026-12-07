@@ -424,7 +424,7 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .crfoot{margin:48px auto 24px;padding:0 16px;max-width:900px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
-<link rel="stylesheet" href="cozy.css?v=22">
+<link rel="stylesheet" href="cozy.css?v=23">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -459,7 +459,7 @@ import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=8";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, collectionGroup, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, collectionGroup, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 /* ---------- 常數 ---------- */
@@ -570,7 +570,7 @@ mountNav({page:"lobby",auth,
     if(k==="tm"&&ds&&ds.tid){lastTeamSet(ds.tid);if(ds.mod==="bis"){bisTab="mine";go("mod",ds.tid);}else go("team",ds.tid);return true;}}});
 startIcons();
 onAuthStateChanged(auth,async u=>{
-  me=u;claims={};formDirty=false;if(!u)setNavCache(null);
+  me=u;claims={};formDirty=false;if(!u)setNavCache(null);memPool=null;memIdx=-1;memBag=[];
   unsub.forEach(f=>f());unsub=[];if(awayMini){awayMini.stop();awayMini=null;}
   users={};statics=[];mem={};links={};linkSrc={};svs=[];ready={users:false,statics:false,mem:false};
   if(u){try{claims=(await u.getIdTokenResult()).claims||{};}catch(_){}}
@@ -618,6 +618,7 @@ function go(v,tid){
   view=v;if(tid!==undefined)curTid=tid;memoEdit=null;memoDraft=null;
   if((v==="team"||v==="mod"||v==="manage")&&curTid)lastTeamSet(curTid);
   if(v!=="mod")bisStop();
+  if(v!=="lobby")memIdx=-1; // 回到大廳時顯示今天的預設回憶
   const inTeam=(v==="team"||v==="manage"||v==="mod")&&curTid;
   const url=location.pathname+(inTeam?"?team="+encodeURIComponent(curTid)+(v==="mod"?"&mod=bis":""):v==="tools"?"#tools":"");
   if(url!==location.pathname+location.search+location.hash)history.pushState(null,"",url);
@@ -1022,9 +1023,48 @@ function memoriesPanelHTML(){
   if(memState==="loading")return head+'<p class="muted" style="margin:0">載入中…</p></div>';
   if(memState!=="ok")return head+'<p class="muted" style="margin:0">回憶錄還在準備中。'+(isOwner&&memState==="denied"?'（需要先在 Firebase 發布新版規則）':'')+'</p></div>';
   if(!recentMems.length)return head+'<div class="empty-state"><p class="big">還沒有回憶</p><p>下次團聚或首通，拍張合照收進來吧。</p></div></div>';
-  return head+'<div class="mem-mini">'+recentMems.map(m=>{const d=String(m.date||"").split("-");
+  /* 「拾起一段回憶」正在展示的那張不在這裡重複 */
+  const cur=memCur(),list=recentMems.filter(m=>!cur||m.id!==cur.id);
+  if(!list.length)return head+'<p class="muted" style="margin:0">更多回憶都在 <a href="memories.html">回憶相簿</a>。</p></div>';
+  return head+'<div class="mem-mini">'+list.map(m=>{const d=String(m.date||"").split("-");
     return'<a class="mm" href="memories.html?m='+encodeURIComponent(m.id)+'"><span class="mm-ph">'+(m.thumb?'<img src="'+esc(m.thumb)+'" alt="" loading="lazy">':icon("photo",24))+'</span>'+
       '<span class="mm-b"><span class="mm-m"><b>'+(d.length===3?(+d[1])+'/'+(+d[2]):'')+'</b><span class="ag-k mk-'+esc(m.kind)+'">'+esc(MEM_KIND[m.kind]||"其他")+'</span></span><span class="mm-t">'+esc(m.title||"")+'</span></span></a>';}).join("")+'</div></div>';
+}
+/* 拾起一段回憶：從我能看的回憶（有照片的）每天選一張，同一天重新整理維持同一張；「換一張」不連續抽到同一張
+   - 回憶清單只讀一次（文件裡只有小縮圖），大圖只載入目前展示的封面（memoryImgs），不下載整個相簿
+   - 權限沿用 memories 規則（飛地成員可讀）；讀不到或沒有照片就不顯示右欄 */
+let memPool=null,memPoolBusy=false,memIdx=-1,memBag=[];const memFull={};
+function memPoolLoad(){
+  if(memPool||memPoolBusy||!me)return;memPoolBusy=true;
+  getDocs(query(collection(db,"memories"),orderBy("date","desc"),limit(300))).then(s=>{
+    memPool=s.docs.map(d=>{const m=d.data();return{id:d.id,title:m.title||"",date:m.date||"",thumb:m.thumb||"",cover:(m.imgs||[])[0]||""};}).filter(m=>/^data:image\/|^https:\/\//.test(m.thumb));
+    memIdx=-1;memPoolBusy=false;if(view==="lobby")render(true);
+  }).catch(e=>{console.warn("memPool",e&&e.code);memPool=[];memPoolBusy=false;if(view==="lobby")render(true);});
+}
+/* 今天的預設：用日期當種子，大家同一天看到同一張 */
+function memDaily(){let h=2166136261;const k=ymdOf(new Date());for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)%memPool.length;}
+function memCur(){if(!memPool||!memPool.length)return null;if(memIdx<0||memIdx>=memPool.length)memIdx=memDaily();return memPool[memIdx];}
+/* 換一張：把其他照片洗牌輪流放，輪完才重洗，避免連續同一張 */
+function memNext(){
+  if(!memPool||memPool.length<2)return;
+  memBag=memBag.filter(i=>i!==memIdx&&i<memPool.length);
+  if(!memBag.length){memBag=memPool.map((_,i)=>i).filter(i=>i!==memIdx);for(let i=memBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[memBag[i],memBag[j]]=[memBag[j],memBag[i]];}}
+  memIdx=memBag.shift();
+}
+function memLoadFull(m){
+  if(!m||!m.cover||memFull[m.id]!==undefined)return;memFull[m.id]="";
+  getDoc(doc(db,"memoryImgs",m.cover)).then(d=>{const v=d.exists()?(d.data().data||""):"";if(!/^data:image\//.test(v))return;memFull[m.id]=v;
+    const im=document.querySelector('#memFrame img[data-mid="'+CSS.escape(m.id)+'"]');if(im)im.src=v;}).catch(()=>{});
+}
+function memFrameHTML(){
+  const m=memCur();if(!m)return"";
+  memLoadFull(m);
+  const d=String(m.date||"").split("-"),dt=d.length===3?d[0]+"."+d[1]+"."+d[2]:"";
+  return'<aside class="panel mem-frame" id="memFrame" aria-labelledby="memFrameH"><h2 class="dash-h" id="memFrameH" data-ico="1"><span class="icb ico-peach"><svg class="mf-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span>拾起一段回憶</h2>'+
+    '<a class="mf-polaroid" href="memories.html?m='+encodeURIComponent(m.id)+'" aria-label="查看回憶：'+esc(m.title||"回憶")+'"><span class="mf-ph"><img src="'+esc(memFull[m.id]||m.thumb)+'" data-mid="'+esc(m.id)+'" alt="'+esc(m.title||"回憶照片")+'"></span>'+
+      '<span class="mf-cap"><b>'+esc(m.title||"回憶")+'</b>'+(dt?'<small>'+esc(dt)+'</small>':'')+'</span></a>'+
+    '<p class="mf-quote">每一場冒險，都值得被記得。</p>'+
+    '<div class="mf-acts">'+(memPool.length>1?'<button type="button" class="btn sm mf-next" data-act="memNext">'+icon("refresh",15)+'換一張</button>':'<span></span>')+'<a class="mf-all" href="memories.html">全部回憶 ›</a></div></aside>';
 }
 /* 飛地成員：預設精簡顯示，可展開看完整靈魂水晶 */
 function membersPanelHTML(){
@@ -1042,11 +1082,13 @@ function lobbyHTML(){
   const p=users[me.uid],t=new Date();
   /* 最近的回憶已經有照片時，就不再放團體合照，避免同一批照片出現兩次 */
   const memPh=memState==="ok"&&recentMems.some(m=>m.thumb);
+  memPoolLoad();
+  const fr=memFrameHTML();
   return'<section class="hero hero-lobby"><p class="greet-line" style="margin:0 0 4px">今日飛地・'+(t.getMonth()+1)+' 月 '+t.getDate()+' 日（'+WKD2[t.getDay()]+'）</p>'+
       '<h1>'+greetHello(p)+'</h1><p class="greet-line" id="greetLine">'+greetLine()+'</p>'+XMAS_HOUSE+'</section>'+
     agendaPanelHTML()+
-    todoPanelHTML()+
-    teamsPanelHTML()+
+    /* 桌面：左欄待辦＋固定團、右欄拾起一段回憶；沒有可用回憶就只有左欄 */
+    '<div class="lobby-cols'+(fr?'':' solo')+'"><div class="lc-main">'+todoPanelHTML()+teamsPanelHTML()+'</div>'+fr+'</div>'+
     '<h2 class="sec-title">飛地的大家</h2>'+(memPh?'':groupFigure())+memoriesPanelHTML()+
     membersPanelHTML();
 }
@@ -1940,6 +1982,7 @@ document.addEventListener("click",async e=>{
       if(a==="linkNew"){linkDraft={url:"",title:"",desc:"",cat:LINK_CATS[0],lang:"繁中"};view="linkform";window.scrollTo(0,0);render();return;}
       if(a==="linkCancel"){linkDraft=null;formDirty=false;go("tools",null);return;}
       if(a==="openTools"){e.preventDefault();go("tools",null);return;}
+      if(a==="memNext"){memNext();render(true);const b=document.querySelector('[data-act="memNext"]');if(b)b.focus();return;}
       if(a==="linkManage"){if(!isOwner)return;linkManage=!linkManage;const tp=$("#tools");if(tp)tp.classList.toggle("managing",linkManage);act.setAttribute("aria-pressed",linkManage);return;}
       if(a==="otherTeams"){otherTeamsOpen=!otherTeamsOpen;render();const b=document.querySelector('[data-act="otherTeams"]');if(b)b.focus();return;}
       if(a==="linkSave")return saveLink(act);
