@@ -665,7 +665,7 @@ rect.xm-goldl{fill:var(--champagne,#C6A66A);stroke:none}
 [data-season="christmas"] .todo-none .xm-cocoa{width:28px;height:28px;flex:none}
 
 /* ---------- 大廳雙欄：左（待辦、固定團）＋右（拾起一段回憶） ---------- */
-.lobby-cols{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:16px;align-items:start;margin-bottom:16px}
+.lobby-cols{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);gap:16px;align-items:start;margin-bottom:16px}
 .lobby-cols.solo{grid-template-columns:minmax(0,1fr)}
 .lobby-cols .panel{margin-bottom:0}
 .lc-main{display:grid;gap:16px;min-width:0}
@@ -681,8 +681,9 @@ rect.xm-goldl{fill:var(--champagne,#C6A66A);stroke:none}
 .mf-heart{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .mf-polaroid{display:grid;gap:10px;padding:12px 12px 14px;border-radius:6px;background:#FFFCF5;color:#3B3A32;text-decoration:none;box-shadow:0 1px 2px rgba(60,50,30,.10),0 10px 24px -14px rgba(60,50,30,.45);transform:rotate(-.6deg);transition:transform .2s ease,box-shadow .2s ease}
 .mf-polaroid:hover{transform:rotate(0) translateY(-2px);box-shadow:0 2px 4px rgba(60,50,30,.12),0 16px 30px -14px rgba(60,50,30,.5)}
-.mf-ph{display:block;aspect-ratio:4/3;overflow:hidden;border-radius:3px;background:#EDE6D6}
-.mf-ph img{display:block;width:100%;height:100%;object-fit:cover}
+/* 照片照原比例完整顯示（不裁切）；特別直的照片限制高度，兩側留相紙底色 */
+.mf-ph{display:block;overflow:hidden;border-radius:3px;background:#EDE6D6}
+.mf-ph img{display:block;width:100%;height:auto;max-height:min(440px,70vh);object-fit:contain}
 .mf-cap{display:grid;gap:2px;padding:0 4px}
 .mf-cap b{font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .mf-cap small{font-size:12.5px;color:#8A7F68;letter-spacing:.04em;font-variant-numeric:tabular-nums}

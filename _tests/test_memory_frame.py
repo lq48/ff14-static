@@ -10,6 +10,8 @@ async def m():
     ok(r[0] and r[1]<2 and 0.6<r[2]<0.7,f"桌面左右雙欄、頂部對齊（左欄 {r[2]:.0%}）")
     t0=await p.evaluate(T);cur=await p.evaluate("new URL(document.querySelector('#memFrame .mf-polaroid').href).searchParams.get('m')")
     ok(cur in ("m1","m2"),"只從有照片的回憶選："+t0)
+    fit=await p.evaluate("(()=>{const i=document.querySelector('#memFrame img');return [getComputedStyle(i).objectFit,Math.abs(i.clientWidth/i.clientHeight-i.naturalWidth/i.naturalHeight)]})()")
+    ok(fit[0]=="contain" and fit[1]<0.05,f"照片照原比例完整顯示，不裁切（{fit}）")
     mini=await p.evaluate("[...document.querySelectorAll('#memories .mm')].map(a=>new URL(a.href).searchParams.get('m'))");ok(cur not in mini,"下方回憶不重複展示同一張")
     imgs=[x for x in await p.evaluate("__reads") if str(x).startswith("memoryImgs/")];ok(len(imgs)<=1,f"只載入目前展示的大圖（{imgs}）")
     if cur=="m1":ok(await p.evaluate("document.querySelector('#memFrame img').src.length")>2000,"封面大圖載入後換上")
