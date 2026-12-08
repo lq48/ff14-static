@@ -552,9 +552,21 @@ function startLeave(u){stopLeave();if(!u||!(authClaims.dc||isOwner))return;
     else if(!all){if(leaveSubs.all){leaveSubs.all();delete leaveSubs.all;leave={};leaveAll=false;}self();}
   },()=>{self();});
 }
-function meMap(){try{return JSON.parse(store.get("ff14-me")||"{}")||{};}catch(e){return{};}}
-function myKeyFor(sv){if(!sv)return null;const n=meMap()[teamOf(sv)];let m=memOf(sv).find(x=>x.n===n);if(!m&&authClaims.dc)m=memOf(sv).find(x=>x.did===authClaims.dc);return m?m.k:null;}
-function rememberMe(sv,k){const map=meMap();map[teamOf(sv)]=nameOf(sv,k);store.set("ff14-me",JSON.stringify(map));}
+/* 誰能填哪位隊員（和 firestore.rules 的 surveyCanFill 一致）：
+   本人（Discord ID 對得上）、總團長、這團的調查團長、代填名單（awayCfg/main，請假／揪團／出席調查共用）有開放的人 */
+let pcfg={},pcfgUnsub=null,actAs={};
+function canFillAs(sv,k){
+  if(!sv||!authUser)return false;
+  if(isOwner||(sv.tid&&leadTids.includes(sv.tid)))return true;
+  const m=memOf(sv).find(x=>x.k===k);if(!m||!m.did)return false;
+  return m.did===authClaims.dc||!!(((pcfg.proxies||{})["dc_"+m.did]||{})[authUser.uid]);
+}
+const fillable=sv=>sv?memOf(sv).filter(m=>canFillAs(sv,m.k)):[];
+function myKeyFor(sv){if(!sv||!authUser)return null;
+  const a=actAs[sv.id];if(a&&canFillAs(sv,a))return a;
+  const m=authClaims.dc&&memOf(sv).find(x=>x.did===authClaims.dc);return m?m.k:null;}
+/* 代填：只在這次瀏覽有效，重新整理後回到本人 */
+function rememberMe(sv,k){const own=authClaims.dc&&memOf(sv).find(x=>x.did===authClaims.dc);if(own&&own.k===k)delete actAs[sv.id];else actAs[sv.id]=k;}
 function armedTwice(key,btn,label){if(armed[key]&&Date.now()-armed[key]<4000)return true;armed[key]=Date.now();btn.textContent=label;return false;}
 function confirmLeave(){if(!dirty)return true;if(Date.now()-leaveArmed<4000)return true;leaveArmed=Date.now();toast("還有未儲存的變更，再按一次放棄");return false;}
 function showErr(e){console.error(e);toast(e&&e.code==="permission-denied"?"讀取被拒絕，請確認 Firestore 規則已更新並發布":"讀取資料失敗");if(e&&e.code==="permission-denied"&&window.__loadHelp&&!$("#loadingBox").hidden)window.__loadHelp("rules");}
@@ -616,7 +628,7 @@ function renderWho(){
   const mb=$("#manageBtn");mb.hidden=!canCreate();mb.setAttribute("aria-pressed",tab==="manage");
   if(!(sv&&myMember)){el.innerHTML="";return;}
   const m=memOf(sv).find(x=>x.k===myMember)||{},login=authUser&&!(authClaims.dc&&m.did===authClaims.dc)?(authClaims.dcn||authUser.email||""):"";
-  el.innerHTML='<span>填寫身分 <b>'+esc(nameOf(sv,myMember))+'</b>'+(login?' <span class="sub">（登入：'+esc(login)+'）</span>':'')+'</span>'+(sv.closed?'':'<button class="linkbtn" data-act="changeName">更換</button>');
+  el.innerHTML='<span>填寫身分 <b>'+esc(nameOf(sv,myMember))+'</b>'+(login?' <span class="sub">（登入：'+esc(login)+'）</span>':'')+'</span>'+(sv.closed||fillable(sv).filter(x=>x.k!==myMember).length===0?'':'<button class="linkbtn" data-act="changeName">代填其他人</button>');
 }
 function renderFoot(){
   const f=$("#foot");
@@ -633,6 +645,8 @@ function surveyCard(s){
     '<span class="sr">'+md(s.dates[0])+' 到 '+md(s.dates[s.dates.length-1])+'</span>'+
     '<span class="sm">'+n+' / '+memOf(s).length+' 人已回覆'+(mine?(done?'，你已填寫':'，你還沒填'):'')+'</span></button>';
 }
+/* 成員代號 → Discord ID（資料庫規則用來確認是不是本人） */
+const didMap=ms=>{const o={};ms.forEach(m=>{if(m.did)o[m.k]=m.did;});return o;};
 function syncUrlSoon(){queueMicrotask(syncUrl);}
 /* 固定團的調查列表：進行中的卡片可以直接填寫或看結果 */
 function teamCard(s){
@@ -714,8 +728,11 @@ function renderFill(){
   if(!sv){v.innerHTML='';return;}
   if(!myMember||changingName){
     const done=surveyResps(sv.id);
-    v.innerHTML='<div class="panel"><h2>你是「'+esc(teamOf(sv))+'」的哪位隊員？</h2><p class="muted">選一次就好，這台裝置之後開這個團的調查會記得你。</p><div class="namegrid">'+
-      memOf(sv).map(m=>'<button class="namebtn" data-member="'+esc(m.k)+'">'+esc(m.n)+(m.k===myMember?'<small>目前身分</small>':done[m.k]?'<small>這次已填過</small>':'')+'</button>').join("")+
+    if(!authUser){v.innerHTML='<div class="panel"><h2>登入後才能填寫</h2><p class="muted">為了確認是本人填的，出席調查要先用 Discord 登入。登入前可以先看「看大家的結果」。</p><p><button class="btn primary" data-act="dclogin">用 Discord 登入</button></p></div>';return;}
+    const F=fillable(sv);
+    if(!F.length){v.innerHTML='<div class="panel"><h2>你不在這份調查的名單裡</h2><p class="muted">只有名單上的隊員本人、團長，或被開放代填的人可以填寫。如果你應該在名單裡，請團長在「管理調查」補上你的 Discord ID。</p></div>';return;}
+    v.innerHTML='<div class="panel"><h2>'+(myMember?'要幫誰填？':'你要填誰的時間？')+'</h2><p class="muted">'+(myMember?'只列出你可以代填的人（代填權限在請假行事曆設定，請假、揪團、出席調查共用）。':'你的帳號沒有對到名單上的人，下面是你可以代填的隊員。')+'</p><div class="namegrid">'+
+      F.map(m=>'<button class="namebtn" data-member="'+esc(m.k)+'">'+esc(m.n)+(m.k===myMember?'<small>目前身分</small>':done[m.k]?'<small>這次已填過</small>':'')+'</button>').join("")+
       '</div>'+(changingName?'<p style="margin-top:10px"><button class="linkbtn" data-act="cancelName">取消</button></p>':'')+'</div>';
     return;
   }
@@ -801,7 +818,7 @@ async function save(note){
     if(note)data.note=String(note).slice(0,100);
     await setDoc(doc(db,"surveys",curSid,"responses",myMember),data);
     dirty=false;justSaved=Date.now();toast("已儲存");notifyWorker(curSid);renderHero();
-  }catch(err){console.error(err);toast(err&&err.code==="permission-denied"?"無法儲存：調查可能已截止":"儲存失敗，請稍後再試");}
+  }catch(err){console.error(err);toast(err&&err.code==="permission-denied"?"無法儲存：調查可能已截止，或你沒有幫這位隊員填寫的權限":"儲存失敗，請稍後再試");}
   saving=false;updateSave();
 }
 
@@ -1059,7 +1076,7 @@ function setupManage(){
       }
       const ref=await addDoc(collection(db,"surveys"),{
         team,title:$("#fTitle").value.trim()||"出席調查",dates:ds,holidays:[...fHol],note:$("#fNote").value.trim(),
-        ...(fStaticTid?{tid:fStaticTid}:{}),members,memberKeys:members.map(m=>m.k),events:fEvents.map(e=>({d:e.d,a:e.a,b:e.b,label:e.label})),closed:false,createdAt:Date.now()
+        ...(fStaticTid?{tid:fStaticTid}:{}),members,memberKeys:members.map(m=>m.k),memberDids:didMap(members),events:fEvents.map(e=>({d:e.d,a:e.a,b:e.b,label:e.label})),closed:false,createdAt:Date.now()
       });
       $("#fNote").value="";fEvents=[];renderEvList();tab="fill";selectSurvey(ref.id);toast("已發起，用「複製連結」把網址傳給團員吧");
     }catch(e){console.error(e);msg.textContent=e&&e.code==="permission-denied"?"沒有權限：請確認登入的是團長帳號，且 Firestore 規則已更新為新版。":"發起失敗，請再試一次。";}
@@ -1116,7 +1133,7 @@ function setupManage(){
         if(bad){toast("「"+bad.n+"」的 Discord ID 格式不對，應該是 15～21 位數字");return;}
         const members=mem.map((m,i)=>{const o={k:m.k,n:m.n};if(vals[i])o.did=vals[i];if(m.uid)o.uid=m.uid;return o;});
         b.disabled=true;
-        await updateDoc(doc(db,"surveys",id),{members,memberKeys:members.map(m=>m.k)});
+        await updateDoc(doc(db,"surveys",id),{members,memberKeys:members.map(m=>m.k),memberDids:didMap(members)});
         const sync=document.getElementById("didSync");const team=teams.find(t=>t.name===teamOf(sv));
         if(team&&sync&&sync.checked){
           const dids=Object.assign({},team.dids||{});mem.forEach((m,i)=>{if(vals[i])dids[m.n]=vals[i];else delete dids[m.n];});
@@ -1227,6 +1244,7 @@ function setupEvents(){
       else if(a==="help"){helpOpen=!helpOpen;renderFill();}
       else if(a==="lvMore"){lvOpen=!lvOpen;renderFill();}
       else if(a==="cancelName"){changingName=false;renderFill();}
+      else if(a==="dclogin"){location.href=WORKER_URL.replace(/\/+$/,"")+"/auth/discord/login?return="+encodeURIComponent(location.origin+location.pathname+location.search);}
       else if(a==="drag"){dragMode=!dragMode;renderFill();}
       else if(a==="clear"){let n=0;for(const d in draft)n+=draft[d].size;if(!n){toast("目前沒有勾選任何時間");return;}
         const snap={};for(const d in draft)snap[d]=new Set(draft[d]);const key=draftKey;
@@ -1332,6 +1350,8 @@ mountNav({page:"team",auth});
     if(u){try{authClaims=(await u.getIdTokenResult()).claims||{};}catch(_){}}
     isOwner=!!(u&&((u.email&&u.email.toLowerCase()===OWNER_EMAIL.toLowerCase())||authClaims.dc===OWNER_DISCORD_ID));
     startLeave(u);
+    if(pcfgUnsub){pcfgUnsub();pcfgUnsub=null;}pcfg={};actAs={};
+    if(u)pcfgUnsub=onSnapshot(doc(db,"awayCfg","main"),s=>{pcfg=s.exists()?s.data():{};syncDraft();renderAll();},()=>{pcfg={};});
     if(staticsUnsub){staticsUnsub();staticsUnsub=null;}statics=[];leadTids=[];
     if(u)staticsUnsub=onSnapshot(collection(db,"statics"),s=>{
       statics=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));

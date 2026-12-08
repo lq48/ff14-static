@@ -41,6 +41,19 @@ service cloud.firestore {
           || (s.get('memberKeys', []).size() == 0 && isLegacyMember(m));
     }
 
+    // 誰可以寫某位隊員（調查成員代號 m）的回覆：必須登入，且是
+    //   本人（調查的 memberDids[m] 等於登入的 Discord ID）、總團長、這團有出席調查權限的團長，
+    //   或代填名單（awayCfg/main 的 proxies，請假／揪團／出席調查共用）有開放給他的人
+    function surveyCanFill(s, m) {
+      return request.auth != null && (
+        isOwner()
+        || surveyLeader(s.get('tid', ''))
+        || (s.get('memberDids', {}).get(m, '') != ''
+            && (s.memberDids[m] == request.auth.token.get('dc', 'x')
+                || awayHelper('dc_' + s.memberDids[m])))
+      );
+    }
+
     // 常用團隊：只有團長能讀寫
     match /teams/{tid} {
       allow read, write: if isOwner();
@@ -62,12 +75,13 @@ service cloud.firestore {
       );
       allow delete: if isOwner() || surveyLeader(resource.data.get('tid', ''));
 
-      // 回覆：拿到網址的人都能填，但必須是該調查名單裡的隊員，且調查還沒截止
+      // 回覆：必須是該調查名單裡的隊員、調查還沒截止，且寫的人是本人或有代填權限（見 surveyCanFill）
       match /responses/{member} {
         allow read: if true;
         allow delete: if isOwner() || surveyLeader(get(/databases/$(database)/documents/surveys/$(sid)).data.get('tid', ''));
         allow create, update: if exists(/databases/$(database)/documents/surveys/$(sid))
           && isSurveyMember(get(/databases/$(database)/documents/surveys/$(sid)).data, member)
+          && surveyCanFill(get(/databases/$(database)/documents/surveys/$(sid)).data, member)
           && get(/databases/$(database)/documents/surveys/$(sid)).data.closed == false
           && request.resource.data.keys().hasOnly(['slots', 'updatedAt', 'note'])
           && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 100))
@@ -383,10 +397,10 @@ service cloud.firestore {
     function enclaveMember() {
       return isOwner() || (request.auth != null && request.auth.token.get('dc', '') != '');
     }
-    // 揪團代填權限：總團長一對一開放，proxies.{被代填的人}.{代填的人} == true
+    // 揪團代填權限：和請假、出席調查共用同一份代填名單（awayCfg/main 的 proxies.{被代填的人}.{代填的人}）
+    //   舊的 eventsCfg/main 保留但不再使用
     function eventHelper(uid) {
-      return request.auth != null && exists(/databases/$(database)/documents/eventsCfg/main)
-        && get(/databases/$(database)/documents/eventsCfg/main).data.get('proxies', {}).get(uid, {}).get(request.auth.uid, false) == true;
+      return request.auth != null && awayHelper(uid);
     }
     // 回覆截止（due，毫秒；0 或沒有＝不設定）：截止後只剩總團長和發起人能寫回覆
     function rsvpOpen(eid) {

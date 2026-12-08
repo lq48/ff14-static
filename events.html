@@ -236,7 +236,7 @@ function listHTML(){
     return '<a class="card" href="events.html?e='+encodeURIComponent(id)+'"><div class="row"><span class="pill kind">'+esc(e.kind||"其他")+'</span>'+statusPill(e)+'</div><h3>'+esc(e.title)+'</h3><div class="meta">'+
       (f?'確定時間：'+esc(whenTxt(f)):(e.slots||[]).length?'候選時間：'+esc((e.slots||[]).slice(0,3).map(whenTxt).join("、"))+((e.slots||[]).length>3?" 等":""):"只問參加意願")+
       (evDue(e)&&e.status==="open"?'<br>'+esc(dueLine(e)):'')+'<br>發起人：'+esc(nameOf(users[e.by]))+'</div></a>';};
-  return '<div class="top"><div><h1>揪團活動</h1><div class="sub">任何人都能發起，問大家要不要參加、哪個時間可以</div></div><div class="row">'+(isOwner?'<button class="btn" data-a="helpers">代填權限</button>':'')+'<button class="btn primary" data-a="new">＋ 發起揪團</button></div></div>'+
+  return '<div class="top"><div><h1>揪團活動</h1><div class="sub">任何人都能發起，問大家要不要參加、哪個時間可以</div></div><div class="row">'+(isOwner?'<a class="btn" href="away.html?settings=proxy" title="請假、揪團、出席調查共用同一份代填名單">代填權限</a>':'')+'<button class="btn primary" data-a="new">＋ 發起揪團</button></div></div>'+
     (act.length?'<div class="cards">'+act.map(card).join("")+'</div>':'<div class="panel empty">目前沒有進行中的揪團，來發起一個吧！</div>')+
     (past.length?'<details class="panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">已結束的活動（'+past.length+'）</summary><div class="cards" style="margin-top:12px">'+past.map(card).join("")+'</div></details>':'');
 }
@@ -384,26 +384,6 @@ function openShare(){const id=view.e,e=events[id];const m=document.createElement
   });
 }
 
-/* ===== 代填權限（只有總團長能設定）：一對一開放，例如 A 可以幫 B 填 ===== */
-function openHelpers(){const m=document.createElement("div");
-  const P=JSON.parse(JSON.stringify(ecfg.proxies||{}));
-  m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px";
-  const ids=Object.keys(users).filter(u=>users[u].dc).sort((a,b)=>nameOf(users[a]).localeCompare(nameOf(users[b]),"zh-Hant"));
-  const draw=()=>{m.innerHTML='<div class="panel" role="dialog" aria-modal="true" style="max-width:520px;width:100%;margin:0;max-height:90vh;overflow:auto"><h2>代填權限</h2><p class="hint" style="margin:0 0 10px">每個人可以指定誰能幫他填揪團，例如情侶互相代填。你自己本來就能幫所有人填。</p>'+
-    '<div class="row" style="margin-bottom:8px"><button class="btn sm" data-x="copyaway">沿用請假行事曆的代填設定</button></div>'+
-    ids.map(t=>{const hs=Object.keys(P[t]||{}).filter(h=>P[t][h]);return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b style="min-width:72px">'+esc(nameOf(users[t]))+'</b><span class="muted" style="font-size:12.5px">可以幫他填的人：</span>'+
-      hs.map(h=>'<span class="pill y" style="display:inline-flex;gap:4px;align-items:center">'+esc(nameOf(users[h]))+'<button type="button" data-x="rm" data-t="'+esc(t)+'" data-h="'+esc(h)+'" aria-label="移除 '+esc(nameOf(users[h]))+'" style="border:0;background:none;color:inherit;padding:0 2px">×</button></span>').join("")+
-      '<select class="f" data-add="'+esc(t)+'" style="width:auto;min-height:30px;font-size:12.5px"><option value="">＋ 加入…</option>'+ids.filter(h=>h!==t&&!hs.includes(h)&&h!==me.uid).map(h=>'<option value="'+esc(h)+'">'+esc(nameOf(users[h]))+'</option>').join("")+'</select></div></div>';}).join("")+
-    '<div class="end"><button class="btn" data-x="close">取消</button><button class="btn primary" data-x="save">儲存</button></div></div>';};
-  draw();document.body.appendChild(m);
-  m.addEventListener("change",ev=>{const t=ev.target.dataset.add;if(t&&ev.target.value){(P[t]=P[t]||{})[ev.target.value]=true;draw();}});
-  m.addEventListener("click",async ev=>{const x=ev.target.closest("[data-x]");if(ev.target===m||(x&&x.dataset.x==="close")){m.remove();return;}if(!x)return;
-    if(x.dataset.x==="rm"){delete (P[x.dataset.t]||{})[x.dataset.h];draw();}
-    else if(x.dataset.x==="copyaway"){try{const sn=await getDoc(doc(db,"awayCfg","main"));const ap=(sn.exists()&&sn.data().proxies)||{};Object.keys(ap).forEach(t=>Object.keys(ap[t]||{}).forEach(h=>{if(ap[t][h])(P[t]=P[t]||{})[h]=true;}));draw();toast("已帶入，記得按儲存");}catch(err){toast("讀取失敗："+(err.code||err.message));}}
-    else if(x.dataset.x==="save"){Object.keys(P).forEach(t=>{Object.keys(P[t]).forEach(h=>{if(!P[t][h])delete P[t][h];});if(!Object.keys(P[t]).length)delete P[t];});
-      try{await setDoc(doc(db,"eventsCfg","main"),{proxies:P,updatedAt:Date.now()});toast("已儲存");m.remove();}catch(err){toast("儲存失敗："+(err.code==="permission-denied"?"Firestore 規則還沒更新":err.code||err.message));}}});
-}
-
 /* ===== 存檔 ===== */
 async function saveForm(){const F=form;
   const title=(F.title||"").trim();if(!title){toast("請填活動名稱");return;}
@@ -446,7 +426,6 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest("[data-a]
   else if(a==="job"){const k=b.dataset.k,i=draft.jobs.indexOf(k);if(i>=0)draft.jobs.splice(i,1);else draft.jobs.push(k);draft.dirty=true;render();}
   else if(a==="save")saveRsvp();
   else if(a==="share")openShare();
-  else if(a==="helpers")openHelpers();
   else if(a==="unrsvp"){if(!armed(b,"再按一次撤回"))return;try{await deleteDoc(doc(db,"events",view.e,"rsvp",draft.who||me.uid));draft=null;toast("已撤回");}catch(err){toast("撤回失敗");}}
   else if(a==="fix"){try{await updateDoc(doc(db,"events",view.e),{status:"fixed",fixed:b.dataset.s,updatedAt:Date.now()});toast("已定案");}catch(err){toast("失敗："+(err.code||err.message));}}
   else if(a==="unfix"){await updateDoc(doc(db,"events",view.e),{status:"open",fixed:"",updatedAt:Date.now()});}
@@ -475,7 +454,8 @@ function watchRsvp(id){if(rsvpFor===id)return;if(rsvpUnsub)rsvpUnsub();rsvp={};r
   rsvpUnsub=onSnapshot(collection(db,"events",id,"rsvp"),s=>{rsvp={};s.forEach(d=>{rsvp[d.id]=cleanRsvp(d.data());});if(!(draft&&draft.dirty))draft=null;if(!form)render();},err=>{console.error(err);toast("讀取回覆失敗："+(err.code==="permission-denied"?"Firestore 規則可能還沒更新":err.code));});}
 function start(){
   onSnapshot(collection(db,"users"),s=>{users={};s.forEach(d=>{users[d.id]=d.data();});if(!form)render();},()=>{});
-  onSnapshot(doc(db,"eventsCfg","main"),s=>{ecfg=s.exists()?s.data():{};if(!form&&!(draft&&draft.dirty))render();},()=>{ecfg={};});
+  /* 代填名單：和請假、出席調查共用 awayCfg/main */
+  onSnapshot(doc(db,"awayCfg","main"),s=>{ecfg=s.exists()?{proxies:s.data().proxies||{}}:{};if(!form&&!(draft&&draft.dirty))render();},()=>{ecfg={};});
   onSnapshot(collection(db,"events"),s=>{events={__loaded:true};s.forEach(d=>{events[d.id]=d.data();});if(!form&&!(draft&&draft.dirty))render();},err=>{console.error(err);events={__loaded:true};$("#app").innerHTML='<div class="panel empty">讀取揪團資料失敗：'+(err.code==="permission-denied"?"Firestore 規則還沒加上揪團的部分。":esc(err.code||err.message))+'</div>';});
 }
 view=readView();if(new URLSearchParams(location.search).has("new")){history.replaceState(null,"","events.html");form="pending";}

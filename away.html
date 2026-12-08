@@ -216,6 +216,7 @@ const fb=initializeApp(FIREBASE_CONFIG),auth=getAuth(fb),db=getFirestore(fb);
 mountNav({page:"away",auth});
 
 /* ===== 狀態 ===== */
+let openedFromUrl=false;
 let evs={},rs={},me=null,isOwner=false,users={},statics=[],mem={},cfg={access:{},proxies:{}},away={},priv={};
 const QS=new URLSearchParams(location.search);let pendingOpen=QS.has("new")||QS.has("u")?{u:QS.get("u"),d:QS.get("d")}:null,cfgLoaded=false,usersLoaded=false;
 let sel=new Set(),onlyAway=false,months=1,mOff=0,showEv=false,upOpen=false,resetScroll=false,modal=null,toastT=null,started=false,canList=false,canPriv=false;
@@ -348,7 +349,7 @@ function renderModal(){
       ids.map(id=>'<div class="srow"><span>'+esc(nameOf(users[id]))+'</span><select class="f" data-acc="'+esc(id)+'" aria-label="'+esc(nameOf(users[id]))+' 的權限"><option value="">只看得到自己</option><option value="view"'+(A[id]==="view"?" selected":"")+'>可檢視全部</option><option value="lead"'+(A[id]==="lead"?" selected":"")+'>團長（也看得到私人理由）</option></select></div>').join("")+'</div>';
     h+='<div class="panel"><h2>成員順序</h2><p class="hint" style="margin-top:0">行事曆和清單都照這個順序排，只有你可以調整。</p>'+
       modal.order.map((id,i)=>'<div class="ord"><span class="n">'+(i+1)+'</span><span class="t">'+esc(nameOf(users[id]))+'</span><button class="btn sm" data-a="oup" data-i="'+esc(i)+'"'+(i?'':' disabled')+' aria-label="'+esc(nameOf(users[id]))+' 往上">↑</button><button class="btn sm" data-a="odn" data-i="'+esc(i)+'"'+(i<modal.order.length-1?'':' disabled')+' aria-label="'+esc(nameOf(users[id]))+' 往下">↓</button></div>').join("")+'</div>';
-    h+='<div class="panel"><h2>代填</h2><p class="hint" style="margin-top:0">被設定的人可以幫對方新增、修改請假，也看得到對方的私人理由。</p>'+
+    h+='<div class="panel" id="proxySet"><h2>代填（請假、揪團、出席調查共用）</h2><p class="hint" style="margin-top:0">被設定的人可以幫對方：新增、修改請假（也看得到私人理由）、回覆揪團、填出席調查。三個功能共用這一份名單。</p>'+
       Object.keys(users).sort((a,b)=>nameOf(users[a]).localeCompare(nameOf(users[b]),"zh-Hant")).map(t=>{const hs=Object.keys(P[t]||{});
         return '<div class="prow"><b>'+esc(nameOf(users[t]))+'</b> 可以由這些人代填：<div class="hl">'+hs.map(x=>'<span class="tag">'+esc(nameOf(users[x]))+'<button aria-label="移除 '+esc(nameOf(users[x]))+'" data-a="prm" data-t="'+esc(t)+'" data-h="'+esc(x)+'">×</button></span>').join("")+
         '<select class="f" style="width:auto;min-height:30px;padding:2px 6px" data-padd="'+esc(t)+'" aria-label="新增代填的人"><option value="">＋ 新增</option>'+Object.keys(users).filter(x=>x!==t&&!hs.includes(x)).sort((a,b)=>nameOf(users[a]).localeCompare(nameOf(users[b]),"zh-Hant")).map(x=>'<option value="'+esc(x)+'">'+esc(nameOf(users[x]))+'</option>').join("")+'</select></div></div>';}).join("")+'</div>';
@@ -439,7 +440,10 @@ function start(){
   sub("statics",collection(db,"statics"),s=>{statics=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.name||"").localeCompare(b.name||"","zh-Hant"));sel=new Set([...sel].filter(t=>statics.some(s=>s.id===t)));render();});
   sub("members",collectionGroup(db,"members"),s=>{mem={};s.forEach(d=>{const p=d.ref.parent.parent;if(!p||(d.data().status!=="active"))return;(mem[p.id]=mem[p.id]||{})[d.id]=true;});render();});
   sub("ev",collection(db,"events"),s=>{evs={};s.forEach(d=>{evs[d.id]=d.data();});syncRs();render();},()=>{evs={};});
-  sub("cfg",doc(db,"awayCfg","main"),s=>{cfg=s.exists()?s.data():{access:{},proxies:{}};cfg.access=cfg.access||{};cfg.proxies=cfg.proxies||{};cfgLoaded=true;applyAccess();render();},e=>{console.error(e);cfgLoaded=true;render();});
+  sub("cfg",doc(db,"awayCfg","main"),s=>{cfg=s.exists()?s.data():{access:{},proxies:{}};cfg.access=cfg.access||{};cfg.proxies=cfg.proxies||{};cfgLoaded=true;applyAccess();render();
+    /* 從揪團或出席調查的「代填權限」過來：直接打開設定 */
+    if(isOwner&&!openedFromUrl&&new URLSearchParams(location.search).get("settings")){openedFromUrl=true;modal={k:"settings",order:sortIds(Object.keys(users)),access:{...(cfg.access||{})},proxies:JSON.parse(JSON.stringify(cfg.proxies||{}))};renderModal();setTimeout(()=>{const x=document.getElementById("proxySet");if(x)x.scrollIntoView({block:"start"});},50);}
+  },e=>{console.error(e);cfgLoaded=true;render();});
 }
 onAuthStateChanged(auth,async u=>{
   if(!u){me=null;render();return;}
