@@ -90,7 +90,9 @@ async def m():
     ok("回憶錄還在準備中" in await p.inner_text("#memories") and errs==[],"規則還沒發布：大廳安靜顯示準備中，其他功能正常");await ctx.close()
     # ---- 大廳 ----
     ctx,p,errs,calls=await open_page(b,"index.html?mock=member");await p.wait_for_timeout(700)
-    t=await p.evaluate("[...document.querySelectorAll('#memories .mm-t')].map(x=>x.textContent)");ok(t==["週末挖寶團","M6S 開荒第一晚","萬聖節大合照"],"大廳只顯示最新 3 筆："+str(t))
+    # 「拾起一段回憶」正在展示的那張（每天不同）不在下方重複
+    fr=await p.evaluate("(document.querySelector('#memFrame .mf-cap b')||{}).textContent||''")
+    t=await p.evaluate("[...document.querySelectorAll('#memories .mm-t')].map(x=>x.textContent)");ok(t==[x for x in ["週末挖寶團","M6S 開荒第一晚","萬聖節大合照"] if x!=fr],"大廳只顯示最新 3 筆（扣掉相框那張「"+fr+"」）："+str(t))
     await ctx.close()
     ctx,p,errs,calls=await open_page(b,"index.html?mock=member",375,812);await p.wait_for_timeout(600)
     bn=await p.evaluate("[...document.querySelectorAll('#bnav a')].map(a=>a.dataset.navk)");ok(len(bn)==5 and "memories" not in bn,"手機底部導覽維持 5 格")

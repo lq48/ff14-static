@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="skin.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>光之戰士飛地</title>
+<title>光之戰士．飛地</title>
 <script>
   // 舊的調查連結（?s=…）自動轉到出席表頁
   if (new URLSearchParams(location.search).get("s")) location.replace("schedule.html" + location.search + location.hash);
@@ -430,7 +430,7 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .crfoot{margin:48px auto 24px;padding:0 16px;max-width:900px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
-<link rel="stylesheet" href="cozy.css?v=24">
+<link rel="stylesheet" href="cozy.css?v=25">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -461,7 +461,7 @@ a{color:var(--accent)}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
 import { initAwayMini } from "./away-mini.js?v=gr4";
 import { startIcons, icon } from "./icons.js?v=8";
-import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=10";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=11";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -706,7 +706,7 @@ document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.p
 function renderMe(){
   const inTeam=view==="team"||view==="manage"||view==="mod";
   const st=inTeam?cur():null;
-  document.title=st?st.name+"｜光之戰士飛地":"光之戰士飛地";
+  document.title=st?st.name+"｜光之戰士．飛地":"光之戰士．飛地";
   setNavActive(inTeam?"team":(view==="tools"||view==="linkform")?"tools":"lobby");
   if(!me){setNavUser(null);return;}
   const p=users[me.uid];
@@ -715,11 +715,11 @@ function renderMe(){
 const toolCards=()=>
   '<a class="mod" href="schedule.html"><span class="t">出席時間調查</span><span class="d">填寫可以出團的時段</span><span class="badge open">使用中</span></a>'+
   '<a class="mod" href="moogle.html"><span class="t">莫古莫古大收集試算</span><span class="d">勾選想換的道具，計算所需稀少奇譚神點石</span><span class="badge open">使用中</span></a>';
-const groupFigure=()=>'<figure class="group"><img src="img/group-2026-halloween-1920.webp" srcset="img/group-2026-halloween-960.webp 960w, img/group-2026-halloween-1920.webp 1920w" sizes="(max-width:1100px) 100vw, 1100px" alt="光之戰士飛地的大家，在 2026 年萬聖節穿著各式服裝一起合照" width="1920" height="900" loading="lazy"><figcaption><span class="cap">一起走過的每一場冒險</span><span class="gtag">2026 萬聖節 · 光之戰士飛地</span></figcaption></figure>';
+const groupFigure=()=>'<figure class="group"><img src="img/group-2026-halloween-1920.webp" srcset="img/group-2026-halloween-960.webp 960w, img/group-2026-halloween-1920.webp 1920w" sizes="(max-width:1100px) 100vw, 1100px" alt="光之戰士．飛地的大家，在 2026 年萬聖節穿著各式服裝一起合照" width="1920" height="900" loading="lazy"><figcaption><span class="cap">一起走過的每一場冒險</span><span class="gtag">2026 萬聖節 · 光之戰士．飛地</span></figcaption></figure>';
 /* 未登入：只顯示公開內容（介紹、合照、不用登入的工具），不讀任何團員資料 */
 function signedOutHTML(){
   return'<div class="welcome"><span class="wl-logo">'+icon("home",30)+'</span>'+
-    '<h1>光之戰士飛地</h1>'+
+    '<h1>光之戰士．飛地</h1>'+
     '<p class="lead">我們的 FF14 小據點。固定團的陣容、揪團、請假和配裝進度都放在這裡，下線之後也找得到彼此。</p>'+
     '<div class="wl-cta"><button class="btn discord" data-act="dclogin">'+icon("login",20)+'用 Discord 登入</button><span class="note">團員資料只有登入後才看得到</span></div>'+
     groupFigure()+
@@ -784,7 +784,7 @@ function syncEvRs(){const want=new Set(evActive().slice(0,6).map(e=>e.id));
 /* 大廳問候語：依時段打招呼，再用一句話說今天的狀況 */
 function greetHello(p){const h=new Date().getHours(),n=p?esc(nameOf(p)):"";
   const w=h>=5&&h<11?"早安":h<14?"午安":h<18?"午安":h<23?"晚上好":"夜深了";
-  return p?(w==="夜深了"?"夜深了，"+n+"，早點休息喔。":w+"，"+n+"。"):"歡迎來到光之戰士飛地。";}
+  return p?(w==="夜深了"?"夜深了，"+n+"，早點休息喔。":w+"，"+n+"。"):"歡迎來到光之戰士．飛地。";}
 /* 問候語下的一句話：先講今天和我有關的活動，沒有就講我的下一場；不再拿別人的請假當主要內容 */
 /* 問候語下的一句話：簡短的今日摘要（完整日期、時間、名稱在下面的「接下來的冒險」，這裡不重複） */
 function greetLine(){

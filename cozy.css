@@ -1,5 +1,5 @@
 /* =====================================================================
-   光之戰士飛地：全站樣式（Cozy 設計系統）
+   光之戰士．飛地：全站樣式（Cozy 設計系統）
    - 預設套用溫馨風格（<html data-skin="cozy">，由 skin.js 設定）
    - 季節主題（<html data-season="christmas">，由 skin.js 依日期設定）在檔案最後覆寫色票
    - 各頁自己的 <style> 定義版面；這個檔案提供 tokens、主題覆寫與共用元件
@@ -425,9 +425,11 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .ag-foot{margin:12px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
 @media (max-width:480px){.ag-day{grid-template-columns:52px 1fr;gap:8px}.ag-day.quiet{grid-template-columns:auto 1fr}.ag-n{min-width:0;flex-basis:100%}}
 /* 已定案活動的統一排列：日期｜時間、名稱、標籤｜參加狀態與入口（下一場同樣排列，用背景與字級強調） */
-#agenda .ag-day{grid-template-columns:76px 1fr;gap:0;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+#agenda{--ag-dw:96px}
+/* 日期欄：固定寬度對齊，字型較寬時自動撐開，不會碰到分隔線 */
+#agenda .ag-day{grid-template-columns:minmax(var(--ag-dw),max-content) 1fr;gap:0;padding:4px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 #agenda .ag-day:first-child,#agenda .ag-day.ag-next+.ag-day{border-top:0}
-#agenda .ag-date{padding:10px 12px 10px 4px;border-right:1px solid var(--line);align-self:stretch}
+#agenda .ag-date{padding:10px 12px 10px 4px;border-right:1px solid var(--line);align-self:stretch;white-space:nowrap;min-width:0}
 #agenda .ag-date b{font-size:18px;font-weight:800}
 #agenda .ag-items{gap:0}
 #agenda .ag{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-height:52px;padding:8px 6px 8px 16px;border-radius:var(--r-md);background:transparent;box-shadow:none}
@@ -443,11 +445,11 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .ag-go{font-size:20px;line-height:1;color:var(--muted);padding:0 4px}
 /* 下一場 */
 #agenda .ag-day.ag-next{display:block;padding:2px 0 8px}
-.ag-nextcard{display:grid;grid-template-columns:76px 1fr auto;grid-template-areas:"badge badge me" "date mid side";align-items:center;gap:8px 0;padding:12px 16px 14px 14px;border-radius:var(--r-lg,18px);background:color-mix(in srgb,var(--sage) 70%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sage-ink) 28%,transparent)}
+.ag-nextcard{display:grid;grid-template-columns:minmax(var(--ag-dw),max-content) 1fr auto;grid-template-areas:"badge badge me" "date mid side";align-items:center;gap:8px 0;padding:12px 16px 14px 14px;border-radius:var(--r-lg,18px);background:color-mix(in srgb,var(--sage) 70%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sage-ink) 28%,transparent)}
 .nx-badge{grid-area:badge;justify-self:start;display:inline-flex;align-items:center;padding:3px 12px;border-radius:var(--r-pill);background:var(--sage-ink);color:var(--surface);font-size:13px;font-weight:700}
 .ag-nextcard>.ag-me{grid-area:me;justify-self:end;margin:0}
-.nx-date{grid-area:date;display:flex;flex-direction:column;line-height:1.2;padding:2px 12px 2px 4px;border-right:1px solid color-mix(in srgb,var(--sage-ink) 25%,transparent);align-self:stretch;justify-content:center}
-.nx-date b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.nx-date{grid-area:date;display:flex;flex-direction:column;line-height:1.2;white-space:nowrap;min-width:0;padding:2px 12px 2px 4px;border-right:1px solid color-mix(in srgb,var(--sage-ink) 25%,transparent);align-self:stretch;justify-content:center}
+.nx-date b{font-size:24px;letter-spacing:-.01em;font-weight:800;font-variant-numeric:tabular-nums}
 .nx-date span{font-size:13px;color:var(--muted)}
 .nx-mid{grid-area:mid;display:grid;gap:6px;min-width:0;padding-left:16px}
 .nx-mid .ag-t{font-size:clamp(19px,3.4vw,24px);font-weight:800;line-height:1.2}
@@ -459,13 +461,13 @@ html{scroll-padding-top:calc(var(--sb-h) + 8px)}
 .nx-links a{color:var(--muted)}
 .nx-links a:hover{color:var(--ink)}
 @media (max-width:560px){
-  #agenda .ag-day{grid-template-columns:58px 1fr}
+  #agenda{--ag-dw:80px}
   #agenda .ag-date{padding:8px 8px 8px 2px}
   #agenda .ag{padding:8px 2px 8px 10px;align-items:flex-start;flex-wrap:wrap}
   .ag-side{margin-left:auto}
-  .ag-nextcard{grid-template-columns:58px 1fr auto;grid-template-areas:"badge badge me" "date mid mid" "side side side";padding:12px}
+  .ag-nextcard{grid-template-columns:minmax(var(--ag-dw),max-content) 1fr auto;grid-template-areas:"badge badge me" "date mid mid" "side side side";padding:12px}
   #agenda .ag-side .ag-me{font-size:11.5px;padding:1px 7px}
-  .nx-date b{font-size:22px}
+  .nx-date b{font-size:19px}
   .nx-mid{padding-left:10px}
   .nx-side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:6px 0 0;border-top:1px dashed color-mix(in srgb,var(--sage-ink) 25%,transparent)}
 }

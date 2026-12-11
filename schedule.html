@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="skin.js?v=3"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>出席時間調查｜光之戰士飛地</title>
+<title>出席時間調查｜光之戰士．飛地</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23DD7655%27/%3E%3Cg transform=%27translate(4 4)%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.1%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M21 12l-9-9-9 9h2v7a2 2 0 0 0 2 2h6%27/%3E%3Cpath d=%27M9 21v-6a2 2 0 0 1 2-2h2%27/%3E%3Cpath d=%27M18 22l3.35-3.284a2.143 2.143 0 0 0 .005-3.071 2.242 2.242 0 0 0-3.129-.006l-.224.22-.223-.22a2.242 2.242 0 0 0-3.128-.006 2.143 2.143 0 0 0-.006 3.071L18 22z%27/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -345,7 +345,7 @@ p.hidnote{margin:0 0 6px}
   .savebar{padding-left:12px}
 }
 </style>
-<link rel="stylesheet" href="cozy.css?v=24">
+<link rel="stylesheet" href="cozy.css?v=25">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -455,7 +455,7 @@ p.hidnote{margin:0 0 6px}
 </script>
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
-import { mountNav } from "./nav.js?v=10";
+import { mountNav } from "./nav.js?v=11";
 import { undoToast } from "./ui.js?v=1";
 import { awayEntries, awayDay } from "./common.js?v=5";
 const NOTIFY_URL = WORKER_URL;   // 設定都在 config.js
@@ -632,7 +632,7 @@ function renderWho(){
 }
 function renderFoot(){
   const f=$("#foot");
-  const home='<a class="linkbtn" href="./">回光之戰士飛地</a>';
+  const home='<a class="linkbtn" href="./">回光之戰士．飛地</a>';
   if(authUser){
     f.innerHTML=home+'<span></span><button class="linkbtn" data-act="logout">登出</button>';
     f.querySelector("span").textContent="已登入："+(authClaims.dcn||authUser.email||"")+(isOwner?"（總團長）":leadTids.length?"（團長）":"");
