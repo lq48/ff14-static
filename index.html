@@ -430,7 +430,7 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 .crfoot{margin:48px auto 24px;padding:0 16px;max-width:900px;text-align:center;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
-<link rel="stylesheet" href="cozy.css?v=25">
+<link rel="stylesheet" href="cozy.css?v=26">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -461,7 +461,7 @@ a{color:var(--accent)}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
 import { initAwayMini } from "./away-mini.js?v=gr4";
 import { startIcons, icon } from "./icons.js?v=8";
-import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=11";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=12";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -542,7 +542,7 @@ let users={},statics=[],mem={},curTid=null,view="lobby",mgTab="";
 let unsub=[],ready={users:false,statics:false,mem:false};
 let profileDraft=null,tgtDraft=null,phDraft={did:"",nick:"",job:"",charName:"",server:"",welcome:false};
 let links={},linkFilter="全部",linkQuery="",linkManage=false,linkDraft=null,linkSrc={};
-let recentMems=[],memState="loading",svs=[],svRs={},svSubs={},membersOpen=false,pendingJump=null,jumpUntil=0,otherTeamsOpen=false;
+let newsTop=[],newsState="loading",newsPend=0,recentMems=[],memState="loading",svs=[],svRs={},svSubs={},membersOpen=false,pendingJump=null,jumpUntil=0,otherTeamsOpen=false;
 /* 表單有改動但還沒儲存（靈魂水晶、分享連結、建立固定團、團隊資料、BiS 本期設定） */
 let formDirty=false,leaveArmedAt=0;
 const FORM_SEL=".form,.phform,#tgtList";
@@ -604,6 +604,10 @@ function subscribe(){
   unsub.push(onSnapshot(collection(db,"surveys"),s=>{svs=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>Array.isArray(x.dates)&&x.dates.length);syncSvRs();render(true);},e=>{console.warn("surveys",e&&e.code);svs=[];}));
   unsub.push(()=>{Object.values(svSubs).forEach(f=>f());svSubs={};svRs={};});
   /* 飛地回憶：只讀最新 3 筆（含小縮圖）；規則還沒發布時安靜顯示「準備中」 */
+  /* 飛地最新情報：只讀最新（置頂優先）3 篇的文章資訊，不讀內文；rank > 0＝已發布（規則保證） */
+  unsub.push(onSnapshot(query(collection(db,"news"),where("rank",">",0),orderBy("rank","desc"),limit(3)),s=>{newsTop=s.docs.map(d=>({id:d.id,...d.data()}));newsState="ok";render(true);},
+    e=>{console.warn("news",e&&e.code);newsTop=[];newsState="err";render(true);}));
+  if(isOwner)unsub.push(onSnapshot(query(collection(db,"news"),where("status","==","pending")),s=>{newsPend=s.size;render(true);},()=>{}));
   unsub.push(onSnapshot(query(collection(db,"memories"),orderBy("date","desc"),limit(3)),s=>{recentMems=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0));memState="ok";render(true);},
     e=>{console.warn("memories",e&&e.code);recentMems=[];memState=e&&e.code==="permission-denied"?"denied":"error";render(true);}));
   unsub.push(onSnapshot(collectionGroup(db,"members"),s=>{
@@ -917,7 +921,8 @@ function todoItems(){
   statics.forEach(st=>{if(!capsOf(st).members)return;const n=Object.values(membersOf(st.id)).filter(m=>m.status==="pending").length;
     if(n)out.push({href:"?team="+encodeURIComponent(st.id),act:"openManage",tid:st.id,dot:"sage",t:n+" 人申請加入「"+st.name+"」",d:"到固定團的管理頁看看"});});
   if(isOwner){const n=Object.values(links).filter(l=>l.status==="pending").length;
-    if(n)out.push({href:"#tools",act:"openTools",tid:"",dot:"sky",t:n+" 個推薦網站等你審核",d:"在「冒險工具箱」"});}
+    if(n)out.push({href:"#tools",act:"openTools",tid:"",dot:"sky",t:n+" 個推薦網站等你審核",d:"在「冒險工具箱」"});
+    if(newsPend)out.push({href:"news.html",dot:"sky",t:newsPend+" 篇情報投稿等你審核",d:"在「飛地最新情報」"});}
   return out;
 }
 function todoPanelHTML(){
@@ -1076,6 +1081,20 @@ function memFrameHTML(){
     '<p class="mf-quote">每一場冒險，都值得被記得。</p>'+
     '<div class="mf-acts">'+(memPool.length>1?'<button type="button" class="btn sm mf-next" data-act="memNext">'+icon("refresh",15)+'換一張</button>':'<span></span>')+'<a class="mf-all" href="memories.html">全部回憶 ›</a></div></aside>';
 }
+/* 飛地最新情報（大廳）：第一篇主打（有封面才放圖），其餘緊湊列表；沒有已發布的就不顯示 */
+const NEWS_CAT={ver:"版本情報",recruit:"固定團招募",plan:"攻略規劃",notice:"飛地公告"};
+function newsPanelHTML(){
+  if(newsState!=="ok"||!newsTop.length)return"";
+  const md=t=>{const d=new Date(t);return(d.getMonth()+1)+"/"+d.getDate();},href=n=>"news.html?id="+encodeURIComponent(n.id);
+  const cat=n=>'<span class="nw-c c-'+esc(n.cat)+'">'+esc(NEWS_CAT[n.cat]||"情報")+'</span>';
+  const f=newsTop[0],th=/^data:image\/(webp|jpeg);base64,/.test(f.thumb||"")?f.thumb:"";
+  return'<section class="panel nw-panel" id="newsPanel" aria-labelledby="newsH"><div class="phead"><h2 class="dash-h" id="newsH" data-ico="1">'+icb("note","butter")+'飛地最新情報</h2>'+
+      '<a class="nw-allh" href="news.html" aria-label="全部情報">›</a></div>'+
+    '<a class="nw-feat'+(th?'':' noimg')+'" href="'+href(f)+'">'+(th?'<span class="nw-cover"><img src="'+esc(th)+'" alt=""></span>':'')+
+      '<span class="nw-meta">'+cat(f)+(f.pinned?'<span class="nw-pin">置頂</span>':'')+'<span>'+md(f.pubAt)+'</span></span><b class="nw-t">'+esc(f.title)+'</b>'+(f.summary?'<span class="nw-s">'+esc(f.summary)+'</span>':'')+'</a>'+
+    (newsTop.length>1?'<ul class="nw-list">'+newsTop.slice(1).map(n=>'<li><a href="'+href(n)+'"><span class="nw-meta">'+cat(n)+(n.pinned?'<span class="nw-pin">置頂</span>':'')+'<span>'+md(n.pubAt)+'</span></span><span class="nw-lt">'+esc(n.title)+'</span><span class="nw-go" aria-hidden="true">›</span></a></li>').join("")+'</ul>':'')+
+    '<a class="nw-all" href="news.html">全部情報 →</a></section>';
+}
 /* 飛地成員：預設精簡顯示，可展開看完整靈魂水晶 */
 function membersPanelHTML(){
   const ids=Object.keys(users).sort((a,b)=>(a===me.uid?-1:b===me.uid?1:nameOf(users[a]).localeCompare(nameOf(users[b]),"zh-Hant")));
@@ -1093,12 +1112,13 @@ function lobbyHTML(){
   /* 最近的回憶已經有照片時，就不再放團體合照，避免同一批照片出現兩次 */
   const memPh=memState==="ok"&&recentMems.some(m=>m.thumb);
   memPoolLoad();
-  const fr=memFrameHTML();
+  const fr=memFrameHTML(),nw=newsPanelHTML();
   return'<section class="hero hero-lobby"><p class="greet-line" style="margin:0 0 4px">今日飛地・'+(t.getMonth()+1)+' 月 '+t.getDate()+' 日（'+WKD2[t.getDay()]+'）</p>'+
       '<h1>'+greetHello(p)+'</h1><p class="greet-line" id="greetLine">'+greetLine()+'</p>'+XMAS_HOUSE+'</section>'+
     agendaPanelHTML()+
     /* 桌面：左欄待辦＋固定團、右欄拾起一段回憶；沒有可用回憶就只有左欄 */
-    '<div class="lobby-cols'+(fr?'':' solo')+'"><div class="lc-main">'+todoPanelHTML()+teamsPanelHTML()+'</div>'+fr+'</div>'+
+    /* 右欄：飛地最新情報 → 拾起一段回憶（都沒有就只有左欄）；手機依序排在固定團下面 */
+    '<div class="lobby-cols'+(fr||nw?'':' solo')+'"><div class="lc-main">'+todoPanelHTML()+teamsPanelHTML()+'</div>'+(fr||nw?'<div class="lc-side">'+nw+fr+'</div>':'')+'</div>'+
     '<h2 class="sec-title">飛地的大家</h2>'+(memPh?'':groupFigure())+memoriesPanelHTML()+
     membersPanelHTML();
 }

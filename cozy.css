@@ -667,10 +667,10 @@ rect.xm-goldl{fill:var(--champagne,#C6A66A);stroke:none}
 [data-season="christmas"] .todo-none .xm-cocoa{width:28px;height:28px;flex:none}
 
 /* ---------- 大廳雙欄：左（待辦、固定團）＋右（拾起一段回憶） ---------- */
-.lobby-cols{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);gap:16px;align-items:start;margin-bottom:16px}
+.lobby-cols{display:grid;grid-template-columns:minmax(0,60fr) minmax(0,40fr);gap:16px;align-items:start;margin-bottom:16px}
 .lobby-cols.solo{grid-template-columns:minmax(0,1fr)}
 .lobby-cols .panel{margin-bottom:0}
-.lc-main{display:grid;gap:16px;min-width:0}
+.lc-main,.lc-side{display:grid;gap:16px;min-width:0;align-content:start}
 /* 左欄固定團：緊湊橫向列表（團名、進度、成員頭像、入口都保留） */
 .lobby-cols:not(.solo) #teams .teams{grid-template-columns:1fr;gap:8px}
 .lobby-cols:not(.solo) #teams .teamcard{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;padding:12px 16px;align-items:center}
@@ -704,5 +704,32 @@ rect.xm-goldl{fill:var(--champagne,#C6A66A);stroke:none}
 [data-season="christmas"] .mf-polaroid::after{content:"";position:absolute;right:-7px;bottom:46px;width:16px;height:16px;pointer-events:none;background:var(--champagne);
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.6 7.4L22 11l-7.4 2.6L12 21l-2.6-7.4L2 11l7.4-2.6z'/%3E%3C/svg%3E") center/contain no-repeat}
 /* 手機：單欄，回憶相框自然在固定團下面 */
+/* 飛地最新情報（大廳） */
+.nw-panel{display:grid;gap:10px}
+.nw-panel .phead{margin:0}
+.nw-allh{font-size:22px;line-height:1;color:var(--muted);text-decoration:none;padding:2px 6px;border-radius:8px}
+.nw-allh:hover{color:var(--ink);background:var(--surface2)}
+.nw-feat{display:grid;gap:6px;color:var(--ink);text-decoration:none;border-radius:14px}
+.nw-feat.noimg{padding:12px 14px;background:var(--surface2)}
+.nw-cover{display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--surface2)}
+.nw-cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
+.nw-feat:hover .nw-cover img{transform:scale(1.02)}
+.nw-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px;color:var(--muted)}
+.nw-c{font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.nw-feat.noimg .nw-c{background:var(--surface)}
+.nw-c.c-ver{background:var(--sky);color:var(--sky-ink)}.nw-c.c-recruit{background:var(--peach);color:var(--peach-ink)}
+.nw-c.c-plan{background:var(--sage);color:var(--sage-ink)}.nw-c.c-notice{background:var(--butter);color:var(--butter-ink)}
+.nw-pin{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--ink);color:var(--surface)}
+.nw-t{font-size:17px;font-weight:800;line-height:1.4}
+.nw-s{font-size:13.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nw-list{list-style:none;margin:0;padding:0;display:grid}
+.nw-list li+li,.nw-list li:first-child{border-top:1px solid var(--line)}
+.nw-list a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 4px;color:var(--ink);text-decoration:none;border-radius:8px}
+.nw-list a:hover{background:var(--surface2)}
+.nw-list .nw-meta{grid-column:1}.nw-lt{grid-column:1;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.nw-go{grid-column:2;grid-row:1/span 2;align-self:center;font-size:20px;color:var(--muted)}
+.nw-all{justify-self:center;font-size:14px;font-weight:700;color:var(--sage-ink);text-decoration:none;padding:2px 8px}
+.nw-all:hover{text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.nw-cover img{transition:none}}
 @media (max-width:900px){.lobby-cols{grid-template-columns:minmax(0,1fr)}.mem-frame{max-width:460px;width:100%;justify-self:center}}
 

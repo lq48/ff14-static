@@ -493,6 +493,69 @@ service cloud.firestore {
       // 不開放修改：要換照片就刪掉再上傳
     }
 
+    // ===== 飛地最新情報 =====
+    // news：文章資訊（大廳與列表只讀這裡）；newsBody：內文；newsImgs：封面與內文圖片
+    // 飛地成員都能投稿（草稿或送審），只有總團長能發布、取消發布、置頂與刪除已發布的文章
+    // rank：未發布＝0；已發布＝pubAt（置頂再加 10^13）。列表用 rank > 0 查詢並排序，規則也靠它保證草稿不會被查到
+    function newsCats() { return ['ver', 'recruit', 'plan', 'notice']; }
+    function validNews(d) {
+      return d.keys().hasOnly(['title','cat','summary','cover','thumb','src','status','pinned','pubAt','rank','by','createdAt','updatedAt'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 60
+        && d.cat in newsCats()
+        && d.summary is string && d.summary.size() <= 160
+        && d.cover is string && d.cover.size() <= 40
+        && (d.thumb == '' || (isImgData(d.thumb) && d.thumb.size() <= 60000))
+        && d.src is string && d.src.size() <= 300 && (d.src == '' || d.src.matches('https?://[^ ]+'))
+        && d.status in ['draft', 'pending', 'published', 'rejected']
+        && d.pinned is bool && d.pubAt is number && d.rank is number
+        && ((d.status != 'published' && d.pubAt == 0 && d.rank == 0 && d.pinned == false)
+            || (d.status == 'published' && d.pubAt > 0
+                && ((d.pinned == false && d.rank == d.pubAt) || (d.pinned == true && d.rank == d.pubAt + 10000000000000))))
+        && d.by is string && d.createdAt is number && d.updatedAt is number;
+    }
+    // 一般成員只能存草稿或送審
+    function newsAuthorOk(d) {
+      return d.by == request.auth.uid && d.status in ['draft', 'pending'];
+    }
+    function newsDoc(id) { return /databases/$(database)/documents/news/$(id); }
+    match /news/{id} {
+      allow read: if isOwner() || (enclaveMember() && (resource.data.rank > 0 || resource.data.by == request.auth.uid));
+      allow create: if validNews(request.resource.data)
+        && (isOwner() || (enclaveMember() && newsAuthorOk(request.resource.data)));
+      allow update: if validNews(request.resource.data) && (isOwner() || (enclaveMember()
+        && resource.data.by == request.auth.uid
+        && resource.data.status in ['draft', 'pending', 'rejected']
+        && newsAuthorOk(request.resource.data)));
+      allow delete: if isOwner() || (enclaveMember() && resource.data.by == request.auth.uid && resource.data.status != 'published');
+    }
+    match /newsBody/{id} {
+      allow read: if isOwner() || (enclaveMember() && (resource.data.by == request.auth.uid || get(newsDoc(id)).data.rank > 0));
+      allow create: if enclaveMember()
+        && request.resource.data.keys().hasOnly(['body', 'by', 'updatedAt'])
+        && request.resource.data.body is string && request.resource.data.body.size() <= 30000
+        && request.resource.data.updatedAt is number
+        && (isOwner() || request.resource.data.by == request.auth.uid);
+      allow update: if enclaveMember()
+        && request.resource.data.keys().hasOnly(['body', 'by', 'updatedAt'])
+        && request.resource.data.body is string && request.resource.data.body.size() <= 30000
+        && request.resource.data.updatedAt is number
+        && request.resource.data.by == resource.data.by
+        && (isOwner() || (resource.data.by == request.auth.uid && get(newsDoc(id)).data.status in ['draft', 'pending', 'rejected']));
+      allow delete: if isOwner() || (enclaveMember() && resource.data.by == request.auth.uid
+        && (!exists(newsDoc(id)) || get(newsDoc(id)).data.status != 'published'));
+    }
+    // 圖片：和回憶照片同樣的壓縮與大小上限；不開放修改
+    match /newsImgs/{id} {
+      allow read: if enclaveMember();
+      allow create: if enclaveMember()
+        && request.resource.data.keys().hasOnly(['nid', 'data', 'w', 'h', 'by', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.nid is string
+        && isImgData(request.resource.data.data)
+        && request.resource.data.data.size() <= 950000;
+      allow delete: if isOwner() || (enclaveMember() && resource.data.by == request.auth.uid);
+    }
+
     // 讓飛地大廳能一次讀取所有固定團的成員
     match /{path=**}/members/{uid} {
       allow read: if signedIn();

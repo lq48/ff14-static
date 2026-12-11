@@ -16,6 +16,7 @@ FF14 固定團的線上小據點：大廳（今日飛地）、固定團、BiS、
 | `away.html` | 請假行事曆 |
 | `mit.html` | 減傷軸（完整時間軸／我的減傷） |
 | `memories.html` | 飛地回憶錄（照片存在 Firestore） |
+| `news.html` | 飛地最新情報：列表、閱讀、投稿與總團長審核（`?id=` `?new=1` `?edit=`）。資料在 news（文章資訊）、newsBody（內文）、newsImgs（圖片） |
 | `moogle.html` | 莫古莫古大收集試算（只存在瀏覽器） |
 
 ## 共用檔案

@@ -64,6 +64,19 @@ if(full){
  db["memories/m1"]={title:"M5S 首通！",date:"2026-10-30",kind:"first",desc:"打了三週終於過了，最後一下大家都在叫。",tid:"s1",eid:"",duty:"零式 M5S",members:["u1","u2","u3","u4"],note:"謝謝大家一直沒放棄！",thumb:T1,imgs:["i1","i2"],by:"u1",createdAt:1,updatedAt:1};
  db["memoryImgs/i1"]={mid:"m1",data:BIG,w:400,h:300,by:"u1",createdAt:1};db["memoryImgs/i2"]={mid:"m1",data:T2,w:64,h:48,by:"u1",createdAt:1};
  db["memories/m2"]={title:"萬聖節大合照",date:"2026-10-31",kind:"festival",desc:"大家都換上了奇怪的衣服。",tid:"",eid:"",duty:"",members:["u1","u5","u6"],note:"",thumb:T2,imgs:[],by:"u2",createdAt:2,updatedAt:2};
+ /* 飛地最新情報：已發布（置頂、一般）、審核中、草稿；rank＝pubAt（置頂加 10^13） */
+ {const P=10000000000000,t1=now-86400000,t2=now-2*86400000,t3=now-3*86400000;
+ db["news/n1"]={title:"7.35 更新重點整理",cat:"ver",summary:"這次改版有哪些值得提前準備的內容？",cover:"ni1",thumb:T1,src:"https://jp.finalfantasyxiv.com/lodestone/",status:"published",pinned:false,pubAt:t1,rank:t1,by:"u2",createdAt:t1,updatedAt:t1};
+ db["newsBody/n1"]={body:"## 新增內容\n- 新的零式\n- **絕境戰**更新\n\n> 記得先清庫存\n\n![圖片](img:ni1)\n\n詳見[官方網站](https://jp.finalfantasyxiv.com/lodestone/)。\n\n<script>alert(1)</script> [壞連結](javascript:alert(1))",by:"u2",updatedAt:t1};
+ db["newsImgs/ni1"]={nid:"n1",data:BIG,w:400,h:300,by:"u2",createdAt:t1};
+ db["news/n2"]={title:"絕光暗未來殲滅戰・招募中",cat:"recruit",summary:"缺一位治療，週三週五晚上。",cover:"",thumb:"",src:"",status:"published",pinned:true,pubAt:t3,rank:t3+P,by:"u2",createdAt:t3,updatedAt:t3};
+ db["newsBody/n2"]={body:"歡迎有興趣的人私訊團長。",by:"u2",updatedAt:t3};
+ db["news/n3"]={title:"重量級零式前瞻與準備",cat:"plan",summary:"",cover:"",thumb:"",src:"",status:"published",pinned:false,pubAt:t2,rank:t2,by:"u1",createdAt:t2,updatedAt:t2};
+ db["newsBody/n3"]={body:"1. 先練好裝備\n2. 看攻略影片",by:"u1",updatedAt:t2};
+ db["news/n4"]={title:"幫忙看一下：生產職整理",cat:"notice",summary:"投稿中",cover:"",thumb:"",src:"",status:"pending",pinned:false,pubAt:0,rank:0,by:"u3",createdAt:now,updatedAt:now};
+ db["newsBody/n4"]={body:"內容",by:"u3",updatedAt:now};
+ db["news/n5"]={title:"我的草稿",cat:"notice",summary:"",cover:"",thumb:"",src:"",status:"draft",pinned:false,pubAt:0,rank:0,by:"u1",createdAt:now,updatedAt:now};
+ db["newsBody/n5"]={body:"還沒寫完",by:"u1",updatedAt:now};}
  db["memories/m3"]={title:"週末挖寶團",date:"2026-11-15",kind:"gather",desc:"",tid:"",eid:"e2",duty:"",members:["u3"],note:"",thumb:"",imgs:[],by:"u3",createdAt:3,updatedAt:3};
  db["memories/m4"]={title:"M6S 開荒第一晚",date:"2026-11-12",kind:"prog",desc:"一王之後的機制太多了",tid:"s1",eid:"",duty:"",members:["u1","u2"],note:"",thumb:"",imgs:[],by:"u2",createdAt:4,updatedAt:4};
  db["mitSkills/lib"]={jobs:{SCH:{skills:[{id:"k1",name:"野戰治療陣",cd:120,dur:20,minLv:1},{id:"k2",name:"展開戰術",cd:90,dur:15,minLv:1}]},
