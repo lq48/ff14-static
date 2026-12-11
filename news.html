@@ -168,6 +168,13 @@ textarea.f{min-height:110px;resize:vertical;line-height:1.6}
 .afoot a{color:var(--accent)}
 .mgr{margin-left:auto}
 .mgrbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding:10px;border-radius:12px;background:var(--surface2)}
+.ntf-box{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:13px}
+.ntf-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px;padding:10px;border-radius:12px;background:var(--surface2);font-size:13px}
+.ntf-ok{color:var(--yes);font-weight:700}.ntf-bad{color:var(--danger);font-weight:700}
+.ntf-pv{flex-basis:100%}.ntf-pv summary{cursor:pointer;color:var(--muted)}
+.ntf-embed{margin-top:6px;max-width:440px;display:grid;gap:4px;padding:10px 12px;border-left:4px solid;border-radius:6px;background:var(--surface)}
+.ntf-embed .ntf-t{font-weight:700;color:var(--accent)}.ntf-embed .ntf-l{color:var(--accent)}
+.ntf-embed img{max-width:100%;border-radius:6px}
 /* 表單 */
 .cseg{display:flex;flex-wrap:wrap;gap:6px}
 .cseg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:4px 14px;font-weight:700;color:var(--muted)}
@@ -193,7 +200,7 @@ textarea.f.body{min-height:320px;font-family:ui-monospace,SFMono-Regular,Menlo,C
 <header class="sitebar" id="sitebar"></header>
 <div class="wrap" id="app"><div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>正在整理情報…</span></div></div>
 <script type="module">
-import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
+import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { icon } from "./icons.js?v=8";
 import { compressFile, makeThumb } from "./photo.js?v=1";
@@ -214,7 +221,7 @@ const PAGE=30,WK="日一二三四五六";
 
 /* ===== 狀態 ===== */
 let me=null,claims={},isOwner=false,users={},statics=[],joinSt={},rcMem={},pub=[],pubReady=false,pubErr=null,lim=PAGE,catF="all",mine=[],pending=[];
-let view={},form=null,formDirty=false,leaveAt=0,saving=false,detail=null,body=null,detailUnsubs=[],imgCache={},mgrOpen=false,preview=false,started=false;
+let nst={},pubNotify={},view={},form=null,formDirty=false,leaveAt=0,saving=false,detail=null,body=null,detailUnsubs=[],imgCache={},mgrOpen=false,preview=false,started=false;
 
 /* ===== 小工具 ===== */
 const $=s=>document.querySelector(s);
@@ -339,11 +346,77 @@ function articleHTML(){
     h+='<div class="mgrbar"><a class="btn sm" href="?edit='+encodeURIComponent(n.id)+'" data-go="edit='+esc(n.id)+'">編輯</a>';
     if(isOwner){
       if(n.status==="published")h+='<button type="button" class="btn sm" data-act="pin">'+(n.pinned?'取消置頂':'置頂')+'</button><button type="button" class="btn sm" data-act="unpub">取消發布</button>';
-      else h+='<button type="button" class="btn sm primary" data-act="publish">發布</button>'+(n.status==="pending"?'<button type="button" class="btn sm" data-act="reject">退回</button>':'');
+      else h+=notifyBoxHTML(n.id)+'<button type="button" class="btn sm primary" data-act="publish" data-pubbtn="'+esc(n.id)+'">'+pubLabel(n.id)+'</button>'+(n.status==="pending"?'<button type="button" class="btn sm" data-act="reject">退回</button>':'');
     }else if(n.status!=="pending")h+='<button type="button" class="btn sm primary" data-act="submit">送出審核</button>';
     h+='<button type="button" class="btn sm danger" data-act="del">刪除</button></div>';
+    if(isOwner&&n.status==="published")h+=notifyPanelHTML(n);
   }
   return h+'</article>';
+}
+/* ===== Discord 通知（Worker /news；只有總團長） =====
+   發布時可勾「同步通知 Discord」：Worker 對同一篇只自動發一次；之後要再發走「再次通知」並確認 */
+const WK_URL=String(WORKER_URL||"").replace(/\/+$/,"");
+const fmtTime=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
+async function newsApi(nid,op,mention){
+  if(!WK_URL||!auth.currentUser)return{ok:false,error:"請先登入"};
+  try{const idToken=await auth.currentUser.getIdToken();
+    const r=await fetch(WK_URL+"/news",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({nid,idToken,op,mention:mention||"none"})});
+    let j={};try{j=await r.json();}catch(_){}
+    if(!r.ok&&j.ok!==false)j={ok:false,error:"通知服務回應 "+r.status};
+    return j;}
+  catch(e){return{ok:false,error:"連不到通知服務"};}
+}
+async function loadNst(nid){
+  if(!isOwner||!nid||nid==="_new"||(nst[nid]&&!nst[nid].stale))return;
+  nst[nid]={loading:true};const j=await newsApi(nid,"status");
+  nst[nid]=j.ok?{sent:j.sent||null,last:j.last||null}:{err:j.error||"讀取失敗"};
+  if(pubNotify[nid]===undefined)pubNotify[nid]=!(nst[nid].sent);
+  if(!form)render();
+  else document.querySelectorAll('[data-pubnotify="'+nid+'"]').forEach(cb=>{cb.checked=wantNotify(nid);document.querySelectorAll('[data-pubbtn="'+nid+'"]').forEach(b=>b.textContent=pubLabel(nid));});
+}
+const wantNotify=k=>pubNotify[k]!==undefined?pubNotify[k]:!(nst[k]&&nst[k].sent);
+const pubLabel=k=>wantNotify(k)?"發布並通知":"發布文章";
+function notifyBoxHTML(k){
+  loadNst(k);const S=nst[k]||{};
+  return'<label class="ntf-box"><input type="checkbox" data-pubnotify="'+esc(k)+'"'+(wantNotify(k)?' checked':'')+'> 同步通知 Discord'+(S.sent?'<span class="hint">（'+fmtTime(S.sent.at)+' 已通知過，勾選也不會重發）</span>':'')+'</label>';
+}
+function notifyPanelHTML(n){
+  loadNst(n.id);const S=nst[n.id]||{},L=S.last;
+  let st;
+  if(S.loading)st='<span class="muted">讀取通知紀錄…</span>';
+  else if(S.err)st='<span class="ntf-bad">無法讀取通知紀錄：'+esc(S.err)+'</span>';
+  else if(L&&L.ok===false)st='<span class="ntf-bad">✕ '+fmtTime(L.at)+' 通知失敗：'+esc(L.err||"")+'</span>'+(S.sent?'<span class="muted small">（上次成功 '+fmtTime(S.sent.at)+'）</span>':'');
+  else if(S.sent)st='<span class="ntf-ok">✓ '+fmtTime(S.sent.at)+' 已通知 Discord'+(L&&L.mention==="everyone"?'（@everyone）':'')+'</span>';
+  else st='<span class="muted">還沒通知過 Discord</span>';
+  return'<div class="ntf-panel"><b>Discord 通知</b>'+st+
+    '<label class="ntf-box"><input type="checkbox" id="ntfEveryone"> 同時 @everyone</label>'+
+    '<button type="button" class="btn sm" data-act="renotify">'+(S.sent?'再次通知':'發送通知')+'</button>'+
+    '<details class="ntf-pv"><summary>預覽通知</summary>'+previewHTML(n)+'</details></div>';
+}
+const NCOL={ver:"#7FA3D6",recruit:"#C0694E",plan:"#4F7F63",notice:"#D9A441"};
+function previewHTML(n){
+  const st=n.tid&&statics.find(s=>s.id===n.tid);
+  return'<div class="ntf-embed" style="border-left-color:'+(NCOL[n.cat]||"#D9A441")+'"><div class="small muted">'+esc(CN[n.cat]||"飛地情報")+'</div><div class="ntf-t">'+esc(n.title)+'</div>'+
+    (n.summary?'<div class="small">'+esc(n.summary)+'</div>':'')+'<div class="small ntf-l">閱讀全文'+(n.cat==="recruit"&&st?'　・　申請加入':'')+'</div>'+
+    (n.cat==="recruit"&&st?'<div class="small"><b>招募的固定團</b>　'+esc(st.name)+'</div>':'')+
+    (n.thumb?'<img src="'+esc(n.thumb)+'" alt="">':'')+'<div class="small muted">光之戰士飛地・飛地冒險誌</div></div>';
+}
+/* 發布後自動通知（失敗不影響已發布的文章，可在管理裡重試） */
+async function autoNotify(nid,k){
+  if(!wantNotify(k))return;
+  const j=await newsApi(nid,"auto");nst[nid]={stale:true};loadNst(nid);
+  if(j.ok&&j.skipped)toast("已發布（這篇之前通知過，不重複發送）");
+  else if(j.ok)toast("已發布並通知 Discord");
+  else toast("文章已發布，但 Discord 通知失敗："+(j.error||"")+"，可在「管理」重試");
+}
+async function renotify(btn){
+  const n=detail;if(!n||!n.id)return;const S=nst[n.id]||{},ev=$("#ntfEveryone")&&$("#ntfEveryone").checked;
+  if(btn.dataset.armed!=="1"&&(S.sent||ev)){btn.dataset.armed="1";
+    btn.textContent=(S.sent?"上次 "+fmtTime(S.sent.at)+" 已通知，":"")+(ev?"會 @everyone，":"")+"再按一次確定";
+    setTimeout(()=>{if(btn.isConnected&&btn.dataset.armed==="1"){btn.dataset.armed="";btn.textContent=S.sent?"再次通知":"發送通知";}},5000);return;}
+  btn.disabled=true;btn.textContent="發送中…";
+  const j=await newsApi(n.id,"manual",ev?"everyone":"none");nst[n.id]={stale:true};
+  toast(j.ok?"已通知 Discord":"通知失敗："+(j.error||""));await loadNst(n.id);render();
 }
 /* 固定團招募：文章連結的固定團 → 報名按鈕（走固定團原本的申請加入，可填志願職業） */
 function recruitHTML(n){
@@ -419,6 +492,7 @@ function rcStatusHTML(st){
   return h+'</div>';
 }
 function startForm(){
+  delete pubNotify["_new"];
   const n=view.edit&&detail&&detail.id===view.edit&&!detail.loading?detail:null;
   if(view.edit&&!n){watchDetail(view.edit);return;}
   if(view.edit&&!canEdit(n)){form={deny:true};return;}
@@ -448,7 +522,7 @@ function formHTML(){
       '<p class="mdhelp">格式：<code>## 小標題</code>　<code>**粗體**</code>　<code>- 清單</code>　<code>1. 編號</code>　<code>&gt; 引用</code>　<code>[文字](https://網址)</code>　<code>---</code> 分隔線；空一行分段。圖片用「插入圖片」加入。</p></div>'+
     '<div class="foot"><span class="status" id="fst"></span>'+
       (pubd?'<button type="button" class="btn primary" data-act="save" data-st="keep">儲存</button>':
-        '<button type="button" class="btn" data-act="save" data-st="draft">儲存草稿</button>'+(isOwner?'<button type="button" class="btn primary" data-act="save" data-st="published">發布</button>':'<button type="button" class="btn primary" data-act="save" data-st="pending">送出審核</button>'))+
+        '<button type="button" class="btn" data-act="save" data-st="draft">儲存草稿</button>'+(isOwner?notifyBoxHTML(F.id||"_new")+'<button type="button" class="btn primary" data-act="save" data-st="published" data-pubbtn="'+esc(F.id||"_new")+'">'+pubLabel(F.id||"_new")+'</button>':'<button type="button" class="btn primary" data-act="save" data-st="pending">送出審核</button>'))+
     '</div></div>';
 }
 const fst=(m,err)=>{const el=$("#fst");if(el){el.textContent=m;el.className="status"+(err?" err":"");}};
@@ -472,7 +546,10 @@ async function save(st){
     const d=newsData({...F,id:F.id},st,now),b=writeBatch(db);
     b.set(doc(db,"news",id),d);b.set(doc(db,"newsBody",id),{body:F.body,by:d.by,updatedAt:now});
     await b.commit();
-    formDirty=false;form=null;toast(d.status==="published"?"已發布":d.status==="pending"?"已送出，等總團長審核":"已儲存");
+    const fresh=st==="published"&&(F.old||{}).status!=="published",nk=F.id||"_new";
+    formDirty=false;form=null;
+    if(fresh&&isOwner&&wantNotify(nk)){pubNotify[id]=true;autoNotify(id,id);}
+    else toast(d.status==="published"?"已發布":d.status==="pending"?"已送出，等總團長審核":"已儲存");
     history.pushState(null,"","news.html?id="+encodeURIComponent(id));view=readView();detail=null;render();
   }catch(e){console.error(e);fst("儲存失敗："+errText(e),true);}
   finally{saving=false;document.querySelectorAll('[data-act="save"]').forEach(b=>b.disabled=false);}
@@ -485,6 +562,7 @@ async function setStatus(act){
   else if(act==="submit")u={status:"pending"};
   else if(act==="pin"){const p=!n.pinned;u={pinned:p,rank:n.pubAt+(p?PIN:0)};}
   try{await updateDoc(doc(db,"news",n.id),{...u,updatedAt:now});
+    if(act==="publish"&&isOwner&&wantNotify(n.id)){autoNotify(n.id,n.id);return;}
     toast({publish:"已發布",unpub:"已取消發布，回到草稿",reject:"已退回",submit:"已送出審核",pin:u.pinned?"已置頂":"已取消置頂"}[act]);}
   catch(e){console.error(e);toast("操作失敗："+errText(e));}
 }
@@ -519,12 +597,15 @@ document.addEventListener("click",e=>{
   else if(act==="mgr"){mgrOpen=!mgrOpen;render();const b=$('[data-act="mgr"]');if(b)b.focus();}
   else if(["publish","unpub","reject","submit","pin"].includes(act))setStatus(act);
   else if(act==="del")del(a);
+  else if(act==="renotify")renotify(a);
   else if(act==="save")save(a.dataset.st);
   else if(act==="preview"&&form){preview=!preview;render();const b=$('[data-act="preview"]');if(b)b.focus();}
   else if(act==="rmCover"&&form){form.cover="";form.thumb="";form.coverData="";formDirty=true;render();}
 });
 document.addEventListener("input",e=>{const t=e.target;if(!form||!t.dataset||!t.dataset.ff)return;form[t.dataset.ff]=t.value;formDirty=true;
   if(t.dataset.ff==="summary"){const c=$("#c-summary");if(c)c.textContent=t.value.length+" / "+LIM.summary;}});
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||t.dataset.pubnotify===undefined)return;const k=t.dataset.pubnotify;pubNotify[k]=t.checked;
+  document.querySelectorAll('[data-pubbtn="'+k+'"]').forEach(b=>b.textContent=pubLabel(k));});
 document.addEventListener("change",async e=>{const t=e.target;if(!form||!t.files||!t.files[0])return;
   if(t.id==="covfile"){try{const r=await compressFile(t.files[0]);form.coverData=r.data;form.coverW=r.w;form.coverH=r.h;formDirty=true;render();}catch(err){toast(err&&err.message||"圖片讀取失敗");}}
   else if(t.id==="bodyfile")await insertImg(t.files[0]);
