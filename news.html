@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="skin.js?v=3"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>飛地最新情報｜光之戰士．飛地</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23DD7655%27/%3E%3Cg transform=%27translate(4 4)%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.1%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M21 12l-9-9-9 9h2v7a2 2 0 0 0 2 2h6%27/%3E%3Cpath d=%27M9 21v-6a2 2 0 0 1 2-2h2%27/%3E%3Cpath d=%27M18 22l3.35-3.284a2.143 2.143 0 0 0 .005-3.071 2.242 2.242 0 0 0-3.129-.006l-.224.22-.223-.22a2.242 2.242 0 0 0-3.128-.006 2.143 2.143 0 0 0-.006 3.071L18 22z%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#E8ECF3; --surface:#F7F9FC; --surface2:#EDF1F7; --ink:#1B2232; --muted:#5A6377; --line:#C9D1DE;
+  --accent:#2F63C9; --accent-ink:#FFFFFF; --danger:#C23A4F; --gold:#B8860B;
+  --yes:#2E8B57; --yes-bg:#DDF0E4; --mb:#B7791F; --mb-bg:#F8EBD3; --no:#5F6B7D; --no-bg:#E3E7EE;
+  --tank:#2F63C9; --heal:#2E8B57; --dps:#B5452F;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111622; --surface:#192031; --surface2:#202940; --ink:#E5E9F2; --muted:#97A0B3; --line:#2C3549;
+    --accent:#6E9BFF; --accent-ink:#0D1320; --danger:#FF7D8F; --gold:#E9BE4B;
+    --yes:#5FCB8E; --yes-bg:#1C3328; --mb:#F0B04A; --mb-bg:#3A2E18; --no:#97A0B3; --no-bg:#262E40;
+    --tank:#6E9BFF; --heal:#5FCB8E; --dps:#FF8F75;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111622; --surface:#192031; --surface2:#202940; --ink:#E5E9F2; --muted:#97A0B3; --line:#2C3549;
+  --accent:#6E9BFF; --accent-ink:#0D1320; --danger:#FF7D8F; --gold:#E9BE4B;
+  --yes:#5FCB8E; --yes-bg:#1C3328; --mb:#F0B04A; --mb-bg:#3A2E18; --no:#97A0B3; --no-bg:#262E40;
+  --tank:#6E9BFF; --heal:#5FCB8E; --dps:#FF8F75;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+.back{font-size:13px;color:var(--muted);text-decoration:none}
+.back:hover{color:var(--accent)}
+h1{font-family:"Noto Serif TC",serif;font-weight:900;font-size:26px;margin:4px 0 2px;line-height:1.25}
+h2{font-size:16px;margin:0 0 10px}
+.sub{font-size:13px;color:var(--muted)}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;min-height:36px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.danger{color:var(--danger)}
+.btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 14px}
+.f{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px;width:100%}
+textarea.f{min-height:110px;resize:vertical;line-height:1.6}
+.fld{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.fld>span{font-size:12.5px;color:var(--muted);font-weight:700}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0 0}
+.muted{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;min-height:32px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:60;max-width:90vw}
+
+/* ===== 飛地最新情報 ===== */
+.wrap{max-width:860px}
+.intro{margin:0 0 14px;color:var(--muted);font-size:14px}
+.cats{margin:0 0 16px}
+@media (max-width:640px){.cats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cats .chip{flex:none}}
+.nc{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.nc.c-ver{background:var(--sky,#D9E4F0);color:var(--sky-ink,#35587E)}
+.nc.c-recruit{background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24)}
+.nc.c-plan{background:var(--sage,#D7E6DA);color:var(--sage-ink,#36634D)}
+.nc.c-notice{background:var(--butter,#F7E6B5);color:var(--butter-ink,#7A5810)}
+.st{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--surface2);color:var(--muted)}
+.st.s-pending{background:var(--butter,#F7E6B5);color:var(--butter-ink,#7A5810)}
+.st.s-rejected{background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24)}
+.st.s-pin{background:var(--ink);color:var(--bg)}
+.nlist{display:grid;gap:12px}
+.ncard{display:grid;grid-template-columns:1fr;gap:6px;padding:14px 16px;border-radius:16px;background:var(--surface);color:var(--ink);text-decoration:none;box-shadow:0 1px 2px rgba(80,50,30,.10)}
+.ncard.has-th{grid-template-columns:168px 1fr;column-gap:16px;align-items:start}
+.ncard:hover{box-shadow:0 2px 4px rgba(80,50,30,.12),0 12px 26px -18px rgba(80,50,30,.5)}
+.ncard .th{grid-row:1/span 3;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--surface2)}
+.ncard .th img{width:100%;height:100%;object-fit:cover;display:block}
+.nmeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.ntitle{margin:0;font-size:17px;font-weight:900;line-height:1.4}
+.nsum{margin:0;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-width:560px){.ncard.has-th{grid-template-columns:1fr}.ncard .th{grid-row:auto}}
+.sect{margin:22px 0 10px;font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.1em}
+.minelist{display:grid;gap:6px}
+.minelist a{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:var(--surface2);color:var(--ink);text-decoration:none;font-size:14px}
+.minelist a b{flex:1;min-width:0;font-weight:700}
+/* 閱讀 */
+.art{background:var(--surface);border-radius:18px;padding:22px 24px 26px}
+@media (max-width:560px){.art{padding:16px 14px 20px}}
+.art h1{margin:8px 0 6px;font-size:26px}
+.lead{margin:0 0 16px;font-size:15.5px;color:var(--muted);line-height:1.7}
+.cover{margin:0 0 18px;border-radius:12px;overflow:hidden;background:var(--surface2)}
+.cover img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
+.md{font-size:15.5px;line-height:1.85;overflow-wrap:anywhere}
+.md h2{font-size:20px;margin:26px 0 8px;font-family:inherit}.md h3{font-size:17px;margin:22px 0 6px}.md h4{font-size:15.5px;margin:18px 0 4px}
+.md p{margin:0 0 14px}
+.md ul,.md ol{margin:0 0 14px;padding-left:1.4em}.md li{margin:2px 0}
+.md blockquote{margin:0 0 14px;padding:8px 14px;border-left:4px solid var(--line);background:var(--surface2);border-radius:4px 10px 10px 4px;color:var(--muted)}
+.md code{font-size:.92em;padding:1px 6px;border-radius:6px;background:var(--surface2)}
+.md hr{border:0;border-top:1px dashed var(--line);margin:22px 0}
+.md a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.md .nimg{display:block;margin:6px 0 16px;border-radius:10px;overflow:hidden;background:var(--surface2);min-height:60px}
+.md .nimg img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain}
+.md .nimg.bad{display:none}
+.afoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}
+.afoot a{color:var(--accent)}
+.mgr{margin-left:auto}
+.mgrbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding:10px;border-radius:12px;background:var(--surface2)}
+/* 表單 */
+.cseg{display:flex;flex-wrap:wrap;gap:6px}
+.cseg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:4px 14px;font-weight:700;color:var(--muted)}
+.cseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cnt2{font-size:12px;color:var(--muted);text-align:right}
+.covbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.covbox img{width:200px;max-width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:var(--surface2)}
+.tbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+textarea.f.body{min-height:320px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
+.pv{border:1px dashed var(--line);border-radius:12px;padding:14px 16px;background:var(--surface)}
+.mdhelp{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.7}
+.mdhelp code{background:var(--surface2);padding:0 5px;border-radius:5px}
+.status{font-size:13.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px}
+.err{color:var(--danger)}
+.spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+<link rel="stylesheet" href="cozy.css?v=26">
+</head>
+<body>
+<header class="sitebar" id="sitebar"></header>
+<div class="wrap" id="app"><div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>正在整理情報…</span></div></div>
+<script type="module">
+import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
+import { mountNav } from "./nav.js?v=12";
+import { icon } from "./icons.js?v=8";
+import { compressFile, makeThumb } from "./photo.js?v=1";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, onSnapshot, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const fb=initializeApp(FIREBASE_CONFIG),auth=getAuth(fb),db=getFirestore(fb);
+mountNav({page:"news",auth});
+
+/* ===== 常數（要和 firestore.rules 的 validNews 一致） ===== */
+const CATS=[["ver","版本情報"],["recruit","固定團招募"],["plan","攻略規劃"],["notice","飛地公告"]];
+const CN=Object.fromEntries(CATS);
+const LIM={title:60,summary:160,src:300,body:30000};
+const PIN=10000000000000; // 置頂：rank = pubAt + 10^13
+const PAGE=30,WK="日一二三四五六";
+
+/* ===== 狀態 ===== */
+let me=null,claims={},isOwner=false,users={},pub=[],pubReady=false,pubErr=null,lim=PAGE,catF="all",mine=[],pending=[];
+let view={},form=null,formDirty=false,leaveAt=0,saving=false,detail=null,body=null,detailUnsubs=[],imgCache={},mgrOpen=false,preview=false,started=false;
+
+/* ===== 小工具 ===== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nameOf=u=>u?(u.nick||u.dcName||"未命名"):"飛地成員";
+function toast(m){let el=$("#toast");if(!el){el=document.createElement("div");el.id="toast";el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=m;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true;},2600);}
+const fmtDate=t=>{if(!t)return"";const d=new Date(t);return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()+"（"+WK[d.getDay()]+"）";};
+const enclave=()=>!!(me&&(claims.dc||isOwner));
+const errText=e=>e&&e.code==="permission-denied"?"沒有權限（可能是資料庫規則還沒更新）":"請稍後再試";
+const catChip=c=>'<span class="nc c-'+esc(c)+'">'+esc(CN[c]||"情報")+'</span>';
+const ST={draft:"草稿",pending:"審核中",rejected:"未通過",published:"已發布"};
+const stChip=n=>n.status==="published"?(n.pinned?'<span class="st s-pin">置頂</span>':''):'<span class="st s-'+esc(n.status)+'">'+esc(ST[n.status]||"")+'</span>';
+const canEdit=n=>!!(me&&n&&(isOwner||(n.by===me.uid&&n.status!=="published")));
+const safeHttp=u=>/^https?:\/\/[^\s]+$/i.test(String(u||""))?String(u):"";
+function go(q){if(!leaveOk())return false;history.pushState(null,"","news.html"+(q?"?"+q:""));view=readView();form=null;preview=false;mgrOpen=false;render();window.scrollTo(0,0);return true;}
+function readView(){const q=new URLSearchParams(location.search);return q.get("id")?{id:q.get("id")}:q.get("edit")?{edit:q.get("edit")}:q.has("new")?{nw:1}:{};}
+function leaveOk(){if(!form||!formDirty)return true;if(Date.now()-leaveAt<4000){formDirty=false;return true;}leaveAt=Date.now();toast("文章還沒儲存，再按一次就放棄");return false;}
+window.addEventListener("beforeunload",e=>{if(form&&formDirty){e.preventDefault();e.returnValue="";}});
+window.addEventListener("popstate",()=>{form=null;formDirty=false;view=readView();render();});
+
+/* ===== Markdown（安全）：先跳脫全部 HTML，再套用有限語法
+   連結只接受 http(s)；圖片只接受站內上傳的 ![說明](img:圖片ID)，不載入外部圖片 ===== */
+function inline(t){
+  t=t.replace(/!\[([^\]]*)\]\(img:([A-Za-z0-9_-]{1,40})\)/g,(m,a,id)=>'<span class="nimg"><img data-img="'+id+'" alt="'+a+'"></span>');
+  t=t.replace(/`([^`]+)`/g,'<code>$1</code>');
+  t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,a,u)=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+a+'</a>');
+  t=t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  t=t.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g,'$1<em>$2</em>');
+  return t;
+}
+function md(src){
+  const L=esc(String(src||"").replace(/\r\n?/g,"\n")).split("\n"),out=[];let p=[],list=null,quote=[];
+  const flushP=()=>{if(p.length){out.push('<p>'+p.map(inline).join("<br>")+'</p>');p=[];}};
+  const flushL=()=>{if(list){out.push('<'+list.t+'>'+list.items.map(x=>'<li>'+inline(x)+'</li>').join("")+'</'+list.t+'>');list=null;}};
+  const flushQ=()=>{if(quote.length){out.push('<blockquote>'+quote.map(inline).join("<br>")+'</blockquote>');quote=[];}};
+  const flush=()=>{flushP();flushL();flushQ();};
+  for(const raw of L){
+    const line=raw.replace(/\s+$/,"");let m;
+    if(!line.trim()){flush();continue;}
+    if((m=/^(#{1,3})\s+(.+)$/.exec(line))){flush();const n=m[1].length===3?3:2;out.push('<h'+n+'>'+inline(m[2])+'</h'+n+'>');continue;}
+    if(/^(-{3,}|\*{3,})$/.test(line.trim())){flush();out.push('<hr>');continue;}
+    if((m=/^&gt;\s?(.*)$/.exec(line))){flushP();flushL();quote.push(m[1]);continue;}
+    if((m=/^\s*[-*]\s+(.+)$/.exec(line))){flushP();flushQ();if(!list||list.t!=="ul"){flushL();list={t:"ul",items:[]};}list.items.push(m[1]);continue;}
+    if((m=/^\s*\d+[.)]\s+(.+)$/.exec(line))){flushP();flushQ();if(!list||list.t!=="ol"){flushL();list={t:"ol",items:[]};}list.items.push(m[1]);continue;}
+    flushL();flushQ();p.push(line);
+  }
+  flush();return out.join("");
+}
+async function loadImg(id){
+  if(imgCache[id]!==undefined)return imgCache[id];
+  try{const s=await getDoc(doc(db,"newsImgs",id));const v=s.exists()?(s.data().data||""):"";imgCache[id]=/^data:image\/(webp|jpeg);base64,/.test(v)?v:"";}catch(_){imgCache[id]="";}
+  return imgCache[id];
+}
+function paintImgs(root){(root||document).querySelectorAll("img[data-img]").forEach(im=>{const id=im.dataset.img;loadImg(id).then(v=>{if(v)im.src=v;else im.closest(".nimg")&&im.closest(".nimg").classList.add("bad");});});}
+
+/* ===== 讀取：已發布的用 rank > 0 查（規則保證只會拿到已發布的）；我的投稿；總團長看待審核 ===== */
+let pubUnsub=null;
+function watchPub(){
+  if(pubUnsub)pubUnsub();
+  pubUnsub=onSnapshot(query(collection(db,"news"),where("rank",">",0),orderBy("rank","desc"),limit(lim)),s=>{
+    pub=s.docs.map(d=>({id:d.id,...d.data()}));pubReady=true;pubErr=null;if(!form)render();
+  },e=>{console.error(e);pubErr=e;pubReady=true;if(!form)render();});
+}
+function start(){
+  onSnapshot(collection(db,"users"),s=>{users={};s.forEach(d=>{users[d.id]=d.data();});if(!form)render();},()=>{});
+  watchPub();
+  onSnapshot(query(collection(db,"news"),where("by","==",me.uid)),s=>{mine=s.docs.map(d=>({id:d.id,...d.data()})).filter(n=>n.status!=="published").sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!form)render();},()=>{});
+  if(isOwner)onSnapshot(query(collection(db,"news"),where("status","==","pending")),s=>{pending=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.updatedAt||0)-(b.updatedAt||0));if(!form)render();},()=>{});
+}
+function watchDetail(id){
+  if(detail&&detail.id===id)return;
+  detailUnsubs.forEach(f=>f());detailUnsubs=[];detail={id,loading:true};body=null;mgrOpen=false;
+  detailUnsubs.push(onSnapshot(doc(db,"news",id),s=>{detail=s.exists()?{id,...s.data()}:{id,missing:true};if(!form)render();},e=>{console.error(e);detail={id,err:e};if(!form)render();}));
+  detailUnsubs.push(onSnapshot(doc(db,"newsBody",id),s=>{body=s.exists()?(s.data().body||""):"";if(!form)render();},()=>{body="";if(!form)render();}));
+}
+
+/* ===== 畫面 ===== */
+function render(){
+  const app=$("#app");
+  if(!me){app.innerHTML='<div class="empty"><p>飛地最新情報只有飛地成員看得到，請先登入。</p><p><a class="btn primary" href="index.html">前往首頁登入</a></p></div>';return;}
+  if(!enclave()){app.innerHTML='<div class="empty"><p>飛地最新情報只有用 Discord 登入的飛地成員看得到。</p></div>';return;}
+  if(view.nw||view.edit){if(!form)startForm();app.innerHTML=formHTML();if(preview)paintImgs($("#pv"));return;}
+  if(view.id){watchDetail(view.id);app.innerHTML=articleHTML();paintImgs($(".art"));return;}
+  app.innerHTML=listHTML();
+}
+function cardHTML(n){
+  return'<a class="ncard'+(n.thumb?' has-th':'')+'" href="?id='+encodeURIComponent(n.id)+'" data-go="id='+esc(n.id)+'">'+
+    (n.thumb?'<span class="th"><img src="'+esc(n.thumb)+'" alt="" loading="lazy"></span>':'')+
+    '<span class="nmeta">'+catChip(n.cat)+stChip(n)+'<span>'+esc(fmtDate(n.pubAt||n.updatedAt))+'</span></span>'+
+    '<h2 class="ntitle">'+esc(n.title)+'</h2>'+(n.summary?'<p class="nsum">'+esc(n.summary)+'</p>':'<span></span>')+'</a>';
+}
+function listHTML(){
+  let h='<div class="top"><div><h1>飛地最新情報</h1><p class="sub">版本重點、固定團招募、攻略規劃與飛地公告。</p></div>'+
+    '<a class="btn sm" href="?new=1" data-go="new=1">'+icon("note",15)+(isOwner?'寫一篇':'投稿')+'</a></div>';
+  if(isOwner&&pending.length)h+='<h2 class="sect">待審核（'+pending.length+'）</h2><div class="minelist">'+pending.map(n=>'<a href="?id='+encodeURIComponent(n.id)+'" data-go="id='+esc(n.id)+'">'+catChip(n.cat)+'<b>'+esc(n.title)+'</b><span class="muted">'+esc(nameOf(users[n.by]))+'</span></a>').join("")+'</div>';
+  if(mine.length)h+='<h2 class="sect">我的投稿</h2><div class="minelist">'+mine.map(n=>'<a href="?id='+encodeURIComponent(n.id)+'" data-go="id='+esc(n.id)+'">'+stChip(n)+'<b>'+esc(n.title)+'</b>'+catChip(n.cat)+'</a>').join("")+'</div>'+(isOwner||pending.length?'':'');
+  h+='<div class="chips cats" role="group" aria-label="依分類篩選" style="margin-top:'+((isOwner&&pending.length)||mine.length?'22px':'0')+'"><button type="button" class="chip" data-cat="all" aria-pressed="'+(catF==="all")+'">全部</button>'+CATS.map(([k,n])=>'<button type="button" class="chip" data-cat="'+k+'" aria-pressed="'+(catF===k)+'">'+n+'</button>').join("")+'</div>';
+  if(!pubReady)return h+'<div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>正在整理情報…</span></div>';
+  if(pubErr)return h+'<div class="panel empty"><p style="font-size:16px;color:var(--ink);font-weight:700">情報還在準備中</p>'+(isOwner?'<p>資料庫拒絕讀取。請到 Firebase 主控台發布新版 firestore.rules（含 news、newsBody、newsImgs 三段），發布後重新整理就好。</p>':'<p>晚點再來看看。</p>')+'</div>';
+  const L=pub.filter(n=>catF==="all"||n.cat===catF);
+  if(!L.length)return h+'<div class="empty"><p>'+(catF==="all"?'還沒有情報。':'這個分類還沒有情報。')+'</p></div>';
+  return h+'<div class="nlist">'+L.map(cardHTML).join("")+'</div>'+(pub.length>=lim?'<div class="more"><button type="button" class="btn" data-act="more">看更早的情報</button></div>':'');
+}
+function articleHTML(){
+  const n=detail,back='<p><a class="back" href="news.html" data-go="">← 全部情報</a></p>';
+  if(!n||n.loading)return back+'<div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>載入中…</span></div>';
+  if(n.missing||n.err)return back+'<div class="empty"><p>找不到這篇情報，可能已經刪除或還沒發布。</p></div>';
+  document.title=n.title+"｜飛地最新情報";
+  const src=safeHttp(n.src);
+  let h=back+'<article class="art"><div class="nmeta">'+catChip(n.cat)+stChip(n)+'<span>'+esc(n.status==="published"?fmtDate(n.pubAt):"最後修改 "+fmtDate(n.updatedAt))+'</span></div>'+
+    '<h1>'+esc(n.title)+'</h1>'+(n.summary?'<p class="lead">'+esc(n.summary)+'</p>':'')+
+    (n.cover?'<figure class="cover"><img data-img="'+esc(n.cover)+'"'+(n.thumb?' src="'+esc(n.thumb)+'"':'')+' alt=""></figure>':'')+
+    '<div class="md">'+(body===null?'<p class="muted">載入內文…</p>':md(body))+'</div>'+
+    '<div class="afoot"><span>'+esc(nameOf(users[n.by]))+' 撰寫</span>'+(src?'<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">原文來源 ↗</a>':'')+
+    (canEdit(n)?'<button type="button" class="btn sm mgr" data-act="mgr" aria-expanded="'+mgrOpen+'">'+icon("gear",14)+'管理</button>':'')+'</div>';
+  if(canEdit(n)&&mgrOpen){
+    h+='<div class="mgrbar"><a class="btn sm" href="?edit='+encodeURIComponent(n.id)+'" data-go="edit='+esc(n.id)+'">編輯</a>';
+    if(isOwner){
+      if(n.status==="published")h+='<button type="button" class="btn sm" data-act="pin">'+(n.pinned?'取消置頂':'置頂')+'</button><button type="button" class="btn sm" data-act="unpub">取消發布</button>';
+      else h+='<button type="button" class="btn sm primary" data-act="publish">發布</button>'+(n.status==="pending"?'<button type="button" class="btn sm" data-act="reject">退回</button>':'');
+    }else if(n.status!=="pending")h+='<button type="button" class="btn sm primary" data-act="submit">送出審核</button>';
+    h+='<button type="button" class="btn sm danger" data-act="del">刪除</button></div>';
+  }
+  return h+'</article>';
+}
+function startForm(){
+  const n=view.edit&&detail&&detail.id===view.edit&&!detail.loading?detail:null;
+  if(view.edit&&!n){watchDetail(view.edit);return;}
+  if(view.edit&&!canEdit(n)){form={deny:true};return;}
+  form=n?{id:n.id,title:n.title,cat:n.cat,summary:n.summary||"",src:n.src||"",cover:n.cover||"",thumb:n.thumb||"",coverData:"",body:body||"",old:n}:
+    {id:"",title:"",cat:"notice",summary:"",src:"",cover:"",thumb:"",coverData:"",body:"",old:null};
+  if(n&&body===null){form=null;return;}
+}
+function formHTML(){
+  if(!form)return'<div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>載入中…</span></div>';
+  if(form.deny)return'<div class="empty"><p>你沒有編輯這篇情報的權限。</p></div>';
+  const F=form,pubd=F.old&&F.old.status==="published";
+  return'<p><a class="back" href="'+(F.id?'?id='+encodeURIComponent(F.id):'news.html')+'" data-go="'+(F.id?'id='+esc(F.id):'')+'">← '+(F.id?'回到文章':'全部情報')+'</a></p>'+
+    '<div class="panel"><h1 style="margin:0 0 14px">'+(F.id?'編輯情報':(isOwner?'寫一篇情報':'投稿情報'))+'</h1>'+
+    (isOwner?'':'<p class="hint" style="margin:-6px 0 14px">送出後由總團長審核，通過才會出現在大廳和情報列表。</p>')+
+    '<label class="fld"><span>標題</span><input class="f" data-ff="title" maxlength="'+LIM.title+'" value="'+esc(F.title)+'"></label>'+
+    '<div class="fld"><span>分類</span><div class="cseg" role="group" aria-label="分類">'+CATS.map(([k,n])=>'<button type="button" data-fcat="'+k+'" aria-pressed="'+(F.cat===k)+'">'+n+'</button>').join("")+'</div></div>'+
+    '<label class="fld"><span>摘要（顯示在大廳與列表）</span><textarea class="f" data-ff="summary" maxlength="'+LIM.summary+'" style="min-height:64px">'+esc(F.summary)+'</textarea><span class="cnt2" id="c-summary">'+F.summary.length+' / '+LIM.summary+'</span></label>'+
+    '<div class="fld"><span>封面圖片（選填）</span><div class="covbox">'+(F.coverData||F.thumb?'<img src="'+esc(F.coverData||F.thumb)+'" alt="封面預覽"><button type="button" class="btn sm" data-act="rmCover">移除封面</button>':'')+
+      '<label class="btn sm">'+icon("photo",15)+(F.coverData||F.thumb?'換一張':'選擇圖片')+'<input type="file" id="covfile" accept="image/*" hidden></label></div></div>'+
+    '<label class="fld"><span>原文來源（選填，http 或 https 網址）</span><input class="f" data-ff="src" inputmode="url" maxlength="'+LIM.src+'" value="'+esc(F.src)+'" placeholder="https://"></label>'+
+    '<div class="fld"><span>內文</span><div class="tbar"><label class="btn sm">'+icon("photo",15)+'插入圖片<input type="file" id="bodyfile" accept="image/*" hidden></label>'+
+      '<button type="button" class="btn sm" data-act="preview" aria-pressed="'+preview+'">'+(preview?'回到編輯':'預覽')+'</button><span class="status" id="upst"></span></div>'+
+      (preview?'<div class="pv md" id="pv">'+md(F.body)+'</div>':'<textarea class="f body" id="bodyta" data-ff="body" maxlength="'+LIM.body+'">'+esc(F.body)+'</textarea>')+
+      '<p class="mdhelp">格式：<code>## 小標題</code>　<code>**粗體**</code>　<code>- 清單</code>　<code>1. 編號</code>　<code>&gt; 引用</code>　<code>[文字](https://網址)</code>　<code>---</code> 分隔線；空一行分段。圖片用「插入圖片」加入。</p></div>'+
+    '<div class="foot"><span class="status" id="fst"></span>'+
+      (pubd?'<button type="button" class="btn primary" data-act="save" data-st="keep">儲存</button>':
+        '<button type="button" class="btn" data-act="save" data-st="draft">儲存草稿</button>'+(isOwner?'<button type="button" class="btn primary" data-act="save" data-st="published">發布</button>':'<button type="button" class="btn primary" data-act="save" data-st="pending">送出審核</button>'))+
+    '</div></div>';
+}
+const fst=(m,err)=>{const el=$("#fst");if(el){el.textContent=m;el.className="status"+(err?" err":"");}};
+
+/* ===== 寫入 ===== */
+function newsData(F,st,now){
+  const o=F.old||{};let status=st==="keep"?o.status:st,pinned=st==="keep"?!!o.pinned:false,pubAt=0;
+  if(status==="published")pubAt=o.status==="published"&&o.pubAt?o.pubAt:now;else pinned=false;
+  return{title:F.title.trim().slice(0,LIM.title),cat:F.cat,summary:F.summary.trim().slice(0,LIM.summary),cover:F.cover||"",thumb:F.cover?(F.thumb||""):"",src:safeHttp(F.src.trim()),
+    status,pinned,pubAt,rank:status==="published"?pubAt+(pinned?PIN:0):0,by:F.id?o.by:me.uid,createdAt:F.id?(o.createdAt||now):now,updatedAt:now};
+}
+async function save(st){
+  const F=form;if(!F||saving)return;
+  if(!F.title.trim()){fst("請輸入標題",true);$('[data-ff="title"]')&&$('[data-ff="title"]').focus();return;}
+  if(F.src.trim()&&!safeHttp(F.src.trim())){fst("原文來源要是 http 或 https 開頭的網址",true);return;}
+  if(F.body.length>LIM.body){fst("內文太長了",true);return;}
+  saving=true;fst("儲存中…");document.querySelectorAll('[data-act="save"]').forEach(b=>b.disabled=true);
+  try{
+    const id=F.id||F.id_pre||doc(collection(db,"news")).id,now=Date.now();
+    if(F.coverData){const ref=doc(collection(db,"newsImgs"));await setDoc(ref,{nid:id,data:F.coverData,w:F.coverW||0,h:F.coverH||0,by:me.uid,createdAt:now});F.cover=ref.id;F.thumb=await makeThumb(F.coverData);F.coverData="";}
+    const d=newsData({...F,id:F.id},st,now),b=writeBatch(db);
+    b.set(doc(db,"news",id),d);b.set(doc(db,"newsBody",id),{body:F.body,by:d.by,updatedAt:now});
+    await b.commit();
+    formDirty=false;form=null;toast(d.status==="published"?"已發布":d.status==="pending"?"已送出，等總團長審核":"已儲存");
+    history.pushState(null,"","news.html?id="+encodeURIComponent(id));view=readView();detail=null;render();
+  }catch(e){console.error(e);fst("儲存失敗："+errText(e),true);}
+  finally{saving=false;document.querySelectorAll('[data-act="save"]').forEach(b=>b.disabled=false);}
+}
+async function setStatus(act){
+  const n=detail;if(!n||!n.id)return;const now=Date.now();let u;
+  if(act==="publish"){const pubAt=now;u={status:"published",pubAt,pinned:false,rank:pubAt};}
+  else if(act==="unpub")u={status:"draft",pubAt:0,pinned:false,rank:0};
+  else if(act==="reject")u={status:"rejected",pubAt:0,pinned:false,rank:0};
+  else if(act==="submit")u={status:"pending"};
+  else if(act==="pin"){const p=!n.pinned;u={pinned:p,rank:n.pubAt+(p?PIN:0)};}
+  try{await updateDoc(doc(db,"news",n.id),{...u,updatedAt:now});
+    toast({publish:"已發布",unpub:"已取消發布，回到草稿",reject:"已退回",submit:"已送出審核",pin:u.pinned?"已置頂":"已取消置頂"}[act]);}
+  catch(e){console.error(e);toast("操作失敗："+errText(e));}
+}
+async function del(btn){
+  const n=detail;if(!n||!n.id)return;
+  if(btn.dataset.armed!=="1"){btn.dataset.armed="1";btn.textContent="再按一次確定刪除";setTimeout(()=>{if(btn.isConnected){btn.dataset.armed="";btn.textContent="刪除";}},4000);return;}
+  btn.disabled=true;
+  const ids=[n.cover,...[...String(body||"").matchAll(/\(img:([A-Za-z0-9_-]{1,40})\)/g)].map(m=>m[1])].filter(Boolean);
+  try{const b=writeBatch(db);b.delete(doc(db,"news",n.id));b.delete(doc(db,"newsBody",n.id));await b.commit();
+    ids.forEach(i=>deleteDoc(doc(db,"newsImgs",i)).catch(()=>{})); // 圖片盡量一起清掉（別人上傳的圖只有總團長刪得掉）
+    toast("已刪除");detailUnsubs.forEach(f=>f());detailUnsubs=[];detail=null;go("");}
+  catch(e){console.error(e);btn.disabled=false;toast("刪除失敗："+errText(e));}
+}
+async function insertImg(file){
+  const F=form;if(!F)return;const st=$("#upst");if(st)st.innerHTML='<span class="spin" aria-hidden="true"></span>上傳中…';
+  try{
+    const r=await compressFile(file),id=F.id||(F.id_pre=F.id_pre||doc(collection(db,"news")).id);
+    const ref=doc(collection(db,"newsImgs"));await setDoc(ref,{nid:id,data:r.data,w:r.w,h:r.h,by:me.uid,createdAt:Date.now()});imgCache[ref.id]=r.data;
+    const tag="\n![圖片](img:"+ref.id+")\n",ta=$("#bodyta");
+    if(ta){const a=ta.selectionStart,b=ta.selectionEnd;F.body=F.body.slice(0,a)+tag+F.body.slice(b);ta.value=F.body;ta.focus();ta.selectionStart=ta.selectionEnd=a+tag.length;}else F.body+=tag;
+    formDirty=true;if(st)st.textContent="已插入圖片";
+  }catch(e){console.error(e);if(st)st.textContent="";toast("圖片上傳失敗："+(e&&e.message&&!e.code?e.message:errText(e)));}
+}
+
+/* ===== 事件 ===== */
+document.addEventListener("click",e=>{
+  const g=e.target.closest("[data-go]");if(g&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();go(g.dataset.go);return;}
+  const c=e.target.closest("[data-cat]");if(c){catF=c.dataset.cat;render();const b=$('[data-cat="'+catF+'"]');if(b)b.focus();return;}
+  const fc=e.target.closest("[data-fcat]");if(fc&&form){form.cat=fc.dataset.fcat;formDirty=true;document.querySelectorAll("[data-fcat]").forEach(b=>b.setAttribute("aria-pressed",String(b===fc)));return;}
+  const a=e.target.closest("[data-act]");if(!a)return;const act=a.dataset.act;
+  if(act==="more"){lim+=PAGE;watchPub();}
+  else if(act==="mgr"){mgrOpen=!mgrOpen;render();const b=$('[data-act="mgr"]');if(b)b.focus();}
+  else if(["publish","unpub","reject","submit","pin"].includes(act))setStatus(act);
+  else if(act==="del")del(a);
+  else if(act==="save")save(a.dataset.st);
+  else if(act==="preview"&&form){preview=!preview;render();const b=$('[data-act="preview"]');if(b)b.focus();}
+  else if(act==="rmCover"&&form){form.cover="";form.thumb="";form.coverData="";formDirty=true;render();}
+});
+document.addEventListener("input",e=>{const t=e.target;if(!form||!t.dataset||!t.dataset.ff)return;form[t.dataset.ff]=t.value;formDirty=true;
+  if(t.dataset.ff==="summary"){const c=$("#c-summary");if(c)c.textContent=t.value.length+" / "+LIM.summary;}});
+document.addEventListener("change",async e=>{const t=e.target;if(!form||!t.files||!t.files[0])return;
+  if(t.id==="covfile"){try{const r=await compressFile(t.files[0]);form.coverData=r.data;form.coverW=r.w;form.coverH=r.h;formDirty=true;render();}catch(err){toast(err&&err.message||"圖片讀取失敗");}}
+  else if(t.id==="bodyfile")await insertImg(t.files[0]);
+  t.value="";});
+
+/* ===== 啟動 ===== */
+view=readView();
+onAuthStateChanged(auth,async u=>{
+  me=u;claims={};isOwner=false;
+  if(u){try{claims=(await u.getIdTokenResult()).claims||{};}catch(_){}isOwner=claims.dc===OWNER_DISCORD_ID||(!!u.email&&u.email.toLowerCase()===OWNER_EMAIL.toLowerCase());}
+  if(u&&enclave()&&!started){started=true;start();}
+  render();
+});
+</script>
+</body>
+</html>

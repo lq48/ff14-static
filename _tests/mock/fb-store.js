@@ -16,7 +16,7 @@ function listFor(ref){
   if(ref.type==="group")paths=paths.filter(p=>{const s=segs(p);return s.length>=2&&s[s.length-2]===ref.id;});
   else paths=paths.filter(p=>{const s=segs(p);return s.slice(0,-1).join("/")===ref.path;});
   let docs=paths.map(snapDoc);
-  (ref.where||[]).forEach(w=>{docs=docs.filter(d=>{const v=d.data()[w.f];return w.op==="=="?v===w.v:true;});});
+  (ref.where||[]).forEach(w=>{docs=docs.filter(d=>{const v=d.data()[w.f];return w.op==="=="?v===w.v:w.op===">"?v>w.v:w.op===">="?v>=w.v:w.op==="<"?v<w.v:w.op==="<="?v<=w.v:true;});});
   (ref.ob||[]).forEach(([f,dir])=>{docs=docs.filter(d=>d.data()[f]!==undefined);docs.sort((a,b)=>{const x=a.data()[f],y=b.data()[f];const c=x<y?-1:x>y?1:0;return dir==="desc"?-c:c;});});
   if(ref.lim)docs=docs.slice(0,ref.lim);
   return {docs,size:docs.length,empty:!docs.length,forEach:f=>docs.forEach(f),docChanges:()=>docs.map(d=>({type:"added",doc:d}))};
@@ -47,6 +47,6 @@ function deepMerge(a,b){Object.entries(b).forEach(([k,v])=>{if(v&&v.__del){delet
 const W=(op)=>async(ref,data,opt)=>{if(op==="setDoc"&&opt&&opt.merge)op="setMerge";await new Promise(r=>setTimeout(r,M.writeDelay||30));let path=ref.path;if(op==="addDoc")path=ref.path+"/new"+Math.random().toString(36).slice(2,6);
   window.__writes.push({op,path,data,prev:DB[path]?JSON.parse(JSON.stringify(DB[path])):null,uid:(M.user||{}).uid||null});apply(op,path,data);return op==="addDoc"?mkRef(path):undefined;};
 export const setDoc=W("setDoc"),updateDoc=W("updateDoc"),deleteDoc=W("deleteDoc"),addDoc=W("addDoc");
-export function writeBatch(){const ops=[];return {set:(r,d)=>ops.push({op:"batch.set",path:r.path,data:d}),update:(r,d)=>ops.push({op:"batch.update",path:r.path,data:d}),delete:r=>ops.push({op:"batch.delete",path:r.path}),commit:async()=>{window.__writes.push(...ops);ops.forEach(o=>apply(o.op,o.path,o.data));}};}
+export function writeBatch(){const ops=[];return {set:(r,d)=>ops.push({op:"batch.set",path:r.path,data:d}),update:(r,d)=>ops.push({op:"batch.update",path:r.path,data:d}),delete:r=>ops.push({op:"batch.delete",path:r.path}),commit:async()=>{window.__writes.push(...ops.map(x=>({...x,prev:DB[x.path]?JSON.parse(JSON.stringify(DB[x.path])):null,uid:(M.user||{}).uid||null})));ops.forEach(o=>apply(o.op,o.path,o.data));}};}
 export function serverTimestamp(){return Date.now();}
 export function arrayUnion(...a){return a;} export function arrayRemove(...a){return a;} export function deleteField(){return {__del:1};}

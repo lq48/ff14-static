@@ -27,6 +27,7 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 | `test_quick_event.py` | 出席調查結果頁：團長把最多人有空的時段直接登記成出團時間 |
 | `test_agenda.py` | 大廳「接下來的冒險」：只列已確定的活動、不重複下一場冒險、大廳精簡 |
 | `test_memory_frame.py` | 大廳「拾起一段回憶」：雙欄、每日固定、換一張、只載入目前大圖、手機與沒有回憶 |
+| `test_news.py` | 飛地最新情報：大廳只顯示已發布 3 篇、列表與閱讀、Markdown 安全、投稿送審、總團長發布／置頂／刪除、寫入照 firestore.rules 檢查（news_rules.py） |
 | `test_season_deco.py` | 星芒節裝飾：只在季節主題時出現、問候區高度不變、不擋點擊、交換禮物活動標示、手機與減少動態 |
 | `test_consistency.py` | 同一場揪團在大廳和揪團頁的成團狀態一致 |
 | `test_bis.py` | BiS 完成度計算（含未設定、待強化、開荒裝不算）、全團摘要、手機卡片 |

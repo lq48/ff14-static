@@ -1,7 +1,7 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=11";
+     import { mountNav } from "./nav.js?v=12";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
@@ -16,6 +16,7 @@ const ITEMS=[
   {k:"team",  href:"index.html#teams", ico:"team",  n:"固定團", full:"固定團"},
   {k:"events",href:"events.html",      ico:"event", n:"揪團",   full:"揪團活動"},
   {k:"away",  href:"away.html",        ico:"cal",   n:"請假",   full:"請假日曆"},
+  {k:"news",  href:"news.html",        ico:"note",  n:"情報",   full:"情報", desk:true}, // 飛地最新情報；手機從選單或大廳進入
   {k:"memories",href:"memories.html", ico:"photo", n:"回憶",   full:"回憶", desk:true}, // 只在桌面導覽；手機從大廳進入
   {k:"tools", href:"index.html#tools", ico:"link",  n:"工具",   full:"工具"},
 ];
@@ -44,6 +45,7 @@ function subLinks(k){
     L.push({h:"index.html#teams",n:"全部固定團",all:1,navk:"team"});
   }else if(k==="events"){L.push({h:"events.html",n:"全部揪團活動"},{h:"events.html?new=1",n:"＋ 發起揪團"});}
   else if(k==="away"){L.push({h:"away.html",n:"請假行事曆"},{h:"away.html?new=1",n:"＋ 我要請假"});}
+  else if(k==="news"){L.push({h:"news.html",n:"全部情報"},{h:"news.html?new=1",n:"＋ 投稿情報"});}
   else if(k==="memories"){L.push({h:"memories.html",n:"全部回憶"},{h:"memories.html?new=1",n:"＋ 新增回憶"});}
   else if(k==="tools"){
     (Array.isArray(c&&c.p)?c.p:[]).slice(0,5).forEach(x=>{const u=x&&httpUrl(x.u);if(u)L.push({h:u,n:x.t||u,ext:1,pin:1});});
