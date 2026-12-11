@@ -117,6 +117,17 @@ textarea.f{min-height:110px;resize:vertical;line-height:1.6}
 .recruit h2{margin:0 0 4px;font-size:16px}.recruit p{margin:0 0 10px;font-size:14px}
 .rc-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .rc-st{font-weight:700}.rc-st.ok{color:var(--sage-ink,#36634D)}
+.rc-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.rc-box h3{margin:0 0 8px;font-size:15px}
+.rc-sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:8px}
+.rc-sec{margin-top:8px;font-size:14px}
+.rc-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.rc-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.rc-n{min-width:6em;font-weight:600}
+.rc-lead{margin-left:4px;padding:0 5px;border-radius:6px;background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24);font-weight:700}
+.rc-j{display:inline-flex;align-items:center;gap:3px}.rc-j .jico{vertical-align:middle}
+.rc-o{color:var(--muted);font-size:12px}
+.rc-r.r-tank b{color:var(--tank)}.rc-r.r-heal b{color:var(--heal)}.rc-r.r-dps b{color:var(--dps)}
 .afoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}
 .afoot a{color:var(--accent)}
 .mgr{margin-left:auto}
@@ -150,6 +161,7 @@ import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { icon } from "./icons.js?v=8";
 import { compressFile, makeThumb } from "./photo.js?v=1";
+import { JOB, jobIcon } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -165,7 +177,7 @@ const PIN=10000000000000; // 置頂：rank = pubAt + 10^13
 const PAGE=30,WK="日一二三四五六";
 
 /* ===== 狀態 ===== */
-let me=null,claims={},isOwner=false,users={},statics=[],joinSt={},pub=[],pubReady=false,pubErr=null,lim=PAGE,catF="all",mine=[],pending=[];
+let me=null,claims={},isOwner=false,users={},statics=[],joinSt={},rcMem={},pub=[],pubReady=false,pubErr=null,lim=PAGE,catF="all",mine=[],pending=[];
 let view={},form=null,formDirty=false,leaveAt=0,saving=false,detail=null,body=null,detailUnsubs=[],imgCache={},mgrOpen=false,preview=false,started=false;
 
 /* ===== 小工具 ===== */
@@ -242,7 +254,9 @@ function watchDetail(id){
   detailUnsubs.forEach(f=>f());detailUnsubs=[];detail={id,loading:true};body=null;mgrOpen=false;
   detailUnsubs.push(onSnapshot(doc(db,"news",id),s=>{detail=s.exists()?{id,...s.data()}:{id,missing:true};if(!form)render();},e=>{console.error(e);detail={id,err:e};if(!form)render();}));
   detailUnsubs.push(onSnapshot(doc(db,"news",id),s=>{const t=s.exists()&&s.data().tid;if(t&&joinSt.tid!==t){joinSt={tid:t,loading:true};
-    detailUnsubs.push(onSnapshot(doc(db,"statics",t,"members",me.uid),m=>{joinSt={tid:t,m:m.exists()?m.data():null};if(!form)render();},()=>{joinSt={tid:t,m:null};if(!form)render();}));}},()=>{}));
+    detailUnsubs.push(onSnapshot(doc(db,"statics",t,"members",me.uid),m=>{joinSt={tid:t,m:m.exists()?m.data():null};if(!form)render();},()=>{joinSt={tid:t,m:null};if(!form)render();}));
+    rcMem={tid:t,list:null};
+    detailUnsubs.push(onSnapshot(collection(db,"statics",t,"members"),q=>{rcMem={tid:t,list:q.docs.map(d=>({id:d.id,...d.data()}))};if(!form)render();},()=>{rcMem={tid:t,list:[]};if(!form)render();}));}},()=>{}));
   detailUnsubs.push(onSnapshot(doc(db,"newsBody",id),s=>{body=s.exists()?(s.data().body||""):"";if(!form)render();},()=>{body="";if(!form)render();}));
 }
 
@@ -305,7 +319,24 @@ function recruitHTML(n){
   else if(lead||(m&&m.status==="active"))act='<span class="rc-st ok">✓ 你已經在這個團</span><a class="btn sm" href="'+href+'">前往固定團</a>';
   else if(m&&m.status==="pending")act='<span class="rc-st">已送出申請，等團長核准</span><a class="btn sm" href="'+href+'">查看申請</a>';
   else act='<a class="btn primary" href="'+href+'#join">申請加入「'+esc(st.name)+'」</a><span class="muted small">可以依志願填想打的職業</span>';
-  return'<section class="recruit" aria-label="報名方式"><h2>報名方式</h2><p>這篇招募的固定團：<b>'+esc(st.name)+'</b></p><div class="rc-acts">'+act+'</div></section>';
+  return'<section class="recruit" aria-label="報名方式"><h2>報名方式</h2><p>這篇招募的固定團：<b>'+esc(st.name)+'</b></p><div class="rc-acts">'+act+'</div>'+rcStatusHTML(st)+'</section>';
+}
+/* 報名狀況：已入團成員的職業＋申請中的人與志願順位（不顯示申請附註） */
+const RC_ROLE=[["tank","坦克"],["heal","補師"],["dps","輸出"]];
+const rcJob=k=>JOB[k]?'<span class="rc-j">'+jobIcon(k,16)+esc(JOB[k].n)+'</span>':'';
+function rcStatusHTML(st){
+  if(rcMem.tid!==st.id)return"";
+  if(!rcMem.list)return'<div class="rc-box muted small">讀取報名狀況…</div>';
+  const L=rcMem.list,act=L.filter(m=>m.status==="active"),pen=L.filter(m=>m.status==="pending").sort((a,b)=>(a.requestedAt||0)-(b.requestedAt||0));
+  const jobOfM=m=>m.job||(users[m.id]||{}).job||"";
+  const cnt=(arr,f)=>{const c={tank:0,heal:0,dps:0};arr.forEach(m=>{const j=JOB[f(m)];if(j&&c[j.r]!=null)c[j.r]++;});return c;};
+  const ca=cnt(act,jobOfM),cp=cnt(pen,m=>(m.jobs||[])[0]);
+  let h='<div class="rc-box"><h3>目前報名狀況</h3>';
+  h+='<div class="rc-sum">'+RC_ROLE.map(([r,n])=>'<span class="rc-r r-'+r+'">'+n+'：已入團 <b>'+ca[r]+'</b>・申請第一志願 <b>'+cp[r]+'</b></span>').join("")+'</div>';
+  h+='<div class="rc-sec"><b>已入團（'+act.length+'）</b>'+(act.length?'<ul class="rc-list">'+act.map(m=>'<li><span class="rc-n">'+esc(nameOf(users[m.id]))+((st.leaders||{})[m.id]?'<small class="rc-lead">團長</small>':'')+'</span>'+(rcJob(jobOfM(m))||'<span class="muted small">未設定職業</span>')+'</li>').join("")+'</ul>':'<p class="muted small">還沒有成員</p>')+'</div>';
+  h+='<div class="rc-sec"><b>申請中（'+pen.length+'）</b>'+(pen.length?'<ul class="rc-list">'+pen.map(m=>{const js=(m.jobs||[]).filter(k=>JOB[k]).slice(0,3);
+    return'<li><span class="rc-n">'+esc(nameOf(users[m.id]))+'</span>'+(js.length?js.map((k,i)=>'<span class="rc-o">'+"①②③"[i]+'</span>'+rcJob(k)).join(""):'<span class="muted small">沒填志願</span>')+'</li>';}).join("")+'</ul>':'<p class="muted small">目前沒有人申請</p>')+'</div>';
+  return h+'</div>';
 }
 function startForm(){
   const n=view.edit&&detail&&detail.id===view.edit&&!detail.loading?detail:null;
