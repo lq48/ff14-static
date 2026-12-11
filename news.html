@@ -113,21 +113,57 @@ textarea.f{min-height:110px;resize:vertical;line-height:1.6}
 .md .nimg{display:block;margin:6px 0 16px;border-radius:10px;overflow:hidden;background:var(--surface2);min-height:60px}
 .md .nimg img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain}
 .md .nimg.bad{display:none}
-.recruit{margin:20px 0 0;padding:14px 16px;border-radius:14px;background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24)}
-.recruit h2{margin:0 0 4px;font-size:16px}.recruit p{margin:0 0 10px;font-size:14px}
+.recruit{margin:20px 0 0;padding:14px 16px;border-radius:16px;background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24)}
+.rc-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.rc-kick{font-size:12px;font-weight:700;opacity:.8}
+.recruit h2{margin:0;font-size:18px}
 .rc-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .rc-st{font-weight:700}.rc-st.ok{color:var(--sage-ink,#36634D)}
-.rc-box{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
-.rc-box h3{margin:0 0 8px;font-size:15px}
-.rc-sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:8px}
-.rc-sec{margin-top:8px;font-size:14px}
-.rc-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
-.rc-list li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-.rc-n{min-width:6em;font-weight:600}
-.rc-lead{margin-left:4px;padding:0 5px;border-radius:6px;background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24);font-weight:700}
-.rc-j{display:inline-flex;align-items:center;gap:3px}.rc-j .jico{vertical-align:middle}
-.rc-o{color:var(--muted);font-size:12px}
-.rc-r.r-tank b{color:var(--tank)}.rc-r.r-heal b{color:var(--heal)}.rc-r.r-dps b{color:var(--dps)}
+.rc-box{margin-top:12px;padding:12px;border-radius:14px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.rc-prog{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;margin-bottom:10px}
+.rc-pn b,.rc-pp b{font-size:15px}
+.rc-bar{flex:1;min-width:90px;height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.rc-bar i{display:block;height:100%;border-radius:99px;background:var(--yes)}
+.rc-pp{color:var(--muted)}
+.rc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.rc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rc-slot{--rc:var(--muted);display:flex;flex-direction:column;gap:4px;min-width:0;padding:7px 9px 8px;border-radius:10px;border:1px solid var(--line);border-top:3px solid var(--rc);background:var(--bg);font-size:13px}
+.rc-slot.r-tank{--rc:var(--tank)}.rc-slot.r-heal{--rc:var(--heal)}.rc-slot.r-dps{--rc:var(--dps)}
+.rc-sh{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.rc-lab{font-weight:900;color:var(--rc);font-size:14px}
+.rc-tag{font-size:11px;font-weight:700;padding:0 6px;border-radius:99px;background:var(--yes-bg);color:var(--yes)}
+.rc-slot.applied{background:var(--mb-bg);border-color:var(--mb)}
+.rc-slot.applied .rc-tag{background:transparent;color:var(--mb)}
+.rc-slot.open{border-style:dashed;border-top-style:solid;background:transparent}
+.rc-wait{color:var(--muted);font-size:12px}
+.rc-mem{display:flex;align-items:center;gap:6px;min-width:0}
+.rc-av{width:28px;height:28px;border-radius:50%;flex:none;background:var(--surface2)}
+.rc-mn{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.rc-jb{display:flex;align-items:center;gap:4px;font-weight:700;color:var(--rc);font-size:12px}
+.rc-more{font-size:11px;color:var(--mb);font-weight:700}
+.rc-aps{display:flex;flex-direction:column;gap:3px}
+.rc-ap{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.rc-who{overflow-wrap:anywhere}
+.rc-lead{margin-left:4px;padding:0 5px;border-radius:6px;background:var(--peach,#F8D9C6);color:var(--peach-ink,#9A3E24);font-weight:700;font-size:11px}
+.rc-exs{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px}
+.rc-ex{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.rc-exl{font-size:12px;font-weight:700;color:var(--muted);min-width:8em}
+.rc-exl.r-tank{color:var(--tank)}.rc-exl.r-heal{color:var(--heal)}.rc-exl.r-dps{color:var(--dps)}
+.rc-apps{margin-top:12px}
+.rc-apps h3{margin:0 0 6px;font-size:14px}
+.rc-card{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0;border-top:1px solid var(--line)}
+.rc-cw{display:flex;align-items:center;gap:8px;min-width:9em}
+.rc-pill{font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--mb-bg);color:var(--mb)}
+.rc-chs{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.rc-ch{--rc:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 6px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:13px}
+.rc-ch.r-tank{--rc:var(--tank)}.rc-ch.r-heal{--rc:var(--heal)}.rc-ch.r-dps{--rc:var(--dps)}
+.rc-ch.first{background:color-mix(in srgb,var(--rc) 14%,var(--surface));border-color:color-mix(in srgb,var(--rc) 45%,var(--line));font-weight:700}
+.rc-no{color:var(--muted);font-size:12px}
+.rc-cp{font-size:12px;font-weight:700;color:var(--rc)}
+.rc-cn,.rc-cp{white-space:nowrap}
+@media (max-width:560px){.rc-cw{flex-basis:100%}.rc-chs{flex-basis:100%}}
+.rc-note{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.recruit .jico{flex:none}
 .afoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}
 .afoot a{color:var(--accent)}
 .mgr{margin-left:auto}
@@ -318,24 +354,68 @@ function recruitHTML(n){
   if(m===undefined)act='<span class="muted">確認報名狀態…</span>';
   else if(lead||(m&&m.status==="active"))act='<span class="rc-st ok">✓ 你已經在這個團</span><a class="btn sm" href="'+href+'">前往固定團</a>';
   else if(m&&m.status==="pending")act='<span class="rc-st">已送出申請，等團長核准</span><a class="btn sm" href="'+href+'">查看申請</a>';
-  else act='<a class="btn primary" href="'+href+'#join">申請加入「'+esc(st.name)+'」</a><span class="muted small">可以依志願填想打的職業</span>';
-  return'<section class="recruit" aria-label="報名方式"><h2>報名方式</h2><p>這篇招募的固定團：<b>'+esc(st.name)+'</b></p><div class="rc-acts">'+act+'</div>'+rcStatusHTML(st)+'</section>';
+  else act='<a class="btn primary" href="'+href+'#join">申請加入「'+esc(st.name)+'」</a><span class="muted small">可以依志願填想打的職業與位置</span>';
+  return'<section class="recruit" aria-label="報名方式"><div class="rc-head"><div class="rc-ttl"><span class="rc-kick">固定團招募</span><h2>'+esc(st.name)+'</h2></div><div class="rc-acts">'+act+'</div></div>'+rcStatusHTML(st)+'</section>';
 }
-/* 報名狀況：已入團成員的職業＋申請中的人與志願順位（不顯示申請附註） */
-const RC_ROLE=[["tank","坦克"],["heal","補師"],["dps","輸出"]];
-const rcJob=k=>JOB[k]?'<span class="rc-j">'+jobIcon(k,16)+esc(JOB[k].n)+'</span>':'';
+/* 報名狀況：八人陣容（正式位置＝statics.roles）＋申請者的志願與偏好位置（不顯示申請附註）
+   位置格只算「第一志願明確指定該位置」的申請；皆可、未指定另列，不重複計入 */
+const RC_SLOTS=[["MT","tank"],["ST","tank"],["H1","heal"],["H2","heal"],["D1","dps"],["D2","dps"],["D3","dps"],["D4","dps"]];
+const RC_SLOTS4=["MT","H1","D1","D2"];
+const RC_RN={tank:"坦克",heal:"補師",dps:"輸出"};
+function avatarUrl(u){
+  if(!u||!u.dc)return"https://cdn.discordapp.com/embed/avatars/0.png";
+  if(u.avatar)return"https://cdn.discordapp.com/avatars/"+u.dc+"/"+u.avatar+".png?size=64";
+  let i=0;try{i=Number((BigInt(u.dc)>>22n)%6n);}catch(_){}
+  return"https://cdn.discordapp.com/embed/avatars/"+i+".png";
+}
+const rcPosTxt=v=>v==="any"?"皆可":(v||"未指定");
+const rcChoices=m=>(m.jobs||[]).map((k,i)=>({k,p:(m.pos||[])[i]||""})).filter(c=>JOB[c.k]).slice(0,3);
+const rcAv=u=>'<img class="rc-av" src="'+esc(avatarUrl(u))+'" alt="" loading="lazy" width="28" height="28">';
+const rcWho=(id,sz)=>'<span class="rc-who">'+esc(nameOf(users[id]))+'</span>';
 function rcStatusHTML(st){
   if(rcMem.tid!==st.id)return"";
   if(!rcMem.list)return'<div class="rc-box muted small">讀取報名狀況…</div>';
   const L=rcMem.list,act=L.filter(m=>m.status==="active"),pen=L.filter(m=>m.status==="pending").sort((a,b)=>(a.requestedAt||0)-(b.requestedAt||0));
+  const actIds=new Set(act.map(m=>m.id)),roles=st.roles||{},leaders=st.leaders||{};
+  const slots=RC_SLOTS.filter(([k])=>st.size!==4||RC_SLOTS4.includes(k));
   const jobOfM=m=>m.job||(users[m.id]||{}).job||"";
-  const cnt=(arr,f)=>{const c={tank:0,heal:0,dps:0};arr.forEach(m=>{const j=JOB[f(m)];if(j&&c[j.r]!=null)c[j.r]++;});return c;};
-  const ca=cnt(act,jobOfM),cp=cnt(pen,m=>(m.jobs||[])[0]);
-  let h='<div class="rc-box"><h3>目前報名狀況</h3>';
-  h+='<div class="rc-sum">'+RC_ROLE.map(([r,n])=>'<span class="rc-r r-'+r+'">'+n+'：已入團 <b>'+ca[r]+'</b>・申請第一志願 <b>'+cp[r]+'</b></span>').join("")+'</div>';
-  h+='<div class="rc-sec"><b>已入團（'+act.length+'）</b>'+(act.length?'<ul class="rc-list">'+act.map(m=>'<li><span class="rc-n">'+esc(nameOf(users[m.id]))+((st.leaders||{})[m.id]?'<small class="rc-lead">團長</small>':'')+'</span>'+(rcJob(jobOfM(m))||'<span class="muted small">未設定職業</span>')+'</li>').join("")+'</ul>':'<p class="muted small">還沒有成員</p>')+'</div>';
-  h+='<div class="rc-sec"><b>申請中（'+pen.length+'）</b>'+(pen.length?'<ul class="rc-list">'+pen.map(m=>{const js=(m.jobs||[]).filter(k=>JOB[k]).slice(0,3);
-    return'<li><span class="rc-n">'+esc(nameOf(users[m.id]))+'</span>'+(js.length?js.map((k,i)=>'<span class="rc-o">'+"①②③"[i]+'</span>'+rcJob(k)).join(""):'<span class="muted small">沒填志願</span>')+'</li>';}).join("")+'</ul>':'<p class="muted small">目前沒有人申請</p>')+'</div>';
+  const seated=new Set();slots.forEach(([k])=>{if(actIds.has(roles[k]))seated.add(roles[k]);});
+  /* 申請者依第一志願分類 */
+  const bySlot={},flex={tank:[],heal:[],dps:[]},unset=[];
+  pen.forEach(m=>{const c=rcChoices(m)[0];
+    if(!c){unset.push(m);return;}
+    const r=JOB[c.k].r,sl=slots.find(([k,rr])=>k===c.p&&rr===r);
+    if(sl)(bySlot[c.p]=bySlot[c.p]||[]).push({m,c});
+    else if(c.p==="any")flex[r].push({m,c});
+    else unset.push(m);});
+  const nAct=act.length,N=slots.length,pct=Math.min(100,Math.round(nAct/N*100));
+  let h='<div class="rc-box">';
+  h+='<div class="rc-prog"><span class="rc-pn">正式錄取 <b>'+nAct+'</b> / '+N+'</span><span class="rc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="'+N+'" aria-valuenow="'+nAct+'" aria-label="正式錄取進度"><i style="width:'+pct+'%"></i></span><span class="rc-pp">申請中 <b>'+pen.length+'</b> 人</span></div>';
+  const apLine=arr=>arr.map(({m,c})=>'<span class="rc-ap">'+jobIcon(c.k,24)+rcWho(m.id)+'</span>').join("");
+  h+='<div class="rc-grid'+(N===4?' n4':'')+'">'+slots.map(([k,r])=>{
+    const uid=actIds.has(roles[k])?roles[k]:"",ap=bySlot[k]||[];
+    if(uid){const j=JOB[jobOfM(act.find(m=>m.id===uid))];
+      return'<div class="rc-slot r-'+r+' filled"><div class="rc-sh"><span class="rc-lab">'+k+'</span><span class="rc-tag">已錄取</span></div>'+
+        '<div class="rc-mem">'+rcAv(users[uid])+'<span class="rc-mn">'+esc(nameOf(users[uid]))+(leaders[uid]?'<small class="rc-lead">團長</small>':'')+'</span></div>'+
+        (j?'<div class="rc-jb">'+jobIcon(j.k,24)+esc(j.n)+'</div>':'<div class="rc-jb muted">未設定職業</div>')+
+        (ap.length?'<div class="rc-more">另有 '+ap.length+' 人申請：'+ap.map(({m})=>esc(nameOf(users[m.id]))).join("、")+'</div>':'')+'</div>';}
+    if(ap.length)return'<div class="rc-slot r-'+r+' applied"><div class="rc-sh"><span class="rc-lab">'+k+'</span><span class="rc-tag">'+ap.length+' 人申請</span></div><div class="rc-aps">'+apLine(ap)+'</div></div>';
+    return'<div class="rc-slot r-'+r+' open"><div class="rc-sh"><span class="rc-lab">'+k+'</span></div><span class="rc-wait">待招募</span></div>';
+  }).join("")+'</div>';
+  /* 彈性人選（皆可）／未指定／已錄取但沒有正式位置（替補） */
+  const ex=[];
+  Object.keys(flex).forEach(r=>{if(flex[r].length)ex.push('<div class="rc-ex"><span class="rc-exl r-'+r+'">'+RC_RN[r]+'・皆可</span>'+apLine(flex[r])+'</div>');});
+  if(unset.length)ex.push('<div class="rc-ex"><span class="rc-exl">未指定位置</span>'+unset.map(m=>{const c=rcChoices(m)[0];return'<span class="rc-ap">'+(c?jobIcon(c.k,24):'')+rcWho(m.id)+'</span>';}).join("")+'</div>');
+  const bench=act.filter(m=>!seated.has(m.id));
+  if(bench.length)ex.push('<div class="rc-ex"><span class="rc-exl">已錄取・未排位／替補</span>'+bench.map(m=>{const j=JOB[jobOfM(m)];return'<span class="rc-ap">'+(j?jobIcon(j.k,24):'')+rcWho(m.id)+(leaders[m.id]?'<small class="rc-lead">團長</small>':'')+'</span>';}).join("")+'</div>');
+  if(ex.length)h+='<div class="rc-exs">'+ex.join("")+'</div>';
+  /* 申請者名單 */
+  h+='<div class="rc-apps"><h3>申請者（'+pen.length+'）</h3>';
+  if(!pen.length)h+='<p class="muted small" style="margin:0">目前沒有人申請</p>';
+  else h+=pen.map(m=>{const cs=rcChoices(m),u=users[m.id];
+    return'<div class="rc-card"><div class="rc-cw">'+rcAv(u)+'<span class="rc-mn">'+esc(nameOf(u))+'</span><span class="rc-pill">審核中</span></div>'+
+      '<div class="rc-chs">'+(cs.length?cs.map((c,i)=>'<span class="rc-ch r-'+JOB[c.k].r+(i?'':' first')+'"><span class="rc-no">'+"①②③"[i]+'</span>'+jobIcon(c.k,24)+'<span class="rc-cn">'+esc(JOB[c.k].n)+'</span><span class="rc-cp">'+esc(rcPosTxt(c.p))+'</span></span>').join(""):'<span class="muted small">沒填志願</span>')+'</div></div>';}).join("");
+  h+='</div><p class="rc-note">位置為個人偏好，最終配置由團長依整體陣容決定。</p>';
   return h+'</div>';
 }
 function startForm(){
