@@ -139,6 +139,9 @@ a{color:var(--accent)}
 .mrow select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 6px;font-size:13px;width:100%}
 .req{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .req:first-child{border-top:0}
+.req-jobs{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:2px}.req-jobs span{display:inline-flex;align-items:center;gap:4px}
+.jjobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.jjobs{grid-template-columns:1fr}}
 .req img{width:36px;height:36px;border-radius:50%}
 .req .info{flex:1;min-width:180px}
 .modrow{display:grid;grid-template-columns:1fr 200px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
@@ -1813,7 +1816,11 @@ function memoHTML(st){
 }
 function joinHTML(m){
   if(m&&m.status==="pending")return'<div class="panel"><h2>已送出加入申請</h2><p class="muted">等待團長核准，核准後這裡會自動顯示完整內容。</p><button class="btn sm" data-act="withdraw">取消申請</button></div>';
-  return'<div class="panel"><h2>加入這個固定團</h2><p class="muted">送出申請後，由團長核准。</p><div class="form"><label>想對團長說的話（選填）<input id="jNote" maxlength="100" placeholder="例如：我是 D3 的奪魂者"></label><div><button class="btn primary" data-act="join">申請加入</button></div></div></div>';
+  /* 志願職業（選填、依序最多 3 個）：預設帶入靈魂水晶的主職業 */
+  const p=users[me.uid]||{},jsel=(i,v)=>'<label>第'+"一二三"[i]+'志願'+(i?'（選填）':'')+'<select id="jJob'+i+'" class="jjob">'+jobOptions(v,i?"不填":"還沒決定")+'</select></label>';
+  return'<div class="panel" id="joinPanel"><h2>加入這個固定團</h2><p class="muted">送出申請後，由團長核准。可以依志願填想打的職業，方便團長安排。</p><div class="form">'+
+    '<div class="jjobs">'+jsel(0,p.job||"")+jsel(1,"")+jsel(2,"")+'</div>'+
+    '<label>想對團長說的話（選填）<input id="jNote" maxlength="100" placeholder="例如：可以補位近戰、週三晚上比較晚到"></label><div><button class="btn primary" data-act="join">申請加入</button></div></div></div>';
 }
 function cardHTML(slot,uid){
   const u=uid&&users[uid];const pk=slotPick===slot.k?' picked':'';
@@ -1882,6 +1889,7 @@ function membersMgHTML(st,pending){
   let h='';
   if(pending.length)h+='<div class="panel"><h2>加入申請</h2>'+pending.map(id=>{const u=users[id],m=ms[id];
     return'<div class="req"><img src="'+esc(avatarUrl(u))+'" alt=""><div class="info"><b>'+esc(nameOf(u))+'</b> <span class="muted small">'+esc(u?[u.charName,jobLabel(u.job)].filter(Boolean).join(" "):"")+'</span>'+
+      ((m.jobs||[]).length?'<div class="small req-jobs">志願：'+(m.jobs||[]).filter(k=>JOB[k]).map((k,i)=>'<span>'+"①②③"[i]+' '+jobIcon(k,16)+esc(jobLabel(k))+'</span>').join("")+'</div>':'')+
       (m.note?'<div class="small">「'+esc(m.note)+'」</div>':'')+'</div><button class="btn sm primary" data-approve="'+esc(id)+'">核准</button><button class="btn sm danger" data-reject="'+esc(id)+'">拒絕</button></div>';}).join("")+
     '<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="welcomeOn" checked> 核准時在 Discord 發歡迎公告</label></div>';
   h+='<div class="panel"><h2>成員與職業（'+active.length+'）</h2>';
@@ -2026,7 +2034,8 @@ document.addEventListener("click",async e=>{
       if(a==="manage"){go("manage");return;}
       if(a==="team"){go("team");return;}
       if(a==="join"){
-        await setDoc(doc(db,"statics",curTid,"members",me.uid),{status:"pending",requestedAt:Date.now(),note:($("#jNote").value||"").trim().slice(0,100)});
+        const jobs=[0,1,2].map(i=>($("#jJob"+i)||{}).value||"").filter(k=>JOB[k]).filter((k,i,a)=>a.indexOf(k)===i);
+        await setDoc(doc(db,"statics",curTid,"members",me.uid),{status:"pending",requestedAt:Date.now(),note:($("#jNote").value||"").trim().slice(0,100),...(jobs.length?{jobs}:{})});
         toast("已送出申請");return;
       }
       if(a==="withdraw"){await deleteDoc(doc(db,"statics",curTid,"members",me.uid));toast("已取消申請");return;}
@@ -2098,7 +2107,9 @@ document.addEventListener("click",async e=>{
     const sub=t.closest("[data-sub]");if(sub){const k=sub.dataset.sub,s=profileDraft.subJobs;const i=s.indexOf(k);i<0?s.push(k):s.splice(i,1);sub.setAttribute("aria-pressed",i<0);return;}
     const ap=t.closest("[data-approve]");if(ap){
       const id=ap.dataset.approve;ap.disabled=true;const send=$("#welcomeOn")?$("#welcomeOn").checked:true;
-      await updateDoc(doc(db,"statics",curTid,"members",id),{status:"active",joinedAt:Date.now(),perms:DEFAULT_PERMS});
+      /* 有填志願的話，核准時先把第一志願設成團內職業（之後團長可以再改） */
+      const fj=((membersOf(curTid)[id]||{}).jobs||[]).find(k=>JOB[k]);
+      await updateDoc(doc(db,"statics",curTid,"members",id),{status:"active",joinedAt:Date.now(),perms:DEFAULT_PERMS,...(fj?{job:fj}:{})});
       toast("已核准 "+nameOf(users[id]));if(send)welcome(id);return;
     }
     const rj=t.closest("[data-reject]");if(rj){if(!armedTwice("rj"+rj.dataset.reject,rj,"確定？"))return;await deleteDoc(doc(db,"statics",curTid,"members",rj.dataset.reject));toast("已拒絕");return;}

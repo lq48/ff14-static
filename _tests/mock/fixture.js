@@ -69,7 +69,7 @@ if(full){
  db["news/n1"]={title:"7.35 更新重點整理",cat:"ver",summary:"這次改版有哪些值得提前準備的內容？",cover:"ni1",thumb:T1,src:"https://jp.finalfantasyxiv.com/lodestone/",status:"published",pinned:false,pubAt:t1,rank:t1,by:"u2",createdAt:t1,updatedAt:t1};
  db["newsBody/n1"]={body:"## 新增內容\n- 新的零式\n- **絕境戰**更新\n\n> 記得先清庫存\n\n![圖片](img:ni1)\n\n詳見[官方網站](https://jp.finalfantasyxiv.com/lodestone/)。\n\n<script>alert(1)</script> [壞連結](javascript:alert(1))",by:"u2",updatedAt:t1};
  db["newsImgs/ni1"]={nid:"n1",data:BIG,w:400,h:300,by:"u2",createdAt:t1};
- db["news/n2"]={title:"絕光暗未來殲滅戰・招募中",cat:"recruit",summary:"缺一位治療，週三週五晚上。",cover:"",thumb:"",src:"",status:"published",pinned:true,pubAt:t3,rank:t3+P,by:"u2",createdAt:t3,updatedAt:t3};
+ db["news/n2"]={title:"絕光暗未來殲滅戰・招募中",cat:"recruit",summary:"缺一位治療，週三週五晚上。",cover:"",thumb:"",src:"",tid:"s2",status:"published",pinned:true,pubAt:t3,rank:t3+P,by:"u2",createdAt:t3,updatedAt:t3};
  db["newsBody/n2"]={body:"歡迎有興趣的人私訊團長。",by:"u2",updatedAt:t3};
  db["news/n3"]={title:"重量級零式前瞻與準備",cat:"plan",summary:"",cover:"",thumb:"",src:"",status:"published",pinned:false,pubAt:t2,rank:t2,by:"u1",createdAt:t2,updatedAt:t2};
  db["newsBody/n3"]={body:"1. 先練好裝備\n2. 看攻略影片",by:"u1",updatedAt:t2};
