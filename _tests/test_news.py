@@ -80,6 +80,12 @@ async def m():
     await p.goto("http://localhost:8765/news.html?mock=member&id=n2");await p.wait_for_timeout(800)  # 模擬資料庫換頁會重置，這裡直接寫入申請
     await p.evaluate("async u=>{const f=await import(u);await f.setDoc(f.doc(null,'statics','s2','members','u1'),{status:'pending',requestedAt:1,note:''});}",FS);await p.wait_for_timeout(300)
     ok("已送出申請" in await p.inner_text(".recruit"),"申請後文章顯示「已送出申請」")
+    await p.evaluate("async u=>{const f=await import(u);await f.setDoc(f.doc(null,'statics','s2','members','u1'),{status:'pending',requestedAt:1,note:'秘密附註XYZ',jobs:['WHM','SCH']});}",FS);await p.wait_for_timeout(300)
+    t=await p.inner_text(".rc-box")
+    ok("目前報名狀況" in t and "申請中" in t and "已入團" in t,"招募文顯示報名狀況（已入團／申請中）")
+    ok("①" in t and "白魔道士" in t and "②" in t and "學者" in t,"申請中列出志願順位："+t[:120].replace("\n"," "))
+    ok("秘密附註XYZ" not in await p.inner_text(".recruit"),"申請附註不會出現在文章")
+    ok("補師：已入團" in t,"依坦／補／輸統計")
     await p.evaluate("async u=>{const f=await import(u);await f.updateDoc(f.doc(null,'statics','s2','members','u1'),{status:'active'});}",FS);await p.wait_for_timeout(300)
     ok("你已經在這個團" in await p.inner_text(".recruit"),"核准後顯示「你已經在這個團」")
     ok(errs==[],"報名流程沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
