@@ -1,7 +1,7 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=10";
+     import { mountNav } from "./nav.js?v=11";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
@@ -122,7 +122,7 @@ function userHTML(){
 }
 function paint(){
   const bar=document.getElementById("sitebar");if(!bar)return;
-  bar.innerHTML='<div class="sb-in"><a class="sb-brand" href="index.html" data-navk="lobby"><span class="sb-logo">'+icon("home",20)+'</span><span>光之戰士飛地</span></a>'+
+  bar.innerHTML='<div class="sb-in"><a class="sb-brand" href="index.html" data-navk="lobby"><span class="sb-logo">'+icon("home",20)+'</span><span>光之戰士．飛地</span></a>'+
     '<nav class="sb-nav" aria-label="主要導覽">'+navLinks("t")+'</nav><div class="sb-user">'+userHTML()+'</div>'+
     '<button type="button" class="sb-mbtn" id="sbMbtn" aria-expanded="'+S.mopen+'" aria-controls="sbMpanel" aria-label="選單"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span></button></div>'+
     '<nav class="sb-mnav" aria-label="選單">'+mobileHTML()+'</nav>';

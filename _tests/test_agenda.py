@@ -47,6 +47,8 @@ async def m():
     ok("請假" not in t and "諾爾" not in t and not await p.evaluate("!!document.querySelector('#awayMini,#events,.quick')"),"大廳不再有請假逐日資訊、揪團列表、功能快捷卡片")
     hrefs=await p.evaluate("[...document.querySelectorAll('#agendaBody .ag')].map(a=>a.getAttribute('href'))");ok(hrefs and all(h.startswith(("schedule.html?s=","events.html?e=")) for h in hrefs),"每一項都連到原本的完整頁面")
     ok("12:00" not in t and "最多人有空" not in t,"不把調查空檔當成開團時間")
+    CHK="""(()=>{const bad=[];document.querySelectorAll('#agenda .ag-date b,#agenda .nx-date b').forEach(b=>{const o=b.textContent;b.textContent='12/28';const p=b.parentElement,pr=p.getBoundingClientRect(),cs=getComputedStyle(p),rg=document.createRange();rg.selectNodeContents(b);const br=rg.getBoundingClientRect();if(br.right>pr.right-parseFloat(cs.paddingRight)-parseFloat(cs.borderRightWidth)+0.5)bad.push(o);b.textContent=o;});return bad})()"""
+    ok(await p.evaluate(CHK)==[],"[1280] 最寬的日期（12/28）也不會碰到右邊分隔線")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await p.screenshot(path=OUT+"/B-1280.png",full_page=True);await ctx.close()
     # 一般團員
     ctx,p,errs,calls=await open_page(b,"index.html?mock=plain");await p.wait_for_timeout(500)
@@ -60,6 +62,7 @@ async def m():
     ok(await p.evaluate("document.documentElement.scrollWidth-innerWidth")<=0,"手機無溢位");await ctx.close()
     ctx,p,errs,calls=await open_page(b,"index.html?mock=member",375,812);await p.wait_for_timeout(400)
     el=await p.query_selector("#agenda");await el.scroll_into_view_if_needed();await p.screenshot(path=OUT+"/B-375.png");
+    ok(await p.evaluate(CHK)==[],"[375] 最寬的日期也不會碰到分隔線")
     ok(await p.evaluate("document.documentElement.scrollWidth-innerWidth")<=0,"手機（有資料）無溢位");await ctx.close()
     await b.close();print(RES)
 asyncio.run(m())
