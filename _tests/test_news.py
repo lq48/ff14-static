@@ -66,6 +66,37 @@ async def m():
     await p.click('[data-act="del"]');await p.wait_for_timeout(100);await p.click('[data-act="del"]');await p.wait_for_timeout(400)
     W=await writes(p);ok(any(w["path"]=="news/n4" and "delete" in w["op"] for w in W) and any(w["path"]=="newsBody/n4" and "delete" in w["op"] for w in W),"刪除要按兩次，文章與內文一起刪")
     ok(errs==[],"總團長沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
+    # ---- 固定團招募：報名按鈕 → 固定團申請（志願職業）→ 團長核准帶入第一志願 ----
+    JOBKEYS={'PLD','WAR','DRK','GNB','WHM','SCH','AST','SGE','MNK','DRG','NIN','SAM','RPR','VPR','BRD','MCH','DNC','BLM','SMN','RDM','PCT'}
+    ctx,p,errs,calls=await open_page(b,"news.html?mock=member&id=n2",1180,900);await p.wait_for_timeout(800)
+    t=await p.inner_text(".recruit");ok("絕伊甸挑戰團" in t and "申請加入「絕伊甸挑戰團」" in t,"招募文有報名方式與申請加入按鈕")
+    await p.click(".recruit a.btn");await p.wait_for_timeout(900)
+    ok("team=s2" in p.url and await p.is_visible("#joinPanel"),"按下後到固定團的申請加入")
+    await p.select_option("#jJob0","WHM");await p.select_option("#jJob1","SCH");await p.select_option("#jJob2","WHM")
+    await p.fill("#jNote","可以補位");await p.click('#joinPanel [data-act="join"]');await p.wait_for_timeout(400)
+    w=[x for x in await p.evaluate("__writes") if x["path"]=="statics/s2/members/u1"][-1]["data"]
+    ok(w.get("jobs")==["WHM","SCH"] and w["status"]=="pending","志願依序送出，重複的去掉："+str(w.get("jobs")))
+    ok(set(w)<={"status","requestedAt","note","jobs"} and len(w["jobs"])<=3 and set(w["jobs"])<=JOBKEYS,"申請寫入符合規則（欄位、最多 3 個、職業代碼）")
+    await p.goto("http://localhost:8765/news.html?mock=member&id=n2");await p.wait_for_timeout(800)  # 模擬資料庫換頁會重置，這裡直接寫入申請
+    await p.evaluate("async u=>{const f=await import(u);await f.setDoc(f.doc(null,'statics','s2','members','u1'),{status:'pending',requestedAt:1,note:''});}",FS);await p.wait_for_timeout(300)
+    ok("已送出申請" in await p.inner_text(".recruit"),"申請後文章顯示「已送出申請」")
+    await p.evaluate("async u=>{const f=await import(u);await f.updateDoc(f.doc(null,'statics','s2','members','u1'),{status:'active'});}",FS);await p.wait_for_timeout(300)
+    ok("你已經在這個團" in await p.inner_text(".recruit"),"核准後顯示「你已經在這個團」")
+    ok(errs==[],"報名流程沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
+    ctx,p,errs,calls=await open_page(b,"index.html?mock=owner&team=s2",1180,900,init="window.__seedJoin=1;");await p.wait_for_timeout(300)
+    await p.evaluate("async u=>{const f=await import(u);await f.setDoc(f.doc(null,'statics','s2','members','u1'),{status:'pending',requestedAt:1,note:'',jobs:['WHM','SCH']});}",FS);await p.wait_for_timeout(300)
+    await p.click('[data-act="manage"]');await p.wait_for_timeout(500)
+    ok("志願：" in await p.inner_text("#view") and "白魔道士" in await p.inner_text("#view"),"團長在加入申請看到志願職業")
+    await p.uncheck("#welcomeOn");await p.click('[data-approve="u1"]');await p.wait_for_timeout(400)
+    w=[x for x in await p.evaluate("__writes") if x["path"]=="statics/s2/members/u1" and "update" in x["op"].lower()][-1]["data"]
+    ok(w.get("status")=="active" and w.get("job")=="WHM","核准時把第一志願設成團內職業")
+    ok(errs==[],"核准沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
+    ctx,p,errs,calls=await open_page(b,"news.html?mock=owner&edit=n2",1180,900);await p.wait_for_timeout(900)
+    ok(await p.input_value('[data-ff="tid"]')=="s2","編輯招募文時帶出原本選的固定團")
+    await p.click('[data-act="save"]');await p.wait_for_timeout(400)
+    w=[x for x in await p.evaluate("__writes") if x["path"]=="news/n2"][-1]["data"];ok(w.get("tid")=="s2","儲存後固定團保留");await ctx.close()
+    R0=open(os.path.join(os.path.dirname(__file__),"..","firestore.rules"),encoding="utf-8").read()
+    ok("hasOnly(['status','requestedAt','note','jobs'])" in R0 and "get('jobs', []).size() <= 3" in R0,"規則：申請可帶最多 3 個志願職業")
     # ---- 規則：一般成員不能自己發布或置頂（用規則副本驗證） ----
     ok(not check({"op":"setDoc","path":"news/x","uid":"u1","prev":None,"data":{"title":"t","cat":"ver","summary":"","cover":"","thumb":"","src":"","status":"published","pinned":False,"pubAt":5,"rank":5,"by":"u1","createdAt":1,"updatedAt":1}})[0],"規則：一般成員不能直接發布")
     ok(not check({"op":"setDoc","path":"news/x","uid":"u1","prev":None,"data":{"title":"t","cat":"ver","summary":"","cover":"","thumb":"","src":"","status":"pending","pinned":True,"pubAt":0,"rank":0,"by":"u1","createdAt":1,"updatedAt":1}})[0],"規則：未發布不能置頂")

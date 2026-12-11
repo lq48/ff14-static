@@ -237,8 +237,12 @@ service cloud.firestore {
         allow create: if isOwner() || canLead(tid, 'members') || (
           isDiscordUser(uid)
           && request.resource.data.status == 'pending'
-          && request.resource.data.keys().hasOnly(['status','requestedAt','note'])
+          && request.resource.data.keys().hasOnly(['status','requestedAt','note','jobs'])
           && request.resource.data.get('note', '').size() <= 100
+          // 志願職業（選填，依序最多 3 個，只能是職業代碼）
+          && request.resource.data.get('jobs', []) is list
+          && request.resource.data.get('jobs', []).size() <= 3
+          && request.resource.data.get('jobs', []).hasOnly(['PLD','WAR','DRK','GNB','WHM','SCH','AST','SGE','MNK','DRG','NIN','SAM','RPR','VPR','BRD','MCH','DNC','BLM','SMN','RDM','PCT'])
         );
         allow update: if isOwner() || canLead(tid, 'members');
         allow delete: if isOwner() || canLead(tid, 'members') || request.auth.uid == uid;
@@ -499,7 +503,8 @@ service cloud.firestore {
     // rank：未發布＝0；已發布＝pubAt（置頂再加 10^13）。列表用 rank > 0 查詢並排序，規則也靠它保證草稿不會被查到
     function newsCats() { return ['ver', 'recruit', 'plan', 'notice']; }
     function validNews(d) {
-      return d.keys().hasOnly(['title','cat','summary','cover','thumb','src','status','pinned','pubAt','rank','by','createdAt','updatedAt'])
+      return d.keys().hasOnly(['title','cat','summary','cover','thumb','src','tid','status','pinned','pubAt','rank','by','createdAt','updatedAt'])
+        && d.get('tid', '') is string && d.get('tid', '').size() <= 40
         && d.title is string && d.title.size() > 0 && d.title.size() <= 60
         && d.cat in newsCats()
         && d.summary is string && d.summary.size() <= 160

@@ -2,7 +2,7 @@
 import re
 OWNER_UIDS={"u2"}  # 測試資料裡的總團長
 P=10000000000000
-KEYS={'title','cat','summary','cover','thumb','src','status','pinned','pubAt','rank','by','createdAt','updatedAt'}
+KEYS={'title','cat','summary','cover','thumb','src','tid','status','pinned','pubAt','rank','by','createdAt','updatedAt'}
 def is_img(s):return isinstance(s,str) and s.split(',')[0] in ('data:image/webp;base64','data:image/jpeg;base64')
 num=lambda v:isinstance(v,(int,float)) and not isinstance(v,bool)
 def valid_news(d):
@@ -16,6 +16,7 @@ def valid_news(d):
     if not(th=='' or (is_img(th) and len(th)<=60000)):e.append("thumb")
     src=d.get('src')
     if not(isinstance(src,str) and len(src)<=300 and (src=='' or re.fullmatch(r'https?://[^ ]+',src))):e.append("src")
+    if not(isinstance(d.get('tid',''),str) and len(d.get('tid',''))<=40):e.append("tid")
     st=d.get('status')
     if st not in ('draft','pending','published','rejected'):e.append("status")
     if not(isinstance(d.get('pinned'),bool) and num(d.get('pubAt')) and num(d.get('rank'))):e.append("型別")
