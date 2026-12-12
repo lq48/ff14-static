@@ -1,4 +1,5 @@
-"""tc_lib.py（繁中技能表 136 個）→ 網站技能庫匯入檔 mit-lib-tc.json
+"""（之後要再跑 build_lib_tiers.py 加上等級分頁，見該檔說明）
+tc_lib.py（繁中技能表 136 個）→ 網站技能庫匯入檔 mit-lib-tc.json
 圖示：依名稱對到日文 7.11 減傷表的官方圖示網址（xivapi v2 高解析版），對不到的手動指定；仍沒有的留空（網站顯示文字方塊）"""
 import csv,io,re,json,sys
 import opencc
