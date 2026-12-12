@@ -28,16 +28,27 @@ async def m():
     pld=lib["jobs"]["PLD"]["skills"];names=[s["name"] for s in pld]
     ok("雪仇" in names and "極致防禦" in names,"騎士加上雪仇、極致防禦等技能")
     rep=[s for s in pld if s["name"]=="雪仇"][0]
-    ok([t["lv"] for t in rep["tiers"]]==[1] and "from" not in rep["tiers"][0],"新技能從 1 級開始（表上的 Lv98 是效果生效等級，不是學會等級）")
+    ok([(t["lv"],t["dur"]) for t in rep["tiers"]]==[(22,10),(98,15)] and "from" not in rep["tiers"][0],"雪仇有等級分頁：22 級學會（持續 10 秒）、98 級起 15 秒")
+    sen=[s for s in pld if s["name"]=="預警"];gd=[s for s in pld if s["name"]=="極致防禦"][0]
+    ok(sen and sen[0].get("until")==92 and sen[0]["tiers"][0]["lv"]==38 and [t["lv"] for t in gd["tiers"]]==[92],"補上前身預警（38 級學會、92 級起停用），極致防禦 92 級起才有")
     sh=[s for s in pld if s["name"]=="聖盾陣"][0]
     ok(sh["id"]=="p1" and any(t["lv"]==82 and t["cd"]==5 and t["dur"]==8 for t in sh["tiers"]),"同名的聖盾陣保留原本的代碼 p1，新數值放在生效等級 82（原本 1 級的數值保留給低等級副本）")
     ok(len([s for s in pld if s["name"]=="聖盾陣"])==1,"不會重複出現同名技能")
     sam=lib["jobs"]["SAM"]["skills"][0]
-    ok([t["lv"] for t in sam["tiers"]]==[1],"牽制也是從 1 級開始")
+    ok([t["lv"] for t in sam["tiers"]]==[22,98],"牽制也有等級分頁（22／98）")
     whm=lib["jobs"]["WHM"]["skills"];ben=[s for s in whm if s["name"]=="神祝禱"][0]
     ok(ben["tiers"][-1].get("ch")==2 and ben.get("tgt")=="ally","神祝禱：可存 2 次、對隊友")
     ok(ben.get("img","").startswith("https://v2.xivapi.com/"),"附官方圖示網址")
     ok("SAM" in lib["jobs"] and lib["jobs"]["SAM"]["skills"][0]["name"]=="牽制","武士原本沒技能，加上牽制")
+    # 同步等級：Lv70 副本出現預警、盾陣，不出現極致防禦、聖盾陣；雪仇持續 10 秒
+    D=await p.evaluate("JSON.parse(JSON.stringify(window.__MOCK.db['mitDuties/d1']))")
+    await p.evaluate(W,{"path":["mitDuties","d1"],"data":{**D,"level":70}});await p.wait_for_timeout(900)
+    th=await p.evaluate("[...document.querySelectorAll('#gw thead [title]')].map(e=>e.title).join('｜')")
+    ok("預警" in th and "盾陣" in th and "極致防禦" not in th and "聖盾陣" not in th,"Lv70：騎士欄位是預警、盾陣（沒有極致防禦、聖盾陣）")
+    ok("雪仇" in th and "持續 10 秒" in th.split("雪仇",1)[1][:40],"Lv70：雪仇持續 10 秒")
+    await p.evaluate(W,{"path":["mitDuties","d1"],"data":D});await p.wait_for_timeout(900)
+    th=await p.evaluate("[...document.querySelectorAll('#gw thead [title]')].map(e=>e.title).join('｜')")
+    ok("極致防禦" in th and "預警" not in th,"Lv100：換回極致防禦，預警不再出現")
     # 原本排好的分工還在（MT 在死刑 B 用聖盾陣、神聖領域）
     t=await row(p,"死刑 B").inner_text();ok("-100%" in t,"已排的分工不受影響（神聖領域仍算進去）")
     # 圖示載入失敗（測試環境連不到外部）→ 文字方塊，不留破圖
@@ -55,7 +66,7 @@ async def m():
     await p.evaluate(W,{"path":["mitSkills","lib"],"data":L});await p.wait_for_timeout(400)
     await merge(p);btn=p.locator('[data-a="lmapply"]');await btn.click();await btn.click();await p.wait_for_timeout(1300)
     rep=[s for s in (await p.evaluate("window.__MOCK.db['mitSkills/lib']"))["jobs"]["PLD"]["skills"] if s["name"]=="雪仇"]
-    ok(len(rep)==1 and rep[0]["id"]=="prep" and [t["lv"] for t in rep[0]["tiers"]]==[1] and rep[0]["tiers"][0]["fx"],"之前以 98 級匯入的雪仇：再匯入一次改成從 1 級開始、補上效果，代碼不變")
+    ok(len(rep)==1 and rep[0]["id"]=="prep" and [t["lv"] for t in rep[0]["tiers"]]==[22,98] and rep[0]["tiers"][0]["fx"],"之前以 98 級匯入的雪仇：再匯入一次換成完整的等級分頁、補上效果，代碼不變")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # 可存次數：神祝禱 ×2（CD 30）在 0:12、0:30 連用不算衝突；只能存 1 次時會標衝突
     ctx,p,errs,calls=await open_page(b,URL,1440,900,init="localStorage.setItem('mitView','grid');");await p.wait_for_timeout(900)

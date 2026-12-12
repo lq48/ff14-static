@@ -432,7 +432,8 @@ const FXK={mit:"減傷",shield:"護盾",heal:"回復",other:"其他"},FXW={self:
 function tiersOf(sk){if(Array.isArray(sk.tiers)&&sk.tiers.length)return sk.tiers.slice().sort((a,b)=>(+a.lv||0)-(+b.lv||0));
   const t=[{lv:+sk.minLv||1,cd:+sk.cd||0,dur:+sk.dur||0,fx:[]}],l=(sk.lv||{})[100];
   if(l)t.push({lv:100,cd:l.cd!=null&&l.cd!==""?+l.cd:+sk.cd||0,dur:l.dur!=null&&l.dur!==""?+l.dur:+sk.dur||0,fx:[]});return t;}
-function tierAt(sk,lv){let r=null;tiersOf(sk).forEach(t=>{if((+t.lv||0)<=lv)r=t;});return r;}
+/* until：到這個等級就升級成別的技能（例：預警 92 級變成極致防禦），這個等級起不再出現 */
+function tierAt(sk,lv){if(+sk.until>0&&lv>=+sk.until)return null;let r=null;tiersOf(sk).forEach(t=>{if((+t.lv||0)<=lv)r=t;});return r;}
 function sv(sk){const t=tierAt(sk,LV())||tiersOf(sk)[0];return{cd:+t.cd||0,dur:+t.dur||0,ch:Math.max(1,Math.min(5,parseInt(t.ch,10)||1))};}
 function fxLine(f){const v=String(f.v||"").trim(),num=/^[\d.]+$/.test(v);
   const val=f.k==="mit"?(v?(num?v+"%":v):""):f.k==="heal"?(v?"恢復力 "+v:""):v;
@@ -893,7 +894,7 @@ function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;const a=b.
   else if(a==="skup"&&isOwner){i=+b.dataset.i;if(i<1)return;const l=lib.jobs[modal.j].skills;l.splice(i-1,0,l.splice(i,1)[0]);saveLibSoon();renderModal();render();}
   else if(a==="skdel"&&isOwner){if(!armed(b,"確認"))return;lib.jobs[modal.j].skills.splice(+b.dataset.i,1);saveLibSoon();renderModal();render();}
   else if(a==="skedit"){modal.edit=b.dataset.id;modal.img=null;const sk=b.dataset.id?allJobSkills(modal.j).find(s=>s.id===b.dataset.id):null;
-    modal.draft=sk?{name:sk.name,tgt:sk.tgt||"",desc:sk.desc||"",img:sk.img||"",tiers:clone(tiersOf(sk)).map(t=>({...t,fx:t.fx||[]}))}:newDraft();modal.ti=0;renderModal();}
+    modal.draft=sk?{name:sk.name,tgt:sk.tgt||"",desc:sk.desc||"",until:sk.until||"",img:sk.img||"",tiers:clone(tiersOf(sk)).map(t=>({...t,fx:t.fx||[]}))}:newDraft();modal.ti=0;renderModal();}
   else if(a==="tsel"){modal.ti=+b.dataset.i;renderModal();}
   else if(a==="tadd"){const D=modal.draft,c=clone(D.tiers[D.tiers.length-1]);c.lv="";D.tiers.push(c);modal.ti=D.tiers.length-1;renderModal();const el=document.querySelector('#modal [data-dt="lv"]');if(el)el.focus();}
   else if(a==="tdel"){if(!armed(b,"再按一次刪除"))return;modal.draft.tiers.splice(modal.ti,1);modal.ti=0;renderModal();}
@@ -940,7 +941,7 @@ function renderModal(){
     h+=shown.map(j=>'<button class="tab'+(modal.j===j.k?" on":"")+'" data-a="skjob" data-j="'+esc(j.k)+'">'+esc(j.n)+(allJobSkills(j.k).length?" "+allJobSkills(j.k).length:"")+'</button>').join("")+'</div>';
     const l=allJobSkills(modal.j);
     if(!l.length)h+='<p class="hint" style="margin-top:10px">'+esc((JOB[modal.j]||{}).n||modal.j)+' 還沒有技能。</p>';
-    l.forEach((s,i)=>{const v=sv(s);h+='<div class="sk">'+skIco(modal.j,s)+'<span class="n">'+esc(s.name)+(tiersOf(s).length>1||(+tiersOf(s)[0].lv||1)>1?'<span class="hint">　'+tiersOf(s).map(t=>(+t.lv||1)>1?t.lv+"級":"初始").join("／")+'</span>':'')+(fxText(s)?'<br><span class="hint">'+esc(fxText(s))+'</span>':'')+(tgtOf(s)?'<span class="hint">　'+(tgtOf(s)==="ally"?"對隊友":"對敵人")+'</span>':'')+(s.desc?'<br><span class="hint">'+esc(s.desc)+'</span>':'')+'</span><span class="c">CD '+(v.cd||"—")+'<br>持續 '+(v.dur||"—")+'</span>'+
+    l.forEach((s,i)=>{const v=sv(s);h+='<div class="sk">'+skIco(modal.j,s)+'<span class="n">'+esc(s.name)+(tiersOf(s).length>1||(+tiersOf(s)[0].lv||1)>1||+s.until>0?'<span class="hint">　'+tiersOf(s).map(t=>(+t.lv||1)>1?t.lv+"級":"初始").join("／")+(+s.until>0?"（"+s.until+" 級起停用）":"")+'</span>':'')+(fxText(s)?'<br><span class="hint">'+esc(fxText(s))+'</span>':'')+(tgtOf(s)?'<span class="hint">　'+(tgtOf(s)==="ally"?"對隊友":"對敵人")+'</span>':'')+(s.desc?'<br><span class="hint">'+esc(s.desc)+'</span>':'')+'</span><span class="c">CD '+(v.cd||"—")+'<br>持續 '+(v.dur||"—")+'</span>'+
       (isOwner?'<button class="ib" aria-label="編輯 '+esc(s.name)+'" data-a="skedit" data-id="'+esc(s.id)+'">✎</button><button class="ib" aria-label="上移" data-a="skup" data-i="'+esc(i)+'">'+IC.up+'</button><button class="ib" aria-label="刪除 '+esc(s.name)+'" data-a="skdel" data-i="'+esc(i)+'">'+IC.x+'</button>':'')+'</div>';});
     if(isOwner)h+='<div class="refbar"><button class="btn" data-a="libmerge">匯入完整技能庫</button><span class="hint">繁中技能表（Lv100、135 個技能，含減傷 %、護盾、可存次數與官方圖示）。同名的技能只更新數值，不會打亂已經排好的分工。</span></div>'+
       '<div class="refbar"><button class="btn" data-a="fxref">從參考資料補效果</button><span class="hint">只幫現有技能補上減傷 %、護盾（日文 7.11 減傷表）。</span></div>';
@@ -1027,7 +1028,7 @@ function applyFxRef(){const before=clone(lib.jobs||{});let n=0;
    - 依類別挑：減傷／護盾（預設）、能力技治療、GCD 治療；套用後 8 秒內可以復原 */
 const LM_CAT=[["m","減傷・護盾"],["h","能力技治療"],["g","GCD 治療"]];
 async function openLibMerge(){modal={k:"libmerge",data:null,cats:{m:true,h:false,g:false},over:true,j:(modal&&modal.j)||""};renderModal();
-  try{const r=await fetch("mit-lib-tc.json?v=1");if(!r.ok)throw new Error(r.status);const o=await r.json();if(!o||o.type!=="mit-lib"||!o.jobs)throw new Error("格式不對");modal.data=o;}catch(e){console.error(e);modal.err="讀不到技能資料（"+(e.message||e)+"）";}
+  try{const r=await fetch("mit-lib-tc.json?v=2");if(!r.ok)throw new Error(r.status);const o=await r.json();if(!o||o.type!=="mit-lib"||!o.jobs)throw new Error("格式不對");modal.data=o;}catch(e){console.error(e);modal.err="讀不到技能資料（"+(e.message||e)+"）";}
   renderModal();}
 function lmPlan(){const D=modal.data,out=[];if(!D)return out;
   Object.keys(D.jobs).forEach(j=>{if(!JOB[j])return;const cur=allJobSkills(j);(D.jobs[j]||[]).forEach(x=>{if(!modal.cats[x.cat||"m"])return;if(!x||typeof x.name!=="string")return;
@@ -1042,7 +1043,7 @@ function libMergeHTML(){let h='<h2>匯入完整技能庫</h2>';
   h+='<p class="lmsum">新增 <b>'+n.add+'</b> 個・更新 <b>'+n.upd+'</b> 個'+(n.skip?'・略過 <b>'+n.skip+'</b> 個':'')+'</p>';
   const byJ={};P.forEach(p=>(byJ[p.j]=byJ[p.j]||[]).push(p));
   h+='<div class="lmlist">'+JOBS.filter(J=>byJ[J.k]).map(J=>'<div class="lmj"><b>'+jobIcon(J.k,18)+esc(J.n)+'</b><span>'+byJ[J.k].map(p=>'<span class="lm '+p.act+'" title="'+(p.act==="add"?"新增":p.act==="upd"?"更新數值":"略過")+'">'+esc(p.x.name)+'</span>').join("")+'</span></div>').join("")+'</div>';
-  h+='<p class="hint"><span class="lm add">新增</span><span class="lm upd">更新</span><span class="lm skip">略過</span>　這份是 Lv100 的數值。新技能從 1 級就能用；技能庫原本就有的技能，會把新數值放在它開始生效的等級（例：雪仇 98 級起），比較低等級的副本沿用原本的數值。</p>';
+  h+=+modal.data.v>=2?'<p class="hint"><span class="lm add">新增</span><span class="lm upd">更新</span><span class="lm skip">略過</span>　這份有各等級的數值（例：雪仇 22 級起持續 10 秒、98 級起 15 秒），也標了升級後停用的技能（例：預警 92 級起變成極致防禦）。更新會把同名技能的等級分頁整組換掉。</p>':'<p class="hint"><span class="lm add">新增</span><span class="lm upd">更新</span><span class="lm skip">略過</span>　這份是 Lv100 的數值。新技能從 1 級就能用；技能庫原本就有的技能，會把新數值放在它開始生效的等級（例：雪仇 98 級起），比較低等級的副本沿用原本的數值。</p>';
   h+='<div class="end"><button class="btn" data-a="fxrefback">返回技能庫</button><button class="btn primary" data-a="lmapply">匯入 '+(n.add+n.upd)+' 個技能</button></div>';
   return h;}
 function applyLibMerge(){const before=clone(lib.jobs||{}),P=lmPlan();let c=0;lib.jobs=lib.jobs||{};
@@ -1052,6 +1053,13 @@ function applyLibMerge(){const before=clone(lib.jobs||{}),P=lmPlan();let c=0;lib
     const img=typeof x.img==="string"&&/^https:\/\/[\w.-]+\//.test(x.img)?x.img:"";
     /* 等級：新技能從 1 級開始；既有技能若有比「生效等級」更低的分頁，就把這組數值放在生效等級（低等級副本沿用原本的數值），否則把最低那一頁換掉並改成從 1 級開始 */
     const strip=t=>{const o={...t};delete o.from;return o;};
+    const un=parseInt(x.until,10)>0?parseInt(x.until,10):0;
+    /* v2（含各等級分頁、升級後停用）：新技能照檔案的等級；同名技能的等級分頁整組換掉 */
+    if(+modal.data.v>=2){
+      if(p.act==="add"){const sk={id:p.j.toLowerCase()+uid(),name:x.name.slice(0,30),desc:"",tiers:tiers.map(strip)};if(un)sk.until=un;if(x.tgt==="ally")sk.tgt="ally";if(img)sk.img=img;J.skills.push(sk);c++;return;}
+      const sk=J.skills.find(s=>s.id===p.ex.id);if(!sk)return;
+      sk.tiers=tiers.map(strip);["cd","dur","minLv","lv"].forEach(k=>delete sk[k]);if(un)sk.until=un;else delete sk.until;
+      if(x.tgt==="ally"&&!sk.tgt)sk.tgt="ally";if(img&&!sk.img)sk.img=img;c++;return;}
     if(p.act==="add"){const sk={id:p.j.toLowerCase()+uid(),name:x.name.slice(0,30),desc:"",tiers:tiers.map(t=>({...strip(t),lv:1}))};if(x.tgt==="ally")sk.tgt="ally";if(img)sk.img=img;J.skills.push(sk);c++;return;}
     const sk=J.skills.find(s=>s.id===p.ex.id);if(!sk)return;
     if(!Array.isArray(sk.tiers)||!sk.tiers.length){sk.tiers=tiersOf(sk);["cd","dur","minLv","lv"].forEach(k=>delete sk[k]);}
@@ -1072,7 +1080,8 @@ function skEditorHTML(){const D=modal.draft=modal.draft||newDraft(),ed=!!modal.e
     '<input class="f w" data-d="name" placeholder="技能名稱" aria-label="技能名稱" value="'+esc(D.name)+'">'+
     '<select class="f" data-d="tgt" aria-label="施放目標" style="grid-column:span 2">'+[["","施放目標：自動判斷"],["none","施放目標：無（自身或範圍）"],["ally","施放目標：隊友"],["enemy","施放目標：敵人"]].map(([k,n])=>'<option value="'+esc(k)+'"'+((D.tgt||"")===k?" selected":"")+'>'+n+'</option>').join("")+'</select>'+
     '<label class="btn" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:6px">'+((modal.img||D.img)?'<img class="ico" style="width:24px;height:24px" src="'+esc(modal.img||D.img)+'" alt="">':'')+'圖示<input type="file" accept="image/*" id="skimg" hidden></label>'+
-    '<input class="f w" data-d="desc" placeholder="簡短說明（可不填）" aria-label="簡短說明" value="'+esc(D.desc||"")+'"></div>';
+    '<input class="f w" data-d="desc" placeholder="簡短說明（可不填）" aria-label="簡短說明" value="'+esc(D.desc||"")+'">'+
+    '<label class="fld w"><span>升級後停用（可不填）</span><input class="f" data-d="until" inputmode="numeric" placeholder="例：預警填 92（92 級起變成極致防禦）" value="'+esc(D.until||"")+'"></label></div>';
   h+='<div class="scrollx" style="margin-top:12px">'+D.tiers.map((t,i)=>'<button class="tab'+(i===modal.ti?" on":"")+'" data-a="tsel" data-i="'+esc(i)+'">'+((+t.lv||1)>1?esc(t.lv)+" 級":"初始")+'</button>').join("")+'<button class="tab" data-a="tadd">＋ 新增等級</button></div>';
   h+='<div class="tier"><div class="addsk"><label class="fld"><span>從幾級開始</span><input class="f" data-dt="lv" inputmode="numeric" placeholder="1" value="'+esc(T.lv)+'"></label><label class="fld"><span>CD 秒</span><input class="f" data-dt="cd" inputmode="numeric" value="'+esc(T.cd)+'"></label><label class="fld"><span>持續 秒</span><input class="f" data-dt="dur" inputmode="numeric" value="'+esc(T.dur)+'"></label><label class="fld"><span>可存次數</span><input class="f" data-dt="ch" inputmode="numeric" placeholder="1" value="'+esc(T.ch||"")+'"></label></div>';
   h+='<div class="fld" style="margin-top:10px"><span>效果</span>'+(T.fx||[]).map((f,i)=>'<div class="fxb"><div class="fx1"><select class="f" data-fx="k" data-i="'+esc(i)+'" aria-label="效果類型">'+Object.entries(FXK).map(([k,n])=>'<option value="'+esc(k)+'"'+(f.k===k?" selected":"")+'>'+n+'</option>').join("")+'</select><input class="f" data-fx="v" data-i="'+esc(i)+'" value="'+esc(f.v||"")+'" placeholder="'+(f.k==="mit"?"10（%）":f.k==="heal"?"250（恢復力）":"數值")+'" aria-label="數值"><input class="f" data-fx="d" data-i="'+esc(i)+'" value="'+esc(f.d||"")+'" placeholder="秒" inputmode="numeric" aria-label="效果秒數"><button class="ib" aria-label="刪除這個效果" data-a="fxdel" data-i="'+esc(i)+'">'+IC.x+'</button></div>'+
@@ -1096,6 +1105,7 @@ function skAdd(){if(!isOwner)return;const D=modal.draft;if(!D||!D.name.trim()){t
   ti.sort((a,b)=>a.lv-b.lv);
   lib.jobs=lib.jobs||{};const J=lib.jobs[modal.j]=lib.jobs[modal.j]||{skills:[]};
   const ed=modal.edit?J.skills.find(s=>s.id===modal.edit):null,s=ed||{id:modal.j.toLowerCase()+uid()};
+  const un=parseInt(D.until,10);if(un>ti[0].lv&&un<=100)s.until=un;else if(String(D.until||"").trim()){toast("「升級後停用」要比第一頁的等級高");return;}else delete s.until;
   s.name=D.name.trim();s.desc=(D.desc||"").trim();if(D.tgt)s.tgt=D.tgt;else delete s.tgt;s.tiers=ti;["cd","dur","minLv","lv"].forEach(k=>delete s[k]);
   if(modal.img)s.img=modal.img;if(!ed)J.skills.push(s);
   modal.edit="";modal.img=null;modal.draft=null;modal.ti=0;saveLibSoon();renderModal();render();toast(ed?"已更新":"已新增");}
