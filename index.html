@@ -499,7 +499,7 @@ const SEED_LINKS=[
 const SERVERS=["伊弗利特","迦樓羅","利維坦","鳳凰","奧汀","巴哈姆特","泰坦"];
 const JOB=Object.fromEntries(JOBS.map(j=>[j.k,j]));
 const ROLE_NAME={tank:"坦克",heal:"補師",dps:"輸出"};
-const SLOTS=[{k:"MT",r:"tank"},{k:"ST",r:"tank"},{k:"H1",r:"heal"},{k:"H2",r:"heal"},{k:"D1",r:"dps"},{k:"D2",r:"dps"},{k:"D3",r:"dps"},{k:"D4",r:"dps"}];
+const SLOTS=[{k:"MT",r:"tank"},{k:"ST",r:"tank"},{k:"H1",r:"heal"},{k:"H2",r:"heal"},{k:"H3",r:"heal"},{k:"D1",r:"dps"},{k:"D2",r:"dps"},{k:"D3",r:"dps"},{k:"D4",r:"dps"}];
 const MODULES=[
   {k:"guide",n:"攻略法整理",d:"各階段機制、解法與站位分配"},
   {k:"bis",n:"BiS 追蹤",d:"每個人的配裝進度與缺件"},
@@ -666,7 +666,9 @@ function alsoOf(tid,uid){const m=membersOf(tid)[uid]||{};return Array.isArray(m.
 let slotPick=null;
 const teamAlts=(tid,uid)=>((membersOf(tid)[uid]||{}).alts)||[];
 const SLOTS4=["MT","H1","D1","D2"];
-const slotsOf=st=>st&&st.size===4?SLOTS.filter(s=>SLOTS4.includes(s.k)):SLOTS;
+/* 陣容：預設 2T2H4D；固定團文件有 comp:"233" 時是 2T3H3D（沒有 D4，多一個 H3）。comp 目前只在 Firebase 後台手動設定 */
+const is3H=st=>!!st&&st.size!==4&&st.comp==="233";
+const slotsOf=st=>st&&st.size===4?SLOTS.filter(s=>SLOTS4.includes(s.k)):SLOTS.filter(s=>s.k!==(is3H(st)?"D4":"H3"));
 const slotRole=k=>(SLOTS.find(s=>s.k===k)||{}).r;
 function mismatch(slot,job){const r=slotRole(slot),j=JOB[job];if(!r||!j||j.r===r)return"";return slot+" 通常是"+{tank:"防護",heal:"治療",dps:"輸出"}[r]+"職業，目前是"+j.n;}
 const activeIds=tid=>Object.keys(membersOf(tid)).filter(id=>membersOf(tid)[id].status==="active");
@@ -1951,7 +1953,7 @@ function teamMgHTML(st){
   return'<div class="panel"><h2>團隊資料</h2><div class="form">'+
     '<label>固定團名稱<input id="tName" maxlength="30" value="'+esc(st.name)+'"></label>'+
     '<label>口號（選填）<input id="tSlogan" maxlength="40" value="'+esc(st.slogan||"")+'" placeholder="例如：一起把伊甸打穿！"></label>'+
-    '<label>隊伍人數<select id="tSize"><option value="8"'+(st.size===4?'':' selected')+'>8 人（MT／ST／H1／H2／D1～D4）</option><option value="4"'+(st.size===4?' selected':'')+'>4 人（MT／H1／D1／D2）</option></select></label>'+
+    '<label>隊伍人數<select id="tSize"><option value="8"'+(st.size===4?'':' selected')+'>8 人（'+(is3H(st)?'MT／ST／H1～H3／D1～D3':'MT／ST／H1／H2／D1～D4')+'）</option><option value="4"'+(st.size===4?' selected':'')+'>4 人（MT／H1／D1／D2）</option></select></label>'+
     '<div class="hint" style="margin-top:-6px">打異聞迷宮這類四人副本的固定團選 4 人，陣容就只會顯示 MT、H1、D1、D2。</div>'+
     '<label>簡介（選填）<textarea id="tIntro" rows="3" maxlength="400" placeholder="開荒時間、目標、注意事項……">'+esc(st.intro||"")+'</textarea></label>'+
     '<div><div style="font-size:14px;font-weight:500;margin-bottom:6px">目標副本</div><div class="hint" style="margin:-2px 0 8px">主要目標最多選一個，也可以不選；打完的副本勾「已通關」，標籤前會加上 ✓。</div><div id="tgtList">'+tgtListHTML()+'</div>'+
@@ -2080,7 +2082,7 @@ document.addEventListener("click",async e=>{
         const name=$("#tName").value.trim();if(!name){toast("請輸入名稱");return;}
         const targets=tgtDraft.map(x=>{const o={n:x.n.trim(),t:x.t};if(x.main)o.main=true;if(x.done)o.done=true;return o;}).filter(x=>x.n).slice(0,20);
         act.disabled=true;
-        const size=$("#tSize").value==="4"?4:8,cs=cur(),hid=size===4?["ST","H2","D3","D4"].filter(k=>(cs.roles||{})[k]):[];
+        const size=$("#tSize").value==="4"?4:8,cs=cur(),hid=size===4?["ST","H2","H3","D3","D4"].filter(k=>(cs.roles||{})[k]):[];
         await updateDoc(doc(db,"statics",curTid),{name,slogan:$("#tSlogan").value.trim(),intro:$("#tIntro").value.trim(),targets,size});
         tgtDraft=null;formDirty=false;toast(hid.length?"已儲存；原本在 "+hid.join("、")+" 的成員會先列為替補":"已儲存");act.disabled=false;return;
       }

@@ -8,9 +8,9 @@ const HOST = "https://xivplan.netlify.app/";
 const PREFIX = HOST + "#/plan/";
 export const xpIs = u => typeof u === "string" && u.startsWith(PREFIX) && u.length < 60000 && /^[A-Za-z0-9_\-%]+$/.test(u.slice(PREFIX.length));
 
-/* 隊員名字 → 位置。認我們產生的 MT～D4，也認 xivplan 內建的 Tank 1、Healer 1、Melee 1… */
+/* 隊員名字 → 位置。認我們產生的 MT～D4（3H 陣容多一個 H3），也認 xivplan 內建的 Tank 1、Healer 1、Melee 1… */
 const NAME_SLOT = {
-  "MT": "MT", "ST": "ST", "H1": "H1", "H2": "H2", "D1": "D1", "D2": "D2", "D3": "D3", "D4": "D4",
+  "MT": "MT", "ST": "ST", "H1": "H1", "H2": "H2", "H3": "H3", "D1": "D1", "D2": "D2", "D3": "D3", "D4": "D4",
   "Tank 1": "MT", "Tank 2": "ST", "Healer 1": "H1", "Healer 2": "H2",
   "Melee DPS 1": "D1", "Melee DPS 2": "D2", "Ranged DPS 1": "D3", "Ranged DPS 2": "D4",
   "DPS 1": "D1", "DPS 2": "D2", "DPS 3": "D3", "DPS 4": "D4"

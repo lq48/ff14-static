@@ -1028,7 +1028,7 @@ async function loadStaticMembers(tid){
     const ms=await getDocs(collection(db,"statics",tid,"members"));
     const ids=ms.docs.filter(d=>d.data().status==="active").map(d=>d.id);
     const us=await Promise.all(ids.map(id=>getDoc(doc(db,"users",id))));
-    const order=["MT","ST","H1","H2","D1","D2","D3","D4"],roles=st.roles||{};
+    const order=["MT","ST","H1","H2","H3","D1","D2","D3","D4"],roles=st.roles||{};
     const rank=id=>{const k=Object.keys(roles).find(r=>roles[r]===id);const i=order.indexOf(k);return i<0?99:i;};
     fMembers=us.filter(u=>u.exists()).sort((a,b)=>rank(a.id)-rank(b.id)).map(u=>{const d=u.data();return{n:d.nick||d.dcName||"未命名",did:d.dc||"",uid:u.id};});
     renderMemEdit();toast("已帶入「"+st.name+"」的 "+fMembers.length+" 位成員");
