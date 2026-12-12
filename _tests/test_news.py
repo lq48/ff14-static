@@ -119,7 +119,7 @@ async def m():
     await p.click('[data-act="save"]');await p.wait_for_timeout(400)
     w=[x for x in await p.evaluate("__writes") if x["path"]=="news/n2"][-1]["data"];ok(w.get("tid")=="s2","儲存後固定團保留");await ctx.close()
     R0=open(os.path.join(os.path.dirname(__file__),"..","firestore.rules"),encoding="utf-8").read()
-    ok("hasOnly(['status','requestedAt','note','jobs','pos'])" in R0 and "get('pos', []).hasOnly(['MT','ST','H1','H2','D1','D2','D3','D4','any'])" in R0 and "get('jobs', []).size() <= 3" in R0,"規則：申請可帶最多 3 個志願職業")
+    ok("hasOnly(['status','requestedAt','note','jobs','pos'])" in R0 and "get('pos', []).hasOnly(['MT','ST','H1','H2','H3','D1','D2','D3','D4','any'])" in R0 and "get('jobs', []).size() <= 3" in R0,"規則：申請可帶最多 3 個志願職業")
     # ---- 規則：一般成員不能自己發布或置頂（用規則副本驗證） ----
     ok(not check({"op":"setDoc","path":"news/x","uid":"u1","prev":None,"data":{"title":"t","cat":"ver","summary":"","cover":"","thumb":"","src":"","status":"published","pinned":False,"pubAt":5,"rank":5,"by":"u1","createdAt":1,"updatedAt":1}})[0],"規則：一般成員不能直接發布")
     ok(not check({"op":"setDoc","path":"news/x","uid":"u1","prev":None,"data":{"title":"t","cat":"ver","summary":"","cover":"","thumb":"","src":"","status":"pending","pinned":True,"pubAt":0,"rank":0,"by":"u1","createdAt":1,"updatedAt":1}})[0],"規則：未發布不能置頂")

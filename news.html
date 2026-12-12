@@ -432,7 +432,7 @@ function recruitHTML(n){
 }
 /* 報名狀況：八人陣容（正式位置＝statics.roles）＋申請者的志願與偏好位置（不顯示申請附註）
    位置格只算「第一志願明確指定該位置」的申請；皆可、未指定另列，不重複計入 */
-const RC_SLOTS=[["MT","tank"],["ST","tank"],["H1","heal"],["H2","heal"],["D1","dps"],["D2","dps"],["D3","dps"],["D4","dps"]];
+const RC_SLOTS=[["MT","tank"],["ST","tank"],["H1","heal"],["H2","heal"],["H3","heal"],["D1","dps"],["D2","dps"],["D3","dps"],["D4","dps"]];
 const RC_SLOTS4=["MT","H1","D1","D2"];
 const RC_RN={tank:"坦克",heal:"補師",dps:"輸出"};
 function avatarUrl(u){
@@ -448,9 +448,11 @@ const rcWho=(id,sz)=>'<span class="rc-who">'+esc(nameOf(users[id]))+'</span>';
 function rcStatusHTML(st){
   if(rcMem.tid!==st.id)return"";
   if(!rcMem.list)return'<div class="rc-box muted small">讀取報名狀況…</div>';
-  const L=rcMem.list,act=L.filter(m=>m.status==="active"),pen=L.filter(m=>m.status==="pending").sort((a,b)=>(a.requestedAt||0)-(b.requestedAt||0));
+  /* 指導教官（coach）不算正式錄取；佔著位置也當作待招募，只註明誰暫代 */
+  const L=rcMem.list,act=L.filter(m=>m.status==="active"&&!m.coach),coaches=L.filter(m=>m.status==="active"&&m.coach),pen=L.filter(m=>m.status==="pending").sort((a,b)=>(a.requestedAt||0)-(b.requestedAt||0));
   const actIds=new Set(act.map(m=>m.id)),roles=st.roles||{},leaders=st.leaders||{};
-  const slots=RC_SLOTS.filter(([k])=>st.size!==4||RC_SLOTS4.includes(k));
+  const slots=RC_SLOTS.filter(([k])=>st.size===4?RC_SLOTS4.includes(k):k!==(st.comp==="233"?"D4":"H3"));  /* comp:"233"＝3H 陣容 */
+  const coachOf=k=>{const m=coaches.find(x=>x.id===roles[k]);return m?'<div class="rc-more">指導教官暫代：'+esc(nameOf(users[m.id]))+'</div>':'';};
   const jobOfM=m=>m.job||(users[m.id]||{}).job||"";
   const seated=new Set();slots.forEach(([k])=>{if(actIds.has(roles[k]))seated.add(roles[k]);});
   /* 申請者依第一志願分類 */
@@ -472,8 +474,8 @@ function rcStatusHTML(st){
         '<div class="rc-mem">'+rcAv(users[uid])+'<span class="rc-mn">'+esc(nameOf(users[uid]))+(leaders[uid]?'<small class="rc-lead">團長</small>':'')+'</span></div>'+
         (j?'<div class="rc-jb">'+jobIcon(j.k,24)+esc(j.n)+'</div>':'<div class="rc-jb muted">未設定職業</div>')+
         (ap.length?'<div class="rc-more">另有 '+ap.length+' 人申請：'+ap.map(({m})=>esc(nameOf(users[m.id]))).join("、")+'</div>':'')+'</div>';}
-    if(ap.length)return'<div class="rc-slot r-'+r+' applied"><div class="rc-sh"><span class="rc-lab">'+k+'</span><span class="rc-tag">'+ap.length+' 人申請</span></div><div class="rc-aps">'+apLine(ap)+'</div></div>';
-    return'<div class="rc-slot r-'+r+' open"><div class="rc-sh"><span class="rc-lab">'+k+'</span></div><span class="rc-wait">待招募</span></div>';
+    if(ap.length)return'<div class="rc-slot r-'+r+' applied"><div class="rc-sh"><span class="rc-lab">'+k+'</span><span class="rc-tag">'+ap.length+' 人申請</span></div><div class="rc-aps">'+apLine(ap)+'</div>'+coachOf(k)+'</div>';
+    return'<div class="rc-slot r-'+r+' open"><div class="rc-sh"><span class="rc-lab">'+k+'</span></div><span class="rc-wait">待招募</span>'+coachOf(k)+'</div>';
   }).join("")+'</div>';
   /* 彈性人選（皆可）／未指定／已錄取但沒有正式位置（替補） */
   const ex=[];
@@ -481,6 +483,7 @@ function rcStatusHTML(st){
   if(unset.length)ex.push('<div class="rc-ex"><span class="rc-exl">未指定位置</span>'+unset.map(m=>{const c=rcChoices(m)[0];return'<span class="rc-ap">'+(c?jobIcon(c.k,24):'')+rcWho(m.id)+'</span>';}).join("")+'</div>');
   const bench=act.filter(m=>!seated.has(m.id));
   if(bench.length)ex.push('<div class="rc-ex"><span class="rc-exl">已錄取・未排位／替補</span>'+bench.map(m=>{const j=JOB[jobOfM(m)];return'<span class="rc-ap">'+(j?jobIcon(j.k,24):'')+rcWho(m.id)+(leaders[m.id]?'<small class="rc-lead">團長</small>':'')+'</span>';}).join("")+'</div>');
+  if(coaches.length)ex.push('<div class="rc-ex"><span class="rc-exl">指導教官（不佔名額）</span>'+coaches.map(m=>{const j=JOB[jobOfM(m)];return'<span class="rc-ap">'+(j?jobIcon(j.k,24):'')+rcWho(m.id)+'</span>';}).join("")+'</div>');
   if(ex.length)h+='<div class="rc-exs">'+ex.join("")+'</div>';
   /* 申請者名單 */
   h+='<div class="rc-apps"><h3>申請者（'+pen.length+'）</h3>';

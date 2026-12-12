@@ -246,7 +246,7 @@ service cloud.firestore {
           // 偏好位置（選填，和 jobs 同順序；只是偏好，正式位置是 statics.roles）
           && request.resource.data.get('pos', []) is list
           && request.resource.data.get('pos', []).size() <= 3
-          && request.resource.data.get('pos', []).hasOnly(['MT','ST','H1','H2','D1','D2','D3','D4','any'])
+          && request.resource.data.get('pos', []).hasOnly(['MT','ST','H1','H2','H3','D1','D2','D3','D4','any'])
         );
         allow update: if isOwner() || canLead(tid, 'members');
         allow delete: if isOwner() || canLead(tid, 'members') || request.auth.uid == uid;
