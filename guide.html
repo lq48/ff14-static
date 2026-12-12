@@ -154,7 +154,21 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .ed-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:14px}
 .ed-top label{display:grid;gap:4px;font-size:12px;color:var(--muted);font-weight:700}
 .ed-title{font-size:20px;font-weight:900}
-.eb{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;margin-bottom:10px}
+.eb{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;margin-bottom:10px;scroll-margin-top:16px}
+.eb.hl{box-shadow:0 0 0 2px var(--accent)}
+.ins{display:block;width:100%;margin:-4px 0 6px;padding:2px 0;border:0;background:none;color:var(--muted);font-size:12px;opacity:.35;text-align:center;cursor:pointer;min-height:22px}
+.ins:hover,.ins:focus-visible{opacity:1;color:var(--accent)}
+.addbar.inl{position:static;border:1px dashed var(--accent);border-radius:12px;padding:8px 10px;margin:0 0 10px;background:var(--surface2)}
+.vb{position:relative}
+.vb>.vedit{position:absolute;top:2px;right:-34px;width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);opacity:0;display:flex;align-items:center;justify-content:center;padding:0}
+.vb:hover>.vedit,.vb>.vedit:focus-visible{opacity:1}
+.vb>.vedit svg{width:15px;height:15px}
+@media (max-width:980px){.vb>.vedit{right:0;top:-2px}}
+@media (hover:none){.vb>.vedit{opacity:.45}}
+.imgtg{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;border:1px dashed var(--line);border-radius:12px;background:var(--surface2);color:var(--muted);font-size:14px;text-align:left;cursor:pointer;min-height:44px}
+.imgtg:hover{color:var(--ink);border-color:var(--accent)}
+.imgtg svg{width:18px;height:18px;flex:none}
+.imgclose{display:block;margin:4px auto 0;border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer}
 .eb-h{display:flex;align-items:center;gap:6px;margin-bottom:8px}
 .eb-h b{font-size:12.5px;color:var(--muted)}
 .dragh{width:26px;height:30px;display:inline-grid;place-items:center;cursor:grab;color:var(--muted);border-radius:6px;flex:none}.dragh:hover{background:var(--surface2)}.dragh svg{width:16px;height:16px;fill:currentColor}
@@ -220,6 +234,11 @@ let me = null, isOwner = false, st = null, members = {}, users = {}, duties = []
 let sorting = false, gDrag = null;
 let editing = false, draft = null, dirty = false, saving = false, modal = null, toastT = null, guideErr = "", armT = null;
 const imgCache = {};
+/* 編輯：新區塊插入的位置（null＝加在最後）；閱讀：圖片預設收起，按了才載入（全部展開的選擇記在這台裝置） */
+let insAt = null;
+const imgOpen = new Set();
+let imgAll = false; try { imgAll = localStorage.getItem("guideImgAll") === "1"; } catch (e) { }
+function insBlock(nb) { if (insAt == null || insAt >= draft.blocks.length) draft.blocks.push(nb); else { draft.blocks.splice(insAt, 0, nb); insAt++; } }
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -520,10 +539,11 @@ function moveGuide(id, to) {
 }
 function viewHTML(g) {
   const bs = cleanBlocks(g.blocks), BL = backlinks(g);
-  let h = '<article class="art"><h2>' + esc(g.title || "未命名") + '</h2><div class="meta"><span>' + esc(userName(g.by)) + ' 寫' + (g.updatedAt ? "・" + new Date(g.updatedAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " 更新" : "") + '</span><span class="sp"></span>' + (canEdit(g) ? '<button class="btn" data-a="edit">' + IC.edit + '編輯</button>' : "") + '</div>';
+  let h = '<article class="art"><h2>' + esc(g.title || "未命名") + '</h2><div class="meta"><span>' + esc(userName(g.by)) + ' 寫' + (g.updatedAt ? "・" + new Date(g.updatedAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " 更新" : "") + '</span><span class="sp"></span>' + (bs.some(b => b.t === "img") ? '<button class="btn" data-a="imgall" aria-pressed="' + imgAll + '">' + (imgAll ? "收起全部圖片" : "展開全部圖片（" + bs.filter(b => b.t === "img").length + "）") + '</button>' : "") + (canEdit(g) ? '<button class="btn" data-a="edit">' + IC.edit + '編輯</button>' : "") + '</div>';
   h += blHTML(BL[""]);
   if (!bs.length) h += '<p class="hint">這篇還沒有內容。</p>';
-  const one = b => blockView(b) + (b.t === "h" ? blHTML(BL[b.id]) : "");
+  const ed = canEdit(g), pen = b => ed ? '<button type="button" class="vedit" data-a="editat" data-b="' + esc(b.id) + '" aria-label="編輯這裡" title="編輯這裡">' + IC.edit + '</button>' : "";
+  const one = b => '<div class="vb">' + blockView(b) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
   let wide = false;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
@@ -542,7 +562,10 @@ function blockView(b) {
   if (b.t === "h") { const tg = b.sub ? "h4" : "h3"; return '<' + tg + ' class="bh' + (b.sub ? " sub" : "") + '" id="b-' + esc(b.id) + '">' + esc(b.text) + '<a class="anc" href="#b-' + esc(b.id) + '" aria-label="這一段的連結" data-a="copylink" data-b="' + esc(b.id) + '">#</a></' + tg + '>'; }
   if (b.t === "p") return '<p class="bp blk">' + rich(b.text) + '</p>';
   if (b.t === "ul") return '<ul class="bul blk">' + b.items.map(x => '<li>' + rich(x) + '</li>').join("") + '</ul>';
-  if (b.t === "img") return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + '</figure>';
+  if (b.t === "img") {
+    if (!imgAll && !imgOpen.has(b.id)) return '<figure class="bimg cl"><button type="button" class="imgtg" data-a="imgopen" data-b="' + esc(b.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>顯示圖片' + (b.cap ? "：" + esc(b.cap) : "") + '</button></figure>';
+    return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + (imgAll ? "" : '<button type="button" class="imgclose" data-a="imgclose" data-b="' + esc(b.id) + '">收起圖片</button>') + '</figure>';
+  }
   if (b.t === "xp") return '<figure class="bxp"><div class="xpm" data-xp="' + esc(b.id) + '"></div>' + cap + '</figure>';
   if (b.t === "xpref") {
     const r = rowOf(b.row), pl = plans[did] || {};
@@ -728,8 +751,10 @@ function editHTML(g) {
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
     (canAll() ? '<button class="btn danger" data-a="delg">刪除這篇</button>' : "") + '<button class="btn" data-a="cancel">取消</button><button class="btn primary" data-a="save"' + (saving ? " disabled" : "") + '>' + (saving ? "儲存中…" : "儲存") + '</button></div>';
   h += '<div class="ed-top"><label>標題<input class="f ed-title" data-f="title" maxlength="' + LIM.title + '" value="' + esc(d.title) + '"></label><label>階段<select class="f" data-f="stage"><option value="">不分階段（目錄最上面）</option>' + stagesOf(did).map(s => '<option value="' + esc(s.id) + '"' + (s.id === d.stage ? " selected" : "") + '>' + esc(s.name) + '</option>').join("") + '</select></label></div>';
+  const bar = at => '<div class="addbar' + (at === "" ? "" : " inl") + '"><span class="hint" style="align-self:center">' + (at === "" ? "新增：" : "在這裡插入：") + '</span>' + [["h", "小標題"], ["p", "文字"], ["ul", "條列"], ["img", "圖片"], ["xpnew", "站位圖"], ["video", "影片"]].map(([k, t]) => '<button class="btn" data-a="add" data-t="' + k + '" data-at="' + at + '">' + IC.plus + t + '</button>').join("") + (at === "" ? "" : '<button class="btn" data-a="insx">關閉</button>') + '</div>';
   d.blocks.forEach((b, i) => {
-    h += '<div class="eb" data-bid="' + esc(b.id) + '"><div class="eb-h"><span class="dragh" draggable="true" data-drag="' + esc(b.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><b>' + TYPE_N[b.t] + '</b><span class="sp"></span>' +
+    h += insAt === i ? bar(i) : '<button type="button" class="ins" data-a="insat" data-i="' + i + '" aria-label="在這裡插入區塊">＋ 插入</button>';
+    h += '<div class="eb" id="b-' + esc(b.id) + '" data-bid="' + esc(b.id) + '"><div class="eb-h"><span class="dragh" draggable="true" data-drag="' + esc(b.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><b>' + TYPE_N[b.t] + '</b><span class="sp"></span>' +
       '<button class="ib" data-a="bup" data-b="' + esc(b.id) + '" aria-label="上移"' + (i ? "" : " disabled") + '>' + IC.up + '</button>' +
       '<button class="ib" data-a="bdown" data-b="' + esc(b.id) + '" aria-label="下移"' + (i < n - 1 ? "" : " disabled") + '>' + IC.down + '</button>' +
       '<button class="ib" data-a="bdel" data-b="' + esc(b.id) + '" aria-label="刪除這個區塊">' + IC.x + '</button></div>';
@@ -748,13 +773,15 @@ function editHTML(g) {
     else if (b.t === "video") h += '<p class="hint">' + (b.src === "yt" ? "YouTube" : "Bilibili") + '・' + esc(b.vid) + '</p><div class="row"><label class="hint">從<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="s" data-b="' + esc(b.id) + '" value="' + fmtT(b.s) + '" inputmode="numeric" aria-label="從幾分幾秒開始"></label><label class="hint">到<input class="f" style="width:84px;display:inline-block;margin:0 6px" data-bf="e" data-b="' + esc(b.id) + '" value="' + (vEnd(b) ? fmtT(vEnd(b)) : "") + '" placeholder="結尾" inputmode="numeric" aria-label="到幾分幾秒結束（可不填）"></label><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="說明（可不填）"></div>';
     h += '</div>';
   });
-  h += '<div class="addbar"><span class="hint" style="align-self:center">新增：</span>' + [["h", "小標題"], ["p", "文字"], ["ul", "條列"], ["img", "圖片"], ["xpnew", "站位圖"], ["video", "影片"]].map(([k, t]) => '<button class="btn" data-a="add" data-t="' + k + '">' + IC.plus + t + '</button>').join("") + '<input type="file" accept="image/*" multiple id="up" hidden></div>';
+  h += bar("") + '<input type="file" accept="image/*" multiple id="up" hidden>';
   return h + '</div>';
 }
 const dB = id => draft.blocks.find(b => b.id === id);
 function touch() { dirty = true; const s = document.querySelector(".savebar .hint"); if (s) s.textContent = "還沒儲存"; }
-function startEdit() { const g = curGuide(); if (!canEdit(g)) return; draft = { title: g.title || "", stage: g.stage || "", blocks: cleanBlocks(g.blocks) }; editing = true; dirty = false; render(); }
-function stopEdit() { editing = false; draft = null; dirty = false; render(); }
+function startEdit(at) { const g = curGuide(); if (!canEdit(g)) return; insAt = null; draft = { title: g.title || "", stage: g.stage || "", blocks: cleanBlocks(g.blocks) }; editing = true; dirty = false; render();
+  /* 從閱讀畫面點某個區塊的鉛筆：直接捲到那個區塊 */
+  if (at) { const el = document.getElementById("b-" + at); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("hl"); setTimeout(() => el.classList.remove("hl"), 1600); const f = el.querySelector("input.f,textarea.f"); if (f) f.focus({ preventScroll: true }); } } }
+function stopEdit() { insAt = null; editing = false; draft = null; dirty = false; render(); }
 async function save() {
   const g = curGuide(); if (!g || !canEdit(g) || saving) return;
   const blocks = cleanBlocks(draft.blocks.map(b => b.t === "ul" ? b : b));
@@ -921,6 +948,10 @@ async function onClick(e) {
   else if (a === "impnew") { if (!modal.busy) doImport("new"); }
   else if (a === "imprep") { if (!modal.busy) doImport("replace"); }
   else if (a === "edit") startEdit();
+  else if (a === "editat") startEdit(b.dataset.b);
+  else if (a === "imgopen") { imgOpen.add(b.dataset.b); render(); }
+  else if (a === "imgclose") { imgOpen.delete(b.dataset.b); render(); }
+  else if (a === "imgall") { imgAll = !imgAll; imgOpen.clear(); try { localStorage.setItem("guideImgAll", imgAll ? "1" : "0"); } catch (e) { } render(); }
   else if (a === "cancel") { if (dirty && !armed(b, "再按一次放棄變更")) return; stopEdit(); }
   else if (a === "save") save();
   else if (a === "delg") { if (!canAll() || !armed(b, "再按一次刪除這篇")) return; const g = curGuide(); try { await deleteDoc(gRef(g.id)); guides = guides.filter(x => x.id !== g.id); stopEdit(); gid = (myGuides()[0] || {}).id || ""; history.replaceState(null, "", gid ? gHref(gid) : "guide.html?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did)); render(); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.code || er.message)); } }
@@ -931,13 +962,15 @@ async function onClick(e) {
   else if (a === "ficon") { modal = { k: "icon", b: b.dataset.b }; renderModal(); }
   else if (a === "ipick") { insertAround(modal.b, "", "", "{{" + b.dataset.k + "}}"); closeModal(); }
   else if (a === "flink") { modal = { k: "link", b: b.dataset.b, tab: "mit" }; renderModal(); }
+  else if (a === "insat") { insAt = +b.dataset.i; render(); const x = document.querySelector(".addbar.inl .btn"); if (x) x.focus({ preventScroll: true }); }
+  else if (a === "insx") { insAt = null; render(); }
   else if (a === "add") {
-    const t = b.dataset.t;
+    const t = b.dataset.t; insAt = b.dataset.at === "" || b.dataset.at == null ? null : +b.dataset.at;
     if (draft.blocks.length >= LIM.blocks) { toast("區塊太多了，分成兩篇吧"); return; }
     if (t === "img") { $("#up").click(); return; }
     if (t === "xpnew") { modal = { k: "xpnew" }; renderModal(); return; }
     if (t === "video") { modal = { k: "video" }; renderModal(); return; }
-    const nb = { id: uid(), t, text: "", items: [], cap: "" }; draft.blocks.push(nb); touch(); render();
+    const nb = { id: uid(), t, text: "", items: [], cap: "" }; insBlock(nb); touch(); render();
     const el = document.querySelector('[data-b="' + nb.id + '"][data-bf]'); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
   }
   else if (a === "xped") openXpEditor(b.dataset.b);
@@ -948,10 +981,10 @@ async function onClick(e) {
   else if (a === "ltab") { modal.tab = b.dataset.t; renderModal(); }
   else if (a === "lpick") { insertAround(modal.b, "[", "](" + b.dataset.v + ")", b.dataset.l); closeModal(); }
   else if (a === "lurl") { const u = ($("#lu").value || "").trim(), l = ($("#ll").value || "").trim() || u; if (!/^https:\/\/\S+$/i.test(u)) { toast("請貼 https:// 開頭的網址"); return; } insertAround(modal.b, "[", "](" + u + ")", l.replace(/[\[\]]/g, "")); closeModal(); }
-  else if (a === "vadd") { const v = parseVideo($("#vu").value); if (!v) { toast("請貼 YouTube 或 Bilibili 的影片網址"); return; } const t = ($("#vt").value || "").trim(); if (t) v.s = parseT(t); const te = ($("#ve").value || "").trim(); v.e = te ? parseT(te) : 0; if (v.e && v.e <= v.s) { toast("結束時間要比開始時間晚"); return; } draft.blocks.push({ id: uid(), t: "video", ...v, cap: ($("#vc").value || "").trim().slice(0, LIM.cap) }); touch(); closeModal(); render(); }
-  else if (a === "xpblank") { try { const url = await xpEncode(blankScene()); const nb = { id: uid(), t: "xp", url, cap: "" }; draft.blocks.push(nb); touch(); closeModal(); render(); openXpEditor(nb.id); } catch (er) { console.error(er); toast("建立失敗"); } }
-  else if (a === "xppaste") { const u = ($("#xu").value || "").trim(); if (!xpIs(u)) { toast("請貼 xivplan 的分享連結"); return; } draft.blocks.push({ id: uid(), t: "xp", url: u, cap: "" }); touch(); closeModal(); render(); }
-  else if (a === "xpref") { draft.blocks.push({ id: uid(), t: "xpref", row: b.dataset.r, v: +b.dataset.v || 0, cap: "" }); touch(); closeModal(); render(); }
+  else if (a === "vadd") { const v = parseVideo($("#vu").value); if (!v) { toast("請貼 YouTube 或 Bilibili 的影片網址"); return; } const t = ($("#vt").value || "").trim(); if (t) v.s = parseT(t); const te = ($("#ve").value || "").trim(); v.e = te ? parseT(te) : 0; if (v.e && v.e <= v.s) { toast("結束時間要比開始時間晚"); return; } insBlock({ id: uid(), t: "video", ...v, cap: ($("#vc").value || "").trim().slice(0, LIM.cap) }); touch(); closeModal(); render(); }
+  else if (a === "xpblank") { try { const url = await xpEncode(blankScene()); const nb = { id: uid(), t: "xp", url, cap: "" }; insBlock(nb); touch(); closeModal(); render(); openXpEditor(nb.id); } catch (er) { console.error(er); toast("建立失敗"); } }
+  else if (a === "xppaste") { const u = ($("#xu").value || "").trim(); if (!xpIs(u)) { toast("請貼 xivplan 的分享連結"); return; } insBlock({ id: uid(), t: "xp", url: u, cap: "" }); touch(); closeModal(); render(); }
+  else if (a === "xpref") { insBlock({ id: uid(), t: "xpref", row: b.dataset.r, v: +b.dataset.v || 0, cap: "" }); touch(); closeModal(); render(); }
 }
 function onInput(e) {
   const t = e.target;
@@ -972,7 +1005,7 @@ function onInput(e) {
 async function onUpload(files) {
   const g = curGuide(); if (!g || !files || !files.length) return;
   for (const f of files) {
-    try { const data = await compress(f), id = uid() + uid(); await setDoc(imgRef(id), { gid: g.id, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; draft.blocks.push({ id: uid(), t: "img", img: id, cap: "" }); touch(); }
+    try { const data = await compress(f), id = uid() + uid(); await setDoc(imgRef(id), { gid: g.id, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; insBlock({ id: uid(), t: "img", img: id, cap: "" }); touch(); }
     catch (er) { console.error(er); toast(er.message === "too big" ? "這張圖太大，壓縮後還是超過上限" : er.message === "decode" ? "讀不到這張圖片" : "上傳失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.code || er.message)); }
   }
   render(); toast("已上傳");
