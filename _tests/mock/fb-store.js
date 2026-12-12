@@ -30,7 +30,7 @@ export function onSnapshot(ref,next,err){window.__reads.push((ref&&(ref.path||(r
     next(ref.type==="doc"?snapDoc(ref.path):listFor(ref));}catch(e){console.error("mock",e);}},20+Math.random()*40);
   return()=>{const i=LIS.indexOf(L);if(i>=0)LIS.splice(i,1);};
 }
-function setPath(o,k,v){const ks=k.split(".");let c=o;for(let i=0;i<ks.length-1;i++)c=c[ks[i]]=c[ks[i]]||{};c[ks[ks.length-1]]=v;}
+function setPath(o,k,v){const ks=k.split(".");let c=o;for(let i=0;i<ks.length-1;i++)c=c[ks[i]]=c[ks[i]]||{};if(v&&typeof v==="object"&&v.__del)delete c[ks[ks.length-1]];else c[ks[ks.length-1]]=v;}
 function apply(op,path,data){
   if(M.failWrites){const e=new Error("mock fail");e.code=M.failWrites;throw e;}
   if(op==="setMerge"){DB[path]=deepMerge(DB[path]?JSON.parse(JSON.stringify(DB[path])):{},data);}

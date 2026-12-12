@@ -335,7 +335,7 @@ function formHTML(){
     '<div class="foot"><span class="status" id="fstat" role="status"></span><a class="btn" href="'+(F.id?'?m='+encodeURIComponent(F.id):'memories.html')+'" data-go="'+(F.id?'m='+esc(F.id):'')+'">取消</a><button class="btn primary" data-a="save">'+(F.id?"儲存修改":"收進回憶錄")+'</button></div>'+
   '</div>';
 }
-function tidOpts(){const F=form;return'<option value="">不指定</option>'+statics.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===F.tid?' selected':'')+'>'+esc(s.name)+'</option>').join("");}
+function tidOpts(){const F=form;return'<option value="">不指定</option>'+statics.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===F.tid?' selected':'')+'>'+esc(s.name)+(s.archivedAt?'（已畢業）':'')+'</option>').join("");}
 function eidOpts(){const F=form,ev=Object.entries(events).filter(([,e])=>e&&e.title).map(([id,e])=>{const s=(e.slots||[]).find(x=>x.id===e.fixed)||(e.slots||[])[0]||{};return{id,t:e.title,d:s.d||""};}).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,40);
   return'<option value="">不指定</option>'+ev.map(e=>'<option value="'+esc(e.id)+'"'+(e.id===F.eid?' selected':'')+'>'+esc((e.d?e.d.slice(5).replace("-","/")+" ":"")+e.t)+'</option>').join("");}
 function memBoxHTML(){const F=form,uids=Object.keys(users).sort((a,b)=>nameOf(users[a]).localeCompare(nameOf(users[b]),"zh-Hant"));

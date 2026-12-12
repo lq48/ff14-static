@@ -284,7 +284,7 @@ function render(){
     '<span class="rng">'+dm(D0)+' – '+dm(D1)+'</span>'+
     '<select class="f" style="width:auto" id="months" aria-label="顯示範圍">'+[1,3,6].map(m=>'<option value="'+esc(m)+'"'+(m===months?" selected":"")+'>'+m+' 個月</option>').join("")+'</select>'+
     (canList?'<div class="chips" role="group" aria-label="固定團篩選（可多選）"><button class="chip" data-a="selall" aria-pressed="'+(!sel.size)+'">全部</button>'+
-      statics.map(s=>'<button class="chip" data-a="selst" data-t="'+esc(s.id)+'" aria-pressed="'+sel.has(s.id)+'">'+esc(s.name)+'</button>').join("")+'</div>':'')+'</div><div class="br br2">'+
+      statics.filter(s=>!s.archivedAt).map(s=>'<button class="chip" data-a="selst" data-t="'+esc(s.id)+'" aria-pressed="'+sel.has(s.id)+'">'+esc(s.name)+'</button>').join("")+'</div>':'')+'</div><div class="br br2">'+
     (canList?'<label class="tg"><input type="checkbox" id="onlyAway"'+(onlyAway?" checked":"")+'>只看請假者</label>':'')+
     (hasEv?'<label class="tg"><input type="checkbox" id="showEv"'+(showEv?" checked":"")+'>顯示活動</label>':'')+
     '<div class="legend"><span><span class="sw off"></span>請假</span><span><span class="sw maybe"></span>可能不在</span><span><span class="sw hol"></span>假日</span></div></div></div>';
