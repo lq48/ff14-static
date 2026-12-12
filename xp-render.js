@@ -4,10 +4,10 @@
      其他物件不畫，並在下面提示「到 xivplan 看完整內容」
    - 座標：xivplan 以場地中心為 (0,0)、y 朝北；旋轉 0＝北、順時針。SVG 的 y 朝下，所以 y 取負號
    - 隊員在步驟之間用動畫移動（有開「減少動態效果」就直接跳） */
-import { xpDecode, xpEncode, xpSlotOf, xpArrowOwners } from "./xivplan.js?v=3";
+import { xpDecode, xpEncode, xpSlotOf, xpArrowOwners } from "./xivplan.js?v=4";
 
 const NS = "http://www.w3.org/2000/svg";
-const ROLE_OF = { MT: "t", ST: "t", H1: "h", H2: "h", D1: "d", D2: "d", D3: "d", D4: "d" };
+const ROLE_OF = { MT: "t", ST: "t", H1: "h", H2: "h", H3: "h", D1: "d", D2: "d", D3: "d", D4: "d" };
 const NAME_ROLE = { DPS: "d", "坦克": "t", "補師": "h", TANK: "t", HEALER: "h" };
 const ROLE_COLOR = { t: "#3b6fd6", h: "#2e9150", d: "#c4422e", x: "#6b7385" };
 const ME_RING = "#ffd84a";

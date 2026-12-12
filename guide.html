@@ -195,8 +195,8 @@ a.btn{text-decoration:none;color:inherit}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
-import { xpIs, xpEncode } from "./xivplan.js?v=3";
-import { xpMount } from "./xp-render.js?v=19";
+import { xpIs, xpEncode } from "./xivplan.js?v=4";
+import { xpMount } from "./xp-render.js?v=20";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
 import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=3";
@@ -271,7 +271,7 @@ const ST = (f, n) => '<img src="icons/status/' + f + '.png" class="gi gi-st" alt
 const GICON = {
   "傷害降低": ST("damage-down", "傷害降低"),
   "破滅刻印": ST("doom-mark", "破滅刻印"),
-  MT: RB("MT", "#3E6690"), ST: RB("ST", "#3E6690"), H1: RB("H1", "#2F6B4E"), H2: RB("H2", "#2F6B4E"),
+  MT: RB("MT", "#3E6690"), ST: RB("ST", "#3E6690"), H1: RB("H1", "#2F6B4E"), H2: RB("H2", "#2F6B4E"), H3: RB("H3", "#2F6B4E"),
   D1: RB("D1", "#A8402B"), D2: RB("D2", "#A8402B"), D3: RB("D3", "#A8402B"), D4: RB("D4", "#A8402B")
 };
 const iconize = escd => escd.replace(/\{\{([^{}\n]{1,12})\}\}/g, (all, k) => GICON[k] || all);
@@ -559,7 +559,7 @@ function blockView(b) {
   return "";
 }
 const swapPick = {};
-const ROLE_C = { MT: "#3E6690", ST: "#3E6690", H1: "#2F6B4E", H2: "#2F6B4E", D1: "#A8402B", D2: "#A8402B", D3: "#A8402B", D4: "#A8402B" };
+const ROLE_C = { MT: "#3E6690", ST: "#3E6690", H1: "#2F6B4E", H2: "#2F6B4E", H3: "#2F6B4E", D1: "#A8402B", D2: "#A8402B", D3: "#A8402B", D4: "#A8402B" };
 function swapInner(b) {
   const picks = swapPick[b.id] || [];
   const h = '<p class="hint">點選兩位被連線的人：</p><div class="pk" role="group" aria-label="被連線的人">' + SLOTS.map(k => '<button type="button" data-a="swpk" data-b="' + esc(b.id) + '" data-k="' + k + '" aria-pressed="' + picks.includes(k) + '" style="background:' + ROLE_C[k] + '">' + k + '</button>').join("") + '</div>';
@@ -907,7 +907,7 @@ async function onClick(e) {
   else if (a === "dnew") { if (!isOwner || editing) return; modal = { k: "dnew" }; renderModal(); }
   else if (a === "dnewgo") { if (!isOwner || modal.busy) return; const name = $("#dnn").value.trim(), id = $("#dni").value.trim();
     if (!name) { toast("請輸入副本名稱"); return; } if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) { toast("代號只能用英數字（2～40 字）"); return; } if (duties.some(d => d.id === id)) { toast("代號已經有人用了"); return; }
-    modal.busy = true; try { await setDoc(doc(db, "mitDuties", id), { name, guideOnly: true, slots: ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"], stages: [], updatedAt: Date.now() }); closeModal(); if (!duties.some(d => d.id === id)) duties.push({ id, name, guideOnly: true }); switchDuty(id); toast("已新增「" + name + "」"); } catch (e) { console.error(e); modal.busy = false; toast("新增失敗：" + (e.code || e.message)); } }
+    modal.busy = true; try { await setDoc(doc(db, "mitDuties", id), { name, guideOnly: true, slots: st && st.comp === "233" ? ["MT", "ST", "H1", "H2", "H3", "D1", "D2", "D3"] : ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"], stages: [], updatedAt: Date.now() }); closeModal(); if (!duties.some(d => d.id === id)) duties.push({ id, name, guideOnly: true }); switchDuty(id); toast("已新增「" + name + "」"); } catch (e) { console.error(e); modal.busy = false; toast("新增失敗：" + (e.code || e.message)); } }
   else if (a === "sortg") { if (!canAll() || editing) return; sorting = true; render(); }
   else if (a === "sortdone") { sorting = false; render(); }
   else if (a === "gup" || a === "gdn") { if (!canAll()) return; const i = myGuides().findIndex(x => x.id === b.dataset.id); moveGuide(b.dataset.id, i + (a === "gup" ? -1 : 1)); }
@@ -1024,7 +1024,7 @@ function renderModal() {
   if (!m) { m = document.createElement("div"); m.id = "modal"; m.className = "modal"; document.body.appendChild(m); m.addEventListener("click", ev => { if (ev.target === m) { if (modal && modal.k === "xped" && modal.h && modal.h.dirty()) { toast("還有沒儲存的調整：按「儲存」或「取消」"); return; } closeModal(); return; } onClick(ev); }); }
   const close = '<button class="ib" data-a="mclose" aria-label="關閉" style="float:right">' + IC.x + '</button>';
   if (modal.k === "img") { m.innerHTML = '<div class="sheet img" role="dialog" aria-modal="true" aria-label="圖片">' + close + '<img src="' + esc(modal.src) + '" alt=""></div>'; return; }
-  if (modal.k === "icon") { m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">插入圖示</h2><div class="icpick">' + Object.keys(GICON).map(k => '<button data-a="ipick" data-k="' + esc(k) + '">' + GICON[k] + '<span>' + esc(k) + '</span></button>').join("") + '</div><p class="hint">文字裡會寫成 {{名稱}}，顯示時變成圖示。</p></div>'; return; }
+  if (modal.k === "icon") { m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">插入圖示</h2><div class="icpick">' + Object.keys(GICON).filter(k => k !== (st && st.comp === "233" ? "D4" : "H3")).map(k => '<button data-a="ipick" data-k="' + esc(k) + '">' + GICON[k] + '<span>' + esc(k) + '</span></button>').join("") + '</div><p class="hint">文字裡會寫成 {{名稱}}，顯示時變成圖示。</p></div>'; return; }
   if (modal.k === "imp") {
     m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">匯入文章</h2><p class="hint">選 Claude 給你的匯入檔（.json），或把內容整個貼上。會匯入到目前的副本：' + esc(dutyName(did)) + '</p>' +
       '<label class="btn" style="margin:10px 0">選擇檔案<input type="file" accept=".json,application/json" id="impf" hidden></label><textarea class="f" id="impt" placeholder="或貼上檔案內容" style="min-height:140px"></textarea>' +

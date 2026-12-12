@@ -337,8 +337,8 @@ import { mountNav } from "./nav.js?v=12";
 import { JOBS as JOBS_ALL, jobIcon, safeUrl } from "./common.js?v=5";
 import { hpCheck, hpCfg, aoeOf, parseDmg, fmtN, AOE, ROLE_N, HP_DEF, CHAIN_DEF, TANK_MIT_DEF } from "./mit-hp.js?v=3";
 import { undoToast } from "./ui.js?v=1";
-import { xpIs } from "./xivplan.js?v=3";
-import { xpMount, xpThumb } from "./xp-render.js?v=19";
+import { xpIs } from "./xivplan.js?v=4";
+import { xpMount, xpThumb } from "./xp-render.js?v=20";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -355,8 +355,8 @@ let toolsOpen=false;
 let showNames=true;try{showNames=localStorage.getItem("mitNames")!=="0";}catch(e){}
 /* 血量檢查欄（類型、對象、原始傷害、血條），記在這台裝置，預設開 */
 let hpOn=true;try{hpOn=localStorage.getItem("mitHp")!=="0";}catch(e){}
-const SLOTS=["MT","ST","H1","H2","D1","D2","D3","D4"];
-const SLOT_ROLE={MT:"tank",ST:"tank",H1:"heal",H2:"heal",D1:"dps",D2:"dps",D3:"dps",D4:"dps"};
+const SLOTS=["MT","ST","H1","H2","H3","D1","D2","D3","D4"];
+const SLOT_ROLE={MT:"tank",ST:"tank",H1:"heal",H2:"heal",H3:"heal",D1:"dps",D2:"dps",D3:"dps",D4:"dps"};
 const TAGS=["","死刑","全體AOE","分攤","分散","擊退","狂暴"];
 const BURST=["","120","60"];
 const POT={dur:30,cd:270},BURST_DUR=20;
@@ -452,7 +452,9 @@ const prow=id=>((plan.rows||{})[id])||{};
    plan.rows[id].xp：[{label, url}]（全員版的 xivplan 分享連結，最多 8 個）
    plan.rows[id].rn：{MT:"…", ST:"…"}（每個位置一句話）
    看的人是誰：上方「只看」選了某個位置就用那個，否則用自己在固團的位置 */
-const SLOTS8=["MT","ST","H1","H2","D1","D2","D3","D4"];
+/* H3：3H 陣容（固定團 comp:"233"）才有，副本有勾 H3 時才顯示 */
+const SLOTS8=["MT","ST","H1","H2","H3","D1","D2","D3","D4"];
+const rnSlots=()=>SLOTS8.filter(k=>k!=="H3"||dSlots().includes("H3"));
 const viewSlot=()=>dSlots().includes(filt)?filt:mySlot();
 const xpOf=p=>(Array.isArray(p.xp)?p.xp:[]).filter(x=>x&&typeof x==="object"&&xpIs(x.url)).slice(0,8);
 function rnOf(p){const o={},r=p.rn&&typeof p.rn==="object"?p.rn:{};SLOTS8.forEach(k=>{if(typeof r[k]==="string"&&r[k].trim())o[k]=r[k].trim().slice(0,200);});return o;}
@@ -764,7 +766,7 @@ function renderDrawer(){
         h+='<div class="fld"><span>站位圖</span>'+xs.map((x,i)=>'<div class="lk xpl"><span>'+IC.map+esc(x.label||"站位圖")+'</span><button class="ib" aria-label="刪除站位圖 '+esc(x.label||"")+'" data-a="xpdel" data-i="'+i+'">'+IC.x+'</button></div>').join("")+
           (xs.length<8?'<div class="two"><input class="f" id="xpL" placeholder="名稱，例：火" maxlength="20"><input class="f" id="xpU" placeholder="xivplan 分享連結" inputmode="url"></div><button class="btn" data-a="xpadd">新增站位圖</button>':'')+
           '<p class="hint">在 xivplan 畫好全員版，按「Share」複製連結貼上；網站會自己畫出來，每個人看到自己的位置。</p></div>';
-        h+='<details class="fld rned"'+(Object.keys(rn).length?' open':'')+'><summary>各位置的走法<small>每個人會看到自己那句</small></summary><div class="rngrid">'+SLOTS8.map(k=>{const j=compOf(k);return'<label><small>'+k+(j&&JOB[j]?' '+jobIcon(j,14):'')+'</small><input class="f" data-rn="'+k+'" value="'+esc(rn[k]||"")+'" maxlength="200"></label>';}).join("")+'</div></details>';
+        h+='<details class="fld rned"'+(Object.keys(rn).length?' open':'')+'><summary>各位置的走法<small>每個人會看到自己那句</small></summary><div class="rngrid">'+rnSlots().map(k=>{const j=compOf(k);return'<label><small>'+k+(j&&JOB[j]?' '+jobIcon(j,14):'')+'</small><input class="f" data-rn="'+k+'" value="'+esc(rn[k]||"")+'" maxlength="200"></label>';}).join("")+'</div></details>';
         h+='<label class="fld"><span>本團解法</span><textarea class="f" data-p="note" placeholder="例：分攤去 A 點，坦克站王前面">'+esc(p.note||"")+'</textarea></label>';
         h+='<div class="fld"><span>參考圖片</span>'+(ims.length?imgHTML():'')+'<label class="btn" style="text-align:center">'+(uploading?"上傳中…":"上傳圖片")+'<input type="file" accept="image/*" multiple id="up" hidden></label><p class="hint">遊戲截圖、攻略圖都可以，會自動壓縮。</p></div>';
         h+='<div class="fld"><span>連結</span>'+lkHTML()+'<div class="two"><input class="f" id="lkL" placeholder="名稱（可不填）"><input class="f" id="lkU" placeholder="https://…" inputmode="url"></div><button class="btn" data-a="ladd">新增連結</button><p class="hint">例如 Notion 攻略頁、影片。</p></div>';
