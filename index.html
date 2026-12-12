@@ -418,6 +418,12 @@ a{color:var(--accent)}
 .lootlist li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
 .lootlist li:first-child{border-top:0}
 .flabel{font-size:14px;font-weight:500;margin-bottom:4px}
+.arch-sec{margin-top:14px}.arch-sec>summary{cursor:pointer;font-weight:700;color:var(--muted);min-height:40px;display:flex;align-items:center;gap:6px}
+.arch-sec .teams{margin-top:8px}.teamcard.arch{opacity:.85}
+.archtag{justify-self:start;font-size:12px;font-weight:700;padding:1px 8px;border-radius:4px;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold)}
+.archbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--gold) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);font-size:14px}
+.archmem{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.archmem a{display:grid;gap:4px;text-decoration:none;color:inherit;font-size:13px}
+.archmem img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--surface2)}
 .cotag{display:inline-block;margin-left:6px;font-size:11px;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold);font-weight:700;vertical-align:middle}
 .phtag{display:inline-block;margin-left:6px;font-size:11px;padding:0 6px;border-radius:4px;border:1px dashed var(--muted);color:var(--muted);font-weight:400;vertical-align:middle}
 .phform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
@@ -465,13 +471,13 @@ a{color:var(--accent)}
 </script>
 <script type="module">
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
-import { initAwayMini } from "./away-mini.js?v=gr5";
+import { initAwayMini } from "./away-mini.js?v=gr6";
 import { startIcons, icon } from "./icons.js?v=8";
 import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=12";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, collectionGroup, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, collectionGroup, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch, getDocs, getDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 /* ---------- 常數 ---------- */
@@ -837,7 +843,10 @@ const icb=(k,c)=>'<span class="icb ico-'+c+'">'+icon(k,18)+'</span>';
 const svMembers=sv=>Array.isArray(sv.members)?sv.members:[];
 /* 出席調查改成用 Discord ID 認本人（不再看這台裝置記住的名字） */
 function mySvKey(sv){const ms=svMembers(sv);const m=claims.dc&&ms.find(x=>x.did===claims.dc);return m?m.k:null;}
-const myTeamIds=()=>me?statics.filter(s=>((membersOf(s.id)[me.uid]||{}).status==="active")||leaderOf(s)).map(s=>s.id):[];
+/* 畢業封存（statics.archivedAt）：不出現在大廳清單、導覽列、接下來的冒險；團頁照常可看、變成唯讀 */
+const isArch=s=>!!(s&&s.archivedAt);
+const archDate=s=>{const d=new Date(s.archivedAt);return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();};
+const myTeamIds=()=>me?statics.filter(s=>!isArch(s)&&(((membersOf(s.id)[me.uid]||{}).status==="active")||leaderOf(s))).map(s=>s.id):[];
 const svRelevant=sv=>!!mySvKey(sv)||(!!sv.tid&&myTeamIds().includes(sv.tid));
 function svTeamName(sv){const st=sv.tid&&statics.find(s=>s.id===sv.tid);return st?st.name:(sv.team||"固定團");}
 const svOpenFor=sv=>{const td=ymdOf(new Date());return !sv.closed&&(sv.dates||[]).some(d=>d>=td);};
@@ -934,7 +943,7 @@ function todoItems(){
   /* 揪團：截止後就不能回了，不列入；有截止時間的寫出截止時間，快截止的排前面 */
   evActive().filter(e=>!dueOver(e)).sort((a,b)=>(evDue(a)||9e15)-(evDue(b)||9e15)).forEach(e=>{const R=evRs[e.id];if(!R||!me||R[me.uid])return;const v=evDue(e);
     out.push({href:"events.html?e="+encodeURIComponent(e.id),t:"回覆揪團「"+(e.title||"")+"」",d:v?dueTxt(v)+" 截止回覆（"+dueLeft(v)+"）":"要不要參加、哪個時間可以",dot:v&&v-Date.now()<86400e3?"warm":""});});
-  statics.forEach(st=>{if(!capsOf(st).members)return;const n=Object.values(membersOf(st.id)).filter(m=>m.status==="pending").length;
+  statics.forEach(st=>{if(isArch(st)||!capsOf(st).members)return;const n=Object.values(membersOf(st.id)).filter(m=>m.status==="pending").length;
     if(n)out.push({href:"?team="+encodeURIComponent(st.id),act:"openManage",tid:st.id,dot:"sage",t:n+" 人申請加入「"+st.name+"」",d:"到固定團的管理頁看看"});});
   if(isOwner){const n=Object.values(links).filter(l=>l.status==="pending").length;
     if(n)out.push({href:"#tools",act:"openTools",tid:"",dot:"sky",t:n+" 個推薦網站等你審核",d:"在「冒險工具箱」"});
@@ -1170,13 +1179,14 @@ const XMAS_COCOA='<svg class="xmas-only xm-cocoa" viewBox="0 0 40 40" aria-hidde
 const isGiftEv=e=>!!e&&e.kind==="聚會"&&/交換禮物/.test(e.title||"");
 /* 我的固定團：先放自己所屬（成員或團長）的團，其他團收在下面（申請加入、總團長管理用） */
 function teamsPanelHTML(){
-  const ids=myTeamIds(),mine=statics.filter(s=>ids.includes(s.id)),others=statics.filter(s=>!ids.includes(s.id));
+  const ids=myTeamIds(),live=statics.filter(s=>!isArch(s)),arch=statics.filter(isArch).sort((a,b)=>b.archivedAt-a.archivedAt),mine=live.filter(s=>ids.includes(s.id)),others=live.filter(s=>!ids.includes(s.id));
   const showOthers=!mine.length||otherTeamsOpen;
   return'<div class="panel" id="teams"><div class="phead"><h2>'+(mine.length?'我的固定團':'固定團')+'</h2>'+(isOwner?'<button class="btn sm" data-act="create">＋ 建立固定團</button>':'')+'</div>'+
     (!statics.length?'<p class="muted" style="margin:0">還沒有固定團。</p>':
       (mine.length?'<div class="teams">'+mine.map(teamCardHTML).join("")+'</div>':'<p class="muted" style="margin:0 0 12px">你還沒有加入固定團，看看有哪些團，可以申請加入。</p>')+
       (others.length&&mine.length?'<div class="morebar"><button type="button" class="btn sm" data-act="otherTeams" aria-expanded="'+otherTeamsOpen+'">'+(otherTeamsOpen?'收起其他固定團':'其他固定團（'+others.length+'）')+'</button></div>':'')+
-      (others.length&&showOthers?'<div class="teams'+(mine.length?' teams-other':'')+'">'+others.map(teamCardHTML).join("")+'</div>':''))+'</div>';
+      (others.length&&showOthers?'<div class="teams'+(mine.length?' teams-other':'')+'">'+others.map(teamCardHTML).join("")+'</div>':'')+
+      (arch.length?'<details class="arch-sec"><summary>已畢業的固定團（'+arch.length+'）</summary><div class="teams">'+arch.map(teamCardHTML).join("")+'</div></details>':''))+'</div>';
 }
 /* 冒險工具箱：獨立畫面（導覽列「工具」），審核、分享、置頂都在這裡 */
 function toolsViewHTML(){return linksPanelHTML();}
@@ -1185,6 +1195,10 @@ function teamCardHTML(st){
   const ms=membersOf(st.id),act=activeIds(st.id),mine=me&&ms[me.uid];
   const ln=leaderNames(st),tg=st.targets||[],t=tg.find(x=>x.main),dn=tg.filter(x=>x.done).length;
   const rel=[leaderOf(st)?'你是團長':'',mine&&mine.status==="active"?'你是成員':mine&&mine.status==="pending"?'申請中':''].filter(Boolean).join("・")||(isOwner?'':'可申請加入');
+  if(isArch(st))return'<button class="teamcard arch" data-team="'+esc(st.id)+'"><span class="tn">'+esc(st.name)+'</span>'+
+    (tg.length?'<span class="small muted">'+tg.filter(x=>x.done).map(x=>"✓ "+esc(x.n)).join("　")+'</span>':'')+
+    '<span class="avs">'+act.slice(0,10).map(id=>'<img src="'+esc(avatarUrl(users[id]))+'" alt="" loading="lazy">').join("")+'</span>'+
+    '<span class="archtag">'+archDate(st)+' 畢業</span></button>';
   return'<button class="teamcard" data-team="'+esc(st.id)+'"><span class="tn">'+esc(st.name)+'</span>'+
     ((t||dn)?'<span>'+(t?'<span class="target main'+(t.done?' cleared':'')+'">'+(t.done?'✓ ':'')+esc(t.n)+'</span> ':'')+(dn?'<span class="small muted">已通關 '+dn+' / '+tg.length+'</span>':'')+'</span>':'')+
     '<span class="small muted">'+act.length+' 位成員'+(ln.length?'・團長：'+esc(ln.join("、")):'')+'</span>'+
@@ -1785,8 +1799,18 @@ function teamHTML(st){
   const m=myMember();
   let h='<div class="tm-top"><button class="linkbtn" data-act="lobby">← 回飛地大廳</button>'+
     (canManage(st)?'<button class="btn sm" data-act="manage">'+icon("gear",15)+' 管理固定團</button>':'')+'</div>'+heroHTML(st);
+  if(isArch(st)){const inT=isOwner||leaderOf(st)||(m&&m.status==="active");
+    return h+'<div class="archbar"><b>已於 '+archDate(st)+' 畢業</b><span class="muted">陣容、攻略、減傷軸都保留著，可以隨時回來看。</span></div>'+(inT?modulesHTML(st):'')+rosterHTML(st)+archMemHTML(st);}
   if(!isOwner&&!leaderOf(st)&&(!m||m.status!=="active"))return h+joinHTML(m);
   return h+teamNextHTML(st)+memoHTML(st)+modulesHTML(st)+rosterHTML(st);
+}
+/* 已畢業的團頁：列出綁定這個團的回憶（第一次打開時讀一次） */
+const archMem={};
+function archMemHTML(st){
+  const x=archMem[st.id];
+  if(!x){archMem[st.id]={busy:1};getDocs(query(collection(db,"memories"),where("tid","==",st.id),limit(24))).then(s=>{archMem[st.id]={list:s.docs.map(d=>({id:d.id,...d.data()})).filter(m=>/^data:image\/|^https:\/\//.test(m.thumb||"")).sort((a,b)=>(b.date||"").localeCompare(a.date||""))};if(curTid===st.id)render(true);}).catch(e=>{console.warn("archMem",e&&e.code);archMem[st.id]={list:[]};});return"";}
+  if(!x.list||!x.list.length)return"";
+  return'<div class="panel"><h2>這個團的回憶</h2><div class="archmem">'+x.list.map(m=>'<a href="memories.html?m='+encodeURIComponent(m.id)+'"><img src="'+esc(m.thumb)+'" alt="" loading="lazy"><span>'+esc(m.title||"回憶")+'</span><small class="muted">'+esc(m.date||"")+'</small></a>').join("")+'</div></div>';
 }
 function heroHTML(st){
   const t=st.targets||[],ln=leaderNames(st),roles=st.roles||{},act=activeIds(st.id);
@@ -1986,6 +2010,7 @@ function leadersMgHTML(st){
         '</div><button class="btn sm danger" data-lrm="'+esc(id)+'">取消團長</button></div>';}).join(""):'<p class="muted">這個團還沒有指派團長，目前由總團長管理。</p>')+
     (cand.length?'<div class="addrow"><select class="sel" id="leaderAdd"><option value="">選擇飛地成員…</option>'+cand.map(id=>'<option value="'+esc(id)+'">'+esc(nameOf(users[id]))+'</option>').join("")+'</select><button class="btn" data-act="leaderAdd">指派為團長</button></div>':'')+
     '<p class="hint" style="margin:10px 0 0">'+CAPS.map(([,n,d])=>n+'：'+d).join("；")+'。</p></div>'+
+    (isOwner?'<div class="panel"><h2>畢業封存</h2>'+(isArch(st)?'<p class="muted small">已於 '+archDate(st)+' 畢業封存。取消後會回到大廳清單，也會重新接受申請。</p><button class="btn" data-act="unarchive">取消封存</button>':'<p class="muted small">團打完了但想留著紀錄？封存後不會出現在大廳清單、導覽列和各頁的固定團選單，也不再接受申請；陣容、攻略、減傷軸、回憶都保留，團頁照常可以打開。隨時可以取消。</p><button class="btn" data-act="archive">封存「'+esc(st.name)+'」</button>')+'</div>':'')+
     '<div class="panel danger-zone"><h2>刪除固定團</h2><p class="muted small">會一併移除所有成員資料，無法復原。成員的靈魂水晶不受影響。</p><button class="btn danger" data-act="delStatic">刪除「'+esc(st.name)+'」</button></div>';
 }
 function afterManage(){
@@ -2098,6 +2123,8 @@ document.addEventListener("click",async e=>{
         const L={...(cur().leaders||{})};L[id]={members:true,info:true,modules:false,survey:false};
         await updateDoc(doc(db,"statics",curTid),{leaders:L});toast("已指派 "+nameOf(users[id])+" 為團長");return;
       }
+      if(a==="archive"){if(!isOwner||!armedTwice("arc"+curTid,act,"再按一次，確定封存"))return;await updateDoc(doc(db,"statics",curTid),{archivedAt:Date.now()});toast("已封存，移到「已畢業的固定團」");return;}
+      if(a==="unarchive"){if(!isOwner)return;await updateDoc(doc(db,"statics",curTid),{archivedAt:deleteField()});toast("已取消封存");return;}
       if(a==="delStatic"){
         if(!armedTwice("del"+curTid,act,"再按一次，確定刪除"))return;
         const tid=curTid;

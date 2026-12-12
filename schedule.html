@@ -1013,7 +1013,7 @@ function renderTeamChips(){
 let fStaticTid="";
 function renderStaticSel(){
   const sel=$("#fStatic");if(!sel)return;
-  const avail=isOwner?statics:statics.filter(s=>leadTids.includes(s.id));
+  const avail=(isOwner?statics:statics.filter(s=>leadTids.includes(s.id))).filter(s=>!s.archivedAt);  /* 已畢業封存的團不列 */
   if(fStaticTid&&!avail.some(s=>s.id===fStaticTid))fStaticTid="";
   if(!isOwner&&!fStaticTid&&avail.length)fStaticTid=avail[0].id;
   sel.innerHTML=(isOwner?'<option value="">不指定（自行輸入團名與名單）</option>':'')+avail.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===fStaticTid?' selected':'')+'>'+esc(s.name)+'</option>').join("");

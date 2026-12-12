@@ -121,7 +121,7 @@ export function initAwayMini({db,getCtx}){
         const fx=a.some(z=>z.fixed);return '<th class="dy'+cls(d)+(x.getDate()===1&&i?" ms":"")+'"><a class="evm'+(fx?" fx":"")+'" href="events.html'+(a.length===1?'?e='+encodeURIComponent(a[0].id):'')+'" title="'+esc(md(d)+"\n"+markTip(a))+'">'+(fx?"★":"○")+'</a></th>';}).join("")+'</tr>';
       // 每個固定團一列：全員到齊打勾，有人不在就顯示缺幾人
       const shown=new Set(ids);
-      statics.forEach(st=>{const ms=Object.keys(mem[st.id]||{}).filter(id=>mem[st.id][id].status==="active"&&!mem[st.id][id].coach&&shown.has(id));if(!ms.length)return;
+      statics.forEach(st=>{if(st.archivedAt)return;const ms=Object.keys(mem[st.id]||{}).filter(id=>mem[st.id][id].status==="active"&&!mem[st.id][id].coach&&shown.has(id));if(!ms.length)return;
         tb+='<tr class="st"><th class="nm" title="'+esc(st.name)+'">'+esc(st.name)+'</th>'+D.map((d,i)=>{const x=parse(d);let off=[],mb=[];ms.forEach(id=>{const s=dayState(id,d);if(s==="off")off.push(id);else if(s==="maybe")mb.push(id);});
           const tip=md(d)+(HOLI[d]?" "+HOLI[d]:"")+"："+(off.length||mb.length?(off.length?"請假 "+off.map(id=>nameOf(users[id])).join("、"):"")+(mb.length?(off.length?"；":"")+"可能不在 "+mb.map(id=>nameOf(users[id])).join("、"):""):"全員到齊（"+ms.length+" 人）");
           return '<th class="dy cn'+(off.length?" low":mb.length?" mbx":"")+cls(d)+(x.getDate()===1&&i?" ms":"")+'" title="'+esc(tip)+'">'+(off.length?'−'+off.length:mb.length?'?':'✓')+'</th>';}).join("")+'</tr>';});

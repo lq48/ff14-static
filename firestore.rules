@@ -237,6 +237,8 @@ service cloud.firestore {
         allow create: if isOwner() || canLead(tid, 'members') || (
           isDiscordUser(uid)
           && request.resource.data.status == 'pending'
+          // 已畢業封存的團不接受申請
+          && !('archivedAt' in get(/databases/$(database)/documents/statics/$(tid)).data)
           && request.resource.data.keys().hasOnly(['status','requestedAt','note','jobs','pos'])
           && request.resource.data.get('note', '').size() <= 100
           // 志願職業（選填，依序最多 3 個，只能是職業代碼）

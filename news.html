@@ -424,7 +424,8 @@ function recruitHTML(n){
   const m=joinSt.tid===st.id?joinSt.m:undefined,lead=me&&(st.leaders||{})[me.uid];
   const href="index.html?team="+encodeURIComponent(st.id);
   let act;
-  if(m===undefined)act='<span class="muted">確認報名狀態…</span>';
+  if(st.archivedAt)act='<span class="rc-st">這個團已經畢業，不再招募</span><a class="btn sm" href="'+href+'">看看這個團</a>';
+  else if(m===undefined)act='<span class="muted">確認報名狀態…</span>';
   else if(lead||(m&&m.status==="active"))act='<span class="rc-st ok">✓ 你已經在這個團</span><a class="btn sm" href="'+href+'">前往固定團</a>';
   else if(m&&m.status==="pending")act='<span class="rc-st">已送出申請，等團長核准</span><a class="btn sm" href="'+href+'">查看申請</a>';
   else act='<a class="btn primary" href="'+href+'#join">申請加入「'+esc(st.name)+'」</a><span class="muted small">可以依志願填想打的職業與位置</span>';
@@ -513,7 +514,7 @@ function formHTML(){
     '<label class="fld"><span>標題</span><input class="f" data-ff="title" maxlength="'+LIM.title+'" value="'+esc(F.title)+'"></label>'+
     '<div class="fld"><span>分類</span><div class="cseg" role="group" aria-label="分類">'+CATS.map(([k,n])=>'<button type="button" data-fcat="'+k+'" aria-pressed="'+(F.cat===k)+'">'+n+'</button>').join("")+'</div></div>'+
     (F.cat==="recruit"?'<label class="fld"><span>招募的固定團（選填，文章會出現「申請加入」按鈕）</span><select class="f" data-ff="tid"><option value="">不指定</option>'+
-      statics.map(st=>'<option value="'+esc(st.id)+'"'+(st.id===F.tid?' selected':'')+'>'+esc(st.name)+'</option>').join("")+'</select>'+
+      statics.filter(st=>!st.archivedAt||st.id===F.tid).map(st=>'<option value="'+esc(st.id)+'"'+(st.id===F.tid?' selected':'')+'>'+esc(st.name)+'</option>').join("")+'</select>'+
       '<span class="hint">還沒有這個團的話，先到大廳「我的固定團」建立。</span></label>':'')+
     '<label class="fld"><span>摘要（顯示在大廳與列表）</span><textarea class="f" data-ff="summary" maxlength="'+LIM.summary+'" style="min-height:64px">'+esc(F.summary)+'</textarea><span class="cnt2" id="c-summary">'+F.summary.length+' / '+LIM.summary+'</span></label>'+
     '<div class="fld"><span>封面圖片（選填）</span><div class="covbox">'+(F.coverData||F.thumb?'<img src="'+esc(F.coverData||F.thumb)+'" alt="封面預覽"><button type="button" class="btn sm" data-act="rmCover">移除封面</button>':'')+
