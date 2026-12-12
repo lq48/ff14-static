@@ -438,7 +438,7 @@ function syncRs(){const td=ymd(new Date()),want=new Set(fixedEvents(evs).filter(
 function start(){
   sub("users",collection(db,"users"),s=>{users={};s.forEach(d=>{users[d.id]=d.data();});usersLoaded=true;if(!users[me.uid])users[me.uid]={nick:me.displayName||"我"};applyAccess();render();});
   sub("statics",collection(db,"statics"),s=>{statics=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.name||"").localeCompare(b.name||"","zh-Hant"));sel=new Set([...sel].filter(t=>statics.some(s=>s.id===t)));render();});
-  sub("members",collectionGroup(db,"members"),s=>{mem={};s.forEach(d=>{const p=d.ref.parent.parent;if(!p||(d.data().status!=="active"))return;(mem[p.id]=mem[p.id]||{})[d.id]=true;});render();});
+  sub("members",collectionGroup(db,"members"),s=>{mem={};s.forEach(d=>{const p=d.ref.parent.parent;if(!p||(d.data().status!=="active")||d.data().coach)return;  /* 指導教官的請假不算進固定團 */(mem[p.id]=mem[p.id]||{})[d.id]=true;});render();});
   sub("ev",collection(db,"events"),s=>{evs={};s.forEach(d=>{evs[d.id]=d.data();});syncRs();render();},()=>{evs={};});
   sub("cfg",doc(db,"awayCfg","main"),s=>{cfg=s.exists()?s.data():{access:{},proxies:{}};cfg.access=cfg.access||{};cfg.proxies=cfg.proxies||{};cfgLoaded=true;applyAccess();render();
     /* 從揪團或出席調查的「代填權限」過來：直接打開設定 */
