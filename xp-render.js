@@ -137,6 +137,7 @@ function arrowSVG(o, mine) {
     `<line x1="${x}" y1="${y}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>` +
     `<path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${(bx + px * hd * .62).toFixed(1)} ${(by + py * hd * .62).toFixed(1)}L${(bx - px * hd * .62).toFixed(1)} ${(by - py * hd * .62).toFixed(1)}Z" fill="${c}" stroke="#0d1220" stroke-width="1.5" stroke-linejoin="round"/></g>`;
 }
+const markOn = () => { try { return localStorage.getItem("xpMarks") !== "0"; } catch (_) { return true; } };
 function markerSVG(o) {
   /* 場標：只畫發光的字（A～D、1～4），不畫底框，畫面比較乾淨；透明圓只用來讓編輯時好抓 */
   const x = num(o.x), y = -num(o.y), n = String(o.name || "").trim().slice(0, 2), c = col(o.color, MARK_COLOR[n] || "#cccccc");
@@ -274,8 +275,9 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-seg button{border:0;background:transparent;font:inherit;font-weight:700;font-size:14px;min-height:36px;min-width:52px;padding:0 14px;white-space:nowrap;border-radius:999px;color:var(--muted,#666);cursor:pointer}
 .xpv-lv{display:grid;gap:6px;justify-items:start;min-width:0}
 .xpv-seg button[aria-pressed=true]{background:var(--surface,#fff);color:var(--ink,#222);box-shadow:0 1px 3px rgba(0,0,0,.18)}
-.xpv-me{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--muted,#666);cursor:pointer;min-height:36px}
-.xpv-me input{width:18px;height:18px;accent-color:#c9a400;margin:0}
+.xpv-me,.xpv-mk{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--muted,#666);cursor:pointer;min-height:36px}
+.xpv-mk{margin-left:auto}.xpv-mk~.xpv-me{margin-left:14px}.xpv.nomk .xm{display:none}
+.xpv-me input,.xpv-mk input{width:18px;height:18px;accent-color:#c9a400;margin:0}
 .xpv-stage{position:relative;border-radius:14px;overflow:hidden;background:#2a2a2a;aspect-ratio:1;touch-action:pan-y}
 .xpv-stage svg{display:block;width:100%;height:100%}
 .xpv .xm text{font:600 26px system-ui,sans-serif;text-anchor:middle;fill:currentColor;stroke:#fff;stroke-width:.8px;stroke-opacity:.7}.xpv .xm text.gl{fill:none;stroke:currentColor;stroke-width:6px;stroke-opacity:.5;filter:blur(2.5px)}.xpv .xm{filter:drop-shadow(0 0 3px currentColor)}
@@ -398,7 +400,7 @@ export function xpMount(el, entries, opts = {}) {
     h += '<div class="row"><button type="button" data-xe="undo"' + (st.undo.length ? "" : " disabled") + '>復原</button><button type="button" data-xe="add">複製成新的一步</button><button type="button" data-xe="del"' + (n > 1 ? "" : " disabled") + '>' + (st.armDel ? "再按一次刪除" : "刪除這一步") + '</button></div>';
     h += '<p class="hint">圈圈上的黃色標籤表示「會跟著誰」，點一下可以改成不跟。</p>';
     h += '<div class="row"><button type="button" data-xe="cancel">取消</button><button type="button" class="pri" data-xe="save"' + (st.saving ? " disabled" : "") + '>' + (st.saving ? "儲存中…" : "儲存") + '</button></div></div></div>';
-    el.innerHTML = h; st.tok = new Map(); st.pos = new Map(); st.me = "";
+    el.innerHTML = h; el.classList.remove("nomk"); st.tok = new Map(); st.pos = new Map(); st.me = "";
     draw(true);
   }
   function build() {
@@ -415,12 +417,15 @@ export function xpMount(el, entries, opts = {}) {
       h += '<div class="xpv-lv">' + '<div class="xpv-seg" role="group" aria-label="版本">' + lv.tops.map(t => { const k = lv.parts.findIndex(p => p[0] === t && p[1] === b0), k2 = k >= 0 ? k : lv.parts.findIndex(p => p[0] === t); return '<button type="button" data-xv="' + k2 + '" aria-pressed="' + (t === a0) + '">' + esc(t) + '</button>'; }).join("") + '</div>'
         + '<div class="xpv-seg" role="group" aria-label="' + esc(a0) + ' 的版本">' + lv.parts.map((p, k) => p[0] === a0 ? '<button type="button" data-xv="' + k + '" aria-pressed="' + (k === st.v) + '">' + esc(p[1]) + '</button>' : "").join("") + '</div></div>';
     } else if (entries.length > 1) h += '<div class="xpv-seg" role="group" aria-label="版本">' + entries.map((e, k) => '<button type="button" data-xv="' + k + '" aria-pressed="' + (k === st.v) + '">' + esc(e.label || "站位圖") + '</button>').join("") + '</div>';
+    /* 場標開關：有場標的圖才出現；記在這台裝置上，所有站位圖一起套用 */
+    const hasMk = sc.steps.some(s => (s.objects || []).some(o => o && o.type === "marker"));
+    if (hasMk) h += '<label class="xpv-mk"><input type="checkbox" data-xmk' + (markOn() ? " checked" : "") + '>場標</label>';
     if (me) h += '<label class="xpv-me"><input type="checkbox" data-xme' + (st.mine ? " checked" : "") + '>只看我（' + esc(me) + '）</label>';
     h += '</div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="img" aria-label="站位圖"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g></svg></div>';
     h += '<p class="xpv-cap" aria-live="polite"></p>';
     if (n > 1) h += '<div class="xpv-nav"><button type="button" class="xpv-arr xpv-play" data-xp aria-label="自動播放">' + PLAY + '</button><button type="button" class="xpv-arr" data-xs="-1" aria-label="上一步">‹</button><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div><button type="button" class="xpv-arr" data-xs="1" aria-label="下一步">›</button></div>';
     h += '<div class="xpv-foot"><span>' + (un.length ? "有部分內容這裡沒畫出來，" : "") + (opts.onEdit && typeof matchMedia === "function" && matchMedia("(pointer:fine)").matches && innerWidth >= 900 ? '<button type="button" class="xpv-edbtn" data-xedit>調整站位</button>' : "") + '</span><a href="' + esc(entries[st.v].url) + '" target="_blank" rel="noopener noreferrer">在 xivplan 開啟</a></div>';
-    cancelAnimationFrame(st.raf); el.innerHTML = h; st.me = me; st.tok = new Map(); st.pos = new Map();
+    cancelAnimationFrame(st.raf); el.innerHTML = h; el.classList.toggle("nomk", !markOn()); st.me = me; st.tok = new Map(); st.pos = new Map();
     draw(true);
   }
   /* 隊員移動動畫：繞著場地中心走弧線（像遊戲裡繞王走位），不在中心附近的才用弧線；約 0.9 秒、慢進慢出 */
@@ -597,6 +602,7 @@ export function xpMount(el, entries, opts = {}) {
     if (b.dataset.xv != null) { const v = +b.dataset.xv; if (v !== st.v) { st.v = v; opts.onVersion && opts.onVersion(v); load(); } }
     else if (b.dataset.xi != null) go(+b.dataset.xi);
     else if (b.dataset.xs != null) go(st.i + +b.dataset.xs);
+    else if (b.hasAttribute("data-xmk")) { try { localStorage.setItem("xpMarks", b.checked ? "1" : "0"); } catch (_) {} el.classList.toggle("nomk", !b.checked); }
     else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); draw(false); }
   }
   function onKey(e) { if (e.target.closest("input,textarea")) return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
