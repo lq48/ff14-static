@@ -32,7 +32,7 @@ async def m():
       await p.click('[data-a="insx"]'); await p.wait_for_timeout(200)
       await p.click('.addbar:not(.inl) [data-a="add"][data-t="p"]'); await p.wait_for_timeout(200)
       await p.keyboard.type("最後")
-      await p.click('[data-a="save"]'); await p.wait_for_timeout(700)
+      await p.click('[data-a="done"]'); await p.wait_for_timeout(700)
       d = await last(p)
       seq = [x.get("text") or "/".join(x.get("items", [])) for x in d["blocks"]]
       ok(seq == ["第一段", "文字一", "插在中間", "接著插", "第二段", "文字二", "第三段", "文字三", "最後"], f"[{w}] 插入位置正確：" + "、".join(seq))

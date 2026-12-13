@@ -43,7 +43,7 @@ async def m():
     ok(await p.locator("#modal").count()==0 and await p.locator(".eb .xpm .xpv-stage svg").count()==1,"調整完回到文章編輯")
     await p.screenshot(path=OUT+"/GD-edit-1440.png",full_page=True)
     n0=len(await writes(p,"statics/s1/guides/"))
-    await p.click('[data-a="save"]');await p.wait_for_timeout(900)
+    await p.click('[data-a="done"]');await p.wait_for_timeout(900)
     ws=await writes(p,"statics/s1/guides/");d=ws[-1]["data"] if ws else {}
     ok(len(ws)>n0 and d.get("title")=="P1 全攻略" and d.get("did")=="d1" and d.get("by")=="u2","存到 statics/s1/guides，作者是自己")
     ok([x["t"] for x in d.get("blocks",[])]==["h","p","ul","video","video","xpref","xp"],"區塊順序 "+str([x["t"] for x in d.get("blocks",[])]))
@@ -90,7 +90,7 @@ async def m():
     ok(await p.locator('.bar [data-a="newg"]').count()==1 and await p.locator('[data-a="edit"]').count()==0,"編輯自己的：可以新增，但不能改別人的文章")
     await p.locator('.bar [data-a="newg"]').click();await p.wait_for_timeout(700)
     ok(await p.locator('[data-a="delg"]').count()==0,"編輯自己的：沒有刪除")
-    await p.click('[data-a="save"]');await p.wait_for_timeout(700)
+    await p.click('[data-a="done"]');await p.wait_for_timeout(700)
     ws=await writes(p,"statics/s1/guides/");ok(ws and ws[-1]["data"]["by"]=="u5","自己寫的文章作者是自己")
     ok(await p.locator('[data-a="edit"]').count()==1,"自己寫的可以編輯")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()

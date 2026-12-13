@@ -182,7 +182,7 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .fmt{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}.fmt .btn{min-height:32px;padding:2px 10px;font-size:13px}
 .addbar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);z-index:5}
 .addbar .btn{min-height:36px}
-.savebar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}.savebar .sp{flex:1}
+.savebar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap;position:sticky;top:var(--sb-h,0px);z-index:6;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}.savebar .sp{flex:1}
 .arm{background:var(--danger)!important;color:#fff!important;border-color:var(--danger)!important}
 .thumb{max-height:120px;border-radius:8px;display:block}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
@@ -543,7 +543,7 @@ function viewHTML(g) {
   h += blHTML(BL[""]);
   if (!bs.length) h += '<p class="hint">這篇還沒有內容。</p>';
   const ed = canEdit(g), pen = b => ed ? '<button type="button" class="vedit" data-a="editat" data-b="' + esc(b.id) + '" aria-label="編輯這裡" title="編輯這裡">' + IC.edit + '</button>' : "";
-  const one = b => '<div class="vb">' + blockView(b) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
+  const one = b => '<div class="vb" data-vb="' + esc(b.id) + '">' + blockView(b) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
   let wide = false;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
@@ -749,7 +749,7 @@ const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "
 function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
-    (canAll() ? '<button class="btn danger" data-a="delg">刪除這篇</button>' : "") + '<button class="btn" data-a="cancel">取消</button><button class="btn primary" data-a="save"' + (saving ? " disabled" : "") + '>' + (saving ? "儲存中…" : "儲存") + '</button></div>';
+    (canAll() ? '<button class="btn danger" data-a="delg">刪除這篇</button>' : "") + '<button class="btn" data-a="cancel">取消</button><button class="btn" data-a="save" title="儲存後繼續編輯（Ctrl＋S）"' + (saving ? " disabled" : "") + '>' + (saving ? "儲存中…" : "儲存") + '</button><button class="btn primary" data-a="done" title="儲存並回到閱讀畫面"' + (saving ? " disabled" : "") + '>完成</button></div>';
   h += '<div class="ed-top"><label>標題<input class="f ed-title" data-f="title" maxlength="' + LIM.title + '" value="' + esc(d.title) + '"></label><label>階段<select class="f" data-f="stage"><option value="">不分階段（目錄最上面）</option>' + stagesOf(did).map(s => '<option value="' + esc(s.id) + '"' + (s.id === d.stage ? " selected" : "") + '>' + esc(s.name) + '</option>').join("") + '</select></label></div>';
   const bar = at => '<div class="addbar' + (at === "" ? "" : " inl") + '"><span class="hint" style="align-self:center">' + (at === "" ? "新增：" : "在這裡插入：") + '</span>' + [["h", "小標題"], ["p", "文字"], ["ul", "條列"], ["img", "圖片"], ["xpnew", "站位圖"], ["video", "影片"]].map(([k, t]) => '<button class="btn" data-a="add" data-t="' + k + '" data-at="' + at + '">' + IC.plus + t + '</button>').join("") + (at === "" ? "" : '<button class="btn" data-a="insx">關閉</button>') + '</div>';
   d.blocks.forEach((b, i) => {
@@ -778,18 +778,41 @@ function editHTML(g) {
 }
 const dB = id => draft.blocks.find(b => b.id === id);
 function touch() { dirty = true; const s = document.querySelector(".savebar .hint"); if (s) s.textContent = "還沒儲存"; }
-function startEdit(at) { const g = curGuide(); if (!canEdit(g)) return; insAt = null; draft = { title: g.title || "", stage: g.stage || "", blocks: cleanBlocks(g.blocks) }; editing = true; dirty = false; render();
+function startEdit(at) { const g = curGuide(); if (!canEdit(g)) return; const a0 = at ? null : viewAnchor(); lastB = at || ""; insAt = null; draft = { title: g.title || "", stage: g.stage || "", blocks: cleanBlocks(g.blocks) }; editing = true; dirty = false; keepView(a0, render);
   /* 從閱讀畫面點某個區塊的鉛筆：直接捲到那個區塊 */
   if (at) { const el = document.getElementById("b-" + at); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("hl"); setTimeout(() => el.classList.remove("hl"), 1600); const f = el.querySelector("input.f,textarea.f"); if (f) f.focus({ preventScroll: true }); } } }
-function stopEdit() { insAt = null; editing = false; draft = null; dirty = false; render(); }
-async function save() {
+/* 重畫畫面時保持在原本看的地方：記下畫面上方第一個區塊和它的位置，重畫後捲回去
+   （編輯 ↔ 閱讀切換時，用同一個區塊的 id 對回去） */
+let lastB = "";
+function viewAnchor() {
+  const y = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sb-h")) || 0) + (editing ? 64 : 8);
+  const all = [...document.querySelectorAll(editing ? ".eb[data-bid]" : ".vb[data-vb]")], hb = innerHeight;
+  /* 剛剛在改的那一段還在畫面上，就以它為準 */
+  const last = lastB && all.find(e => (e.dataset.bid || e.dataset.vb) === lastB && e.getBoundingClientRect().bottom > y && e.getBoundingClientRect().top < hb);
+  const el = last || all.find(e => e.getBoundingClientRect().bottom > y);
+  return el ? { id: el.dataset.bid || el.dataset.vb, off: el.getBoundingClientRect().top } : null;
+}
+function keepView(a, fn) {
+  fn();
+  if (!a) return;
+  const go = () => { const el = document.querySelector('.eb[data-bid="' + CSS.escape(a.id) + '"],.vb[data-vb="' + CSS.escape(a.id) + '"]'); if (el) scrollBy(0, el.getBoundingClientRect().top - a.off); };
+  /* 圖片、站位圖載入後高度會變，晚一點再對一次（使用者自己捲了就不管） */
+  go(); let moved = false; const mv = () => { moved = true; }; ["wheel", "touchmove", "pointerdown", "keydown"].forEach(ev => addEventListener(ev, mv, { once: true, passive: true }));
+  [200, 700].forEach(t => setTimeout(() => { if (!moved) go(); }, t));
+}
+function stopEdit() { const a = viewAnchor(); keepView(a, () => { insAt = null; editing = false; draft = null; dirty = false; render(); }); }
+/* 儲存：留在編輯畫面、停在原本的位置；done＝儲存後回到閱讀畫面，停在同一個區塊 */
+async function save(done) {
   const g = curGuide(); if (!g || !canEdit(g) || saving) return;
+  if (done && !dirty) { stopEdit(); return; }
   const blocks = cleanBlocks(draft.blocks.map(b => b.t === "ul" ? b : b));
-  saving = true; render();
+  saving = true; document.querySelectorAll('.savebar [data-a="save"],.savebar [data-a="done"]').forEach(b => { b.disabled = true; if (b.dataset.a === "save") b.textContent = "儲存中…"; });
   try {
     await setDoc(gRef(g.id), { did: g.did, stage: draft.stage || "", title: (draft.title || "").trim().slice(0, LIM.title) || "未命名", order: +g.order || 0, blocks, by: g.by, createdAt: g.createdAt || Date.now(), updatedAt: Date.now(), updatedBy: me.uid });
-    saving = false; editing = false; draft = null; dirty = false; render(); toast("已儲存");
-  } catch (e) { console.error(e); saving = false; render(); toast("儲存失敗：" + (e.code === "permission-denied" ? "沒有權限" : e.code || e.message)); }
+    saving = false; dirty = false;
+    if (done) stopEdit(); else keepView(viewAnchor(), render);
+    toast("已儲存");
+  } catch (e) { console.error(e); saving = false; keepView(viewAnchor(), render); toast("儲存失敗：" + (e.code === "permission-denied" ? "沒有權限" : e.code || e.message)); }
 }
 async function newGuide() {
   if (!canOwn() || !did) return;
@@ -954,6 +977,7 @@ async function onClick(e) {
   else if (a === "imgall") { imgAll = !imgAll; imgOpen.clear(); try { localStorage.setItem("guideImgAll", imgAll ? "1" : "0"); } catch (e) { } render(); }
   else if (a === "cancel") { if (dirty && !armed(b, "再按一次放棄變更")) return; stopEdit(); }
   else if (a === "save") save();
+  else if (a === "done") save(true);
   else if (a === "delg") { if (!canAll() || !armed(b, "再按一次刪除這篇")) return; const g = curGuide(); try { await deleteDoc(gRef(g.id)); guides = guides.filter(x => x.id !== g.id); stopEdit(); gid = (myGuides()[0] || {}).id || ""; history.replaceState(null, "", gid ? gHref(gid) : "guide.html?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did)); render(); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.code || er.message)); } }
   else if (a === "bup" || a === "bdown") { const i = draft.blocks.findIndex(x => x.id === b.dataset.b), j = i + (a === "bup" ? -1 : 1); if (i < 0 || j < 0 || j >= draft.blocks.length) return; [draft.blocks[i], draft.blocks[j]] = [draft.blocks[j], draft.blocks[i]]; touch(); render(); const n = document.querySelector('[data-a="' + a + '"][data-b="' + CSS.escape(b.dataset.b) + '"]'); if (n && !n.disabled) n.focus(); }
   else if (a === "bal") { const x = dB(b.dataset.b); if (!x) return; x.al = b.dataset.v; touch(); b.parentNode.querySelectorAll("button").forEach(y => y.setAttribute("aria-pressed", String(y === b))); }
@@ -989,6 +1013,7 @@ async function onClick(e) {
 function onInput(e) {
   const t = e.target;
   if (t.dataset.f && draft) { if (t.dataset.f === "title") draft.title = t.value.slice(0, LIM.title); else if (t.dataset.f === "stage") { draft.stage = t.value; } touch(); return; }
+  if (t.dataset.b && draft) lastB = t.dataset.b;
   if (t.dataset.bf && draft) {
     const b = dB(t.dataset.b); if (!b) return;
     if (t.dataset.bf === "items") b.items = t.value.split("\n").slice(0, LIM.items);
@@ -1145,7 +1170,7 @@ let jumped = false;
 document.getElementById("app").addEventListener("click", onClick);
 document.addEventListener("input", onInput);
 document.addEventListener("change", e => { if (e.target.id === "dutySel") switchDuty(e.target.value); else if (e.target.id === "up") { onUpload([...e.target.files]); e.target.value = ""; } else onInput(e); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && modal) { if (modal.k === "xped" && modal.h && modal.h.dirty()) { toast("還有沒儲存的調整：按「儲存」或「取消」"); return; } closeModal(); } });
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S") && editing && !modal) { e.preventDefault(); save(); return; } if (e.key === "Escape" && modal) { if (modal.k === "xped" && modal.h && modal.h.dirty()) { toast("還有沒儲存的調整：按「儲存」或「取消」"); return; } closeModal(); } });
 window.addEventListener("beforeunload", e => { if (editing && dirty) { e.preventDefault(); e.returnValue = ""; } });
 let started = false;
 onAuthStateChanged(auth, async u => {

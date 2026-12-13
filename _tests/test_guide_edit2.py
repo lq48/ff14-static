@@ -22,7 +22,7 @@ async def m():
     await p.locator('[data-drag="ha"]').drag_to(p.locator('.eb[data-bid="vb"]'),target_position={"x":40,"y":bb["height"]-6});await p.wait_for_timeout(300)
     o2=await p.locator(".eb").evaluate_all("e=>e.map(x=>x.dataset.bid)");ok(o2==["uc","pb","vy","vb","ha"],"拖到最下面 "+str(o2)+str(bb))
     ok("還沒儲存" in await p.inner_text(".savebar"),"拖曳後標示還沒儲存")
-    await p.click('[data-a="save"]');await p.wait_for_timeout(800)
+    await p.click('[data-a="done"]');await p.wait_for_timeout(800)
     d=await last(p)
     ok([x["id"] for x in d["blocks"]]==["uc","pb","vy","vb","ha"],"順序存進文章")
     v=[x for x in d["blocks"] if x["id"]=="vy"][0];ok(v["s"]==205 and v["e"]==250,"影片：從 3:25 到 4:10")
