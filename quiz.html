@@ -175,7 +175,7 @@ function listHTML() {
     (canOwn() ? '<div class="btns"><button class="btn primary" data-a="new">＋ 新增考卷</button></div>' : '') +
     (!ready ? '<div class="empty">載入中…</div>' : !L2.length ? '<div class="empty">還沒有考卷。</div>' :
       '<div class="qlist">' + L2.map(q => '<a class="qcard" href="?team=' + encodeURIComponent(tid) + '&q=' + encodeURIComponent(q.id) + '" data-q="' + esc(q.id) + '"><b>' + esc(q.title || "未命名考卷") + '</b><span class="tags"><span class="tag">' + (q.qs || []).length + ' 題</span>' +
-        (q.open ? '<span class="tag on">作答中</span>' : '<span class="tag">已截止</span>') + (q.revealed ? '<span class="tag rv">已公布解答</span>' : '') + '</span></a>').join("") + '</div>');
+        (q.open ? '<span class="tag on">作答中</span>' : '<span class="tag">未開放作答</span>') + (q.revealed ? '<span class="tag rv">已公布解答</span>' : '') + '</span></a>').join("") + '</div>');
 }
 function edBar(q) {
   if (!canEdit(q)) return "";
@@ -187,14 +187,14 @@ function edBar(q) {
 function quizHTML(q) {
   const n = (q.qs || []).length, ed = canEdit(q);
   let h = '<a class="back" href="?team=' + encodeURIComponent(tid) + '" data-a="list">← 隨堂測驗</a><h1>' + esc(q.title || "未命名考卷") + '</h1>' +
-    '<p class="sub">' + n + ' 題・' + (q.open ? "作答中" : "已截止") + (q.revealed ? "・已公布解答" : "・解答尚未公布") + '</p>' + edBar(q) +
+    '<p class="sub">' + n + ' 題・' + (q.open ? "作答中" : "未開放作答") + (q.revealed ? "・已公布解答" : "・解答尚未公布") + '</p>' + edBar(q) +
     (q.intro ? '<p class="intro">' + rich(q.intro) + '</p>' : '');
   if (taking) return h + takeHTML(q);
   if (practice) return h + practiceHTML(q);
   if (mySub === undefined) return h + '<div class="empty">載入中…</div>';
   const done = mySub && mySub.state === "done";
-  if (!mySub) h += q.open ? '<div class="panel"><p style="margin:0 0 10px">準備好就開始，交卷後不能修改，只算第一次。</p><button class="btn primary" data-a="start">開始作答</button></div>' : '<div class="panel"><p class="hint">作答已截止。</p></div>';
-  else if (!done) h += q.open ? '<div class="panel"><p style="margin:0 0 10px">你已經開始作答但還沒交卷。</p><button class="btn primary" data-a="resume">繼續作答</button></div>' : '<div class="panel"><p class="hint">作答已截止，這次沒有交卷。</p></div>';
+  if (!mySub) h += q.open ? '<div class="panel"><p style="margin:0 0 10px">準備好就開始，交卷後不能修改，只算第一次。</p><button class="btn primary" data-a="start">開始作答</button></div>' : '<div class="panel"><p class="hint">目前沒有開放作答。</p></div>';
+  else if (!done) h += q.open ? '<div class="panel"><p style="margin:0 0 10px">你已經開始作答但還沒交卷。</p><button class="btn primary" data-a="resume">繼續作答</button></div>' : '<div class="panel"><p class="hint">目前沒有開放作答，這次沒有交卷。</p></div>';
   else if (!q.revealed || !key) h += '<div class="panel"><b>已交卷</b>（用時 ' + mmss(mySub.submittedAt - mySub.startedAt) + '）<p class="hint" style="margin-top:6px">等團長公布解答後，就能看到成績、詳解和排行榜。</p></div>';
   if (done && q.revealed && key) {
     const sc = scoreOf(q, mySub.answers);
