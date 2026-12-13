@@ -80,11 +80,22 @@ textarea.f{min-height:70px;resize:vertical;line-height:1.6}
 .timer .sp{flex:1}
 table.lb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 table.lb th,table.lb td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
-table.lb th{font-size:12px;color:var(--muted)}
+table.lb th{font-size:12px;color:var(--muted);white-space:nowrap}
+.rk2{min-width:1.4em;text-align:right}
 table.lb td.n{text-align:right;white-space:nowrap}
 table.lb tr.me td{background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:700}
 .who{display:flex;align-items:center;gap:8px}.who img{width:26px;height:26px;border-radius:50%}
 .rk{font-weight:900;width:2.2em}
+.atw{overflow-x:auto;margin:0 -4px;padding:0 4px}
+table.at{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px;min-width:100%}
+table.at th,table.at td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+table.at th:first-child,table.at td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
+table.at td.c-ok{background:color-mix(in srgb,var(--heal) 16%,transparent);color:var(--heal);font-weight:700}
+table.at td.c-ng{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger);font-weight:800}
+table.at td.c-na{color:var(--muted)}
+table.at tfoot td{font-size:12px;color:var(--muted);vertical-align:top;white-space:normal;min-width:64px}
+table.at tfoot td b{color:var(--ink)}
+.lowr{color:var(--danger)!important}
 .ed .qe{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;background:var(--surface)}
 .ed .qh{display:flex;gap:6px;align-items:center;margin:0 0 6px}.ed .qh b{flex:1}
 .ed .orow{display:flex;gap:8px;align-items:center;margin:0 0 6px}
@@ -115,11 +126,13 @@ mountNav({ page: "team", auth, bottom: false });
    statics/{tid}/quizzes/{qid}/subs/{uid} = {startedAt, state:"started"|"done", answers:{題 id: 序號}, submittedAt}
    - 看得到、可以作答：和攻略一樣（guideCanView）；出題、改題、公布：和攻略的編輯權限一樣
    - 每人只算第一次：開始作答時建立 subs/{uid}，交卷後不能改；公布解答後可以「再練一次」（只在自己畫面上算分，不存）
-   - 成績在公布解答後才算（用 key 對 answers），同分用時短的在前 */
+   - 成績在公布解答後才算（用 key 對 answers），同分用時短的在前
+   - 每個人只看得到自己的答案；別人的答案、分數只有出題者看得到（作答分析表）
+   - 公布後的排行榜：出題者的畫面把名次寫進 board/b = {rows:[{u, ms}]}（只有名次和用時，沒有分數），成員只讀這份 */
 const qs = new URLSearchParams(location.search);
 const tid = qs.get("team") || "";
 let qid = qs.get("q") || "";
-let me = null, isOwner = false, st = null, members = {}, users = {}, quizzes = [], ready = false, key = null, subs = {}, mySub = undefined;
+let me = null, isOwner = false, st = null, members = {}, users = {}, quizzes = [], ready = false, key = null, subs = {}, mySub = undefined, boardDoc = null, subsReady = false;
 let view = "list", draft = null, dirty = false, taking = null, practice = null, toastT = null, armed = {}, tick = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -203,7 +216,8 @@ function quizHTML(q) {
   } else if (ed && key) {
     h += '<details class="panel"><summary><b>解答與詳解（出題者可見）</b></summary><div style="margin-top:12px">' + reviewHTML(q, null) + '</div></details>';
   }
-  if ((q.revealed || ed) && key) h += boardHTML(q, !q.revealed);
+  if (ed && key) h += analysisHTML(q) + boardHTML(q, !q.revealed);
+  else if (q.revealed && key) h += boardPubHTML(q);
   else if (q.revealed && !key) h += '<div class="empty">讀取解答中…</div>';
   return h + '<footer class="cr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.</footer>';
 }
@@ -233,6 +247,46 @@ function reviewHTML(q, ans) {
     return '<div class="q"><div class="qn">第 ' + (i + 1) + ' 題' + (ans ? (right ? ' <span style="color:var(--heal)">✓ 答對</span>' : ' <span style="color:var(--danger)">✗ ' + (mine == null ? "沒作答" : "答錯") + '</span>') : '') + '</div><div class="qt">' + rich(x.q) + '</div>' +
       optsHTML(x, mine, "r" + x.id, true, a) + (key.e && key.e[x.id] ? '<div class="exp"><b>詳解：</b>' + rich(key.e[x.id]) + '</div>' : '') + '</div>';
   }).join("");
+}
+/* 成員看的排行榜：只有名次、名字、用時；自己那一列顯示自己的分數 */
+function boardPubHTML(q) {
+  const R = (boardDoc && boardDoc.rows) || [], n = (q.qs || []).length;
+  R.forEach(r => loadUser(r.u));
+  return '<div class="panel"><h2>排行榜</h2><p class="hint" style="margin:-4px 0 10px">只顯示名次；每個人的分數只有自己看得到。</p>' +
+    (!R.length ? '<p class="hint">排行榜整理中…</p>' :
+      '<table class="lb"><thead><tr><th>名次</th><th>成員</th><th class="n">用時</th></tr></thead><tbody>' +
+      R.map(r => { const u = users[r.u], mine = r.u === me.uid;
+        return '<tr' + (mine ? ' class="me"' : '') + '><td class="rk">' + r.rk + '</td><td><span class="who"><img src="' + esc(avatarUrl(u)) + '" alt="" loading="lazy">' + esc(nameOf(u)) + (mine && mySub ? '（' + scoreOf(q, mySub.answers) + ' / ' + n + '）' : '') + '</span></td><td class="n">' + mmss(r.ms) + '</td></tr>'; }).join("") + '</tbody></table>') + '</div>';
+}
+/* 名次（同分同用時同名次）→ 寫給成員看的 board：只有 u、rk、ms */
+function boardRows(q) { let rank = 0, prev = null; return board(q).map((r, i) => { if (!prev || prev.sc !== r.sc || prev.ms !== r.ms) rank = i + 1; prev = r; return { u: r.u, rk: rank, ms: r.ms }; }); }
+async function syncBoard(q) {
+  if (!q || !q.revealed || !canEdit(q) || !key || !subsReady) return;  /* 作答還沒讀到時不寫，避免蓋成空的 */
+  const rows = boardRows(q);
+  if (JSON.stringify(rows) === JSON.stringify((boardDoc && boardDoc.rows) || null)) return;
+  try { await setDoc(doc(db, "statics", tid, "quizzes", q.id, "board", "b"), { rows, at: Date.now() }); } catch (e) { console.warn("board", e.code); }
+}
+/* 作答分析（只有出題者）：每人每題選了什麼、對錯、分數、用時；最下面是每題答對率和選項分布 */
+function analysisHTML(q) {
+  const Q = q.qs || [], n = Q.length, B = board(q);
+  const doing = Object.entries(subs).filter(([, s]) => s.state !== "done").map(([u]) => u);
+  const act = Object.entries(members).filter(([, m]) => m.status === "active").map(([u]) => u);
+  const none = act.filter(u => !subs[u]);
+  [...doing, ...none].forEach(loadUser);
+  if (!B.length && !doing.length) return '<div class="panel"><h2>作答分析</h2><p class="hint">還沒有人作答。</p></div>';
+  const cell = (s, x) => { const v = s.answers ? s.answers[x.id] : null, a = key.a ? key.a[x.id] : null; return v == null ? '<td class="c-na">—</td>' : '<td class="' + (v === a ? "c-ok" : "c-ng") + '">' + L[v] + '</td>'; };
+  const who = (u, rk) => '<span class="who">' + (rk ? '<b class="rk2">' + rk + '</b>' : '') + '<img src="' + esc(avatarUrl(users[u])) + '" alt="" loading="lazy">' + esc(nameOf(users[u])) + '</span>';
+  let rank = 0, prev = null;
+  const rows = B.map((r, i) => { if (!prev || prev.sc !== r.sc || prev.ms !== r.ms) rank = i + 1; prev = r;
+    return '<tr><td>' + who(r.u, rank) + '</td><td><b>' + r.sc + '</b> / ' + n + '</td><td>' + mmss(r.ms) + '</td>' + Q.map(x => cell(subs[r.u], x)).join("") + '</tr>'; }).join("") +
+    doing.map(u => '<tr><td>' + who(u) + '</td><td colspan="2" class="c-na">作答中</td>' + Q.map(() => '<td class="c-na"></td>').join("") + '</tr>').join("");
+  const done = B.length;
+  const foot = '<tr><td>答對率</td><td colspan="2"></td>' + Q.map(x => { const ok = B.filter(r => subs[r.u].answers && subs[r.u].answers[x.id] === key.a[x.id]).length, pc = done ? Math.round(ok / done * 100) : 0;
+      return '<td' + (done && pc < 60 ? ' class="lowr"' : '') + '><b' + (done && pc < 60 ? ' class="lowr"' : '') + '>' + pc + '%</b><br>' + ok + ' / ' + done + '</td>'; }).join("") + '</tr>' +
+    '<tr><td>選項分布</td><td colspan="2"></td>' + Q.map(x => '<td>' + (x.o || []).map((o, j) => { const c = B.filter(r => subs[r.u].answers && subs[r.u].answers[x.id] === j).length; return (j === key.a[x.id] ? "<b>" + L[j] + " " + c + "</b>" : L[j] + " " + c); }).join("<br>") + '</td>').join("") + '</tr>';
+  const avg = done ? (B.reduce((t, r) => t + r.sc, 0) / done).toFixed(1) : "-", avgT = done ? mmss(B.reduce((t, r) => t + r.ms, 0) / done) : "-";
+  return '<div class="panel"><h2>作答分析</h2><p class="hint" style="margin:-4px 0 10px">只有出題者看得到。綠色答對、紅色答錯、— 沒作答；答對率低於 60% 標紅。交卷 ' + done + ' 人・平均 ' + avg + ' / ' + n + ' 分・平均用時 ' + avgT + (none.length ? '・還沒作答：' + none.map(u => esc(nameOf(users[u]))).join("、") : '') + '</p>' +
+    '<div class="atw"><table class="at"><thead><tr><th>成員</th><th>分數</th><th>用時</th>' + Q.map((x, i) => '<th title="' + esc(x.q) + '">第 ' + (i + 1) + ' 題</th>').join("") + '</tr></thead><tbody>' + rows + '</tbody><tfoot>' + foot + '</tfoot></table></div></div>';
 }
 function boardHTML(q, preview) {
   const B = board(q), n = (q.qs || []).length;
@@ -278,7 +332,7 @@ async function save() {
   catch (e) { console.error(e); return toast("儲存失敗：" + (e.code || "")); }
   view = "list"; draft = null; dirty = false; toast(old ? "已儲存" : "已建立考卷（還沒開放作答）"); go(id);
 }
-function go(id) { if (id !== qid) { qid = id; taking = null; practice = null; key = null; subs = {}; mySub = undefined; history.pushState(null, "", "?team=" + encodeURIComponent(tid) + (id ? "&q=" + encodeURIComponent(id) : "")); watchQuiz(); } view = "list"; render(); scrollTo(0, 0); }
+function go(id) { if (id !== qid) { qid = id; taking = null; practice = null; key = null; subs = {}; mySub = undefined; boardDoc = null; history.pushState(null, "", "?team=" + encodeURIComponent(tid) + (id ? "&q=" + encodeURIComponent(id) : "")); watchQuiz(); } view = "list"; render(); scrollTo(0, 0); }
 async function startTake(q, resume) {
   if (!resume) { try { await setDoc(doc(db, "statics", tid, "quizzes", q.id, "subs", me.uid), { startedAt: Date.now(), state: "started" }); } catch (e) { console.error(e); return toast("無法開始：" + (e.code || "")); } }
   let saved = {}; try { saved = JSON.parse(sessionStorage.getItem("quiz:" + q.id) || "{}"); } catch (e) { }
@@ -324,7 +378,9 @@ async function onClick(e) {
   if (a === "practiceEnd") { practice = null; return render(); }
   if (!canEdit(q)) return;
   if (a === "open") { await updateDoc(doc(db, "statics", tid, "quizzes", q.id), { open: !q.open, updatedAt: Date.now(), updatedBy: me.uid }); return toast(q.open ? "已截止作答" : "已開放作答"); }
-  if (a === "reveal") { if (!q.revealed && !armedTwice("rv", b, "再按一次，公布給所有人")) return; await updateDoc(doc(db, "statics", tid, "quizzes", q.id), { revealed: !q.revealed, updatedAt: Date.now(), updatedBy: me.uid }); return toast(q.revealed ? "已取消公布" : "已公布解答與排行榜"); }
+  if (a === "reveal") { if (!q.revealed && !armedTwice("rv", b, "再按一次，公布給所有人")) return;
+    if (!q.revealed && key) { try { await setDoc(doc(db, "statics", tid, "quizzes", q.id, "board", "b"), { rows: boardRows(q), at: Date.now() }); } catch (e) { console.error(e); return toast("排行榜寫入失敗：" + (e.code || "")); } }
+    await updateDoc(doc(db, "statics", tid, "quizzes", q.id), { revealed: !q.revealed, updatedAt: Date.now(), updatedBy: me.uid }); return toast(q.revealed ? "已取消公布" : "已公布解答與排行榜"); }
   if (a === "del") {
     if (!armedTwice("del", b, "再按一次，連作答紀錄一起刪除")) return;
     const bt = writeBatch(db); Object.keys(subs).forEach(u => bt.delete(doc(db, "statics", tid, "quizzes", q.id, "subs", u))); bt.delete(doc(db, "statics", tid, "quizzes", q.id, "key", "k")); bt.delete(doc(db, "statics", tid, "quizzes", q.id));
@@ -354,21 +410,21 @@ function watchQuiz() {
   qUnsub.forEach(f => f()); qUnsub = [];
   const q = curQ(); if (!qid || !q || !me) return;
   const ed = canEdit(q);
-  if (ed || q.revealed) {
-    qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "key", "k"), s => { key = s.exists() ? s.data() : { a: {}, e: {} }; render(); }, e => console.warn("key", e.code)));
-    qUnsub.push(onSnapshot(collection(db, "statics", tid, "quizzes", qid, "subs"), s => { subs = {}; s.forEach(d => { subs[d.id] = d.data(); }); mySub = subs[me.uid] || null; render(); }, e => console.warn("subs", e.code)));
-  } else {
-    key = null; subs = {};
-    qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "subs", me.uid), s => { mySub = s.exists() ? s.data() : null; render(); }, e => { console.warn("mysub", e.code); mySub = null; render(); }));
-  }
-  qUnsub.mode = (ed || q.revealed) ? "all" : "mine";
+  const rv = !!q.revealed; subsReady = false;
+  if (ed || rv) qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "key", "k"), s => { key = s.exists() ? s.data() : { a: {}, e: {} }; render(); syncBoard(curQ()); }, e => console.warn("key", e.code)));
+  else key = null;
+  if (rv || ed) qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "board", "b"), s => { boardDoc = s.exists() ? s.data() : null; render(); syncBoard(curQ()); }, e => console.warn("board", e.code)));
+  else boardDoc = null;
+  if (ed) qUnsub.push(onSnapshot(collection(db, "statics", tid, "quizzes", qid, "subs"), s => { subs = {}; s.forEach(d => { subs[d.id] = d.data(); }); subsReady = true; mySub = subs[me.uid] || null; render(); syncBoard(curQ()); }, e => console.warn("subs", e.code)));
+  else { subs = {}; qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "subs", me.uid), s => { mySub = s.exists() ? s.data() : null; render(); }, e => { console.warn("mysub", e.code); mySub = null; render(); })); }
+  qUnsub.mode = (ed ? "ed" : "m") + (rv ? "r" : "");
 }
 let qSub = null;
 function subQuizzes() {
   if (qSub || !canView()) return;
   qSub = onSnapshot(collection(db, "statics", tid, "quizzes"), s => {
     quizzes = s.docs.map(d => ({ id: d.id, ...d.data() })); ready = true;
-    const q = curQ(), want = q ? ((canEdit(q) || q.revealed) ? "all" : "mine") : "";
+    const q = curQ(), want = q ? (canEdit(q) ? "ed" : "m") + (q.revealed ? "r" : "") : "";
     if (q && qUnsub.mode !== want) watchQuiz();
     if (view !== "edit") render();
   }, e => { console.error(e); ready = true; render(); });
