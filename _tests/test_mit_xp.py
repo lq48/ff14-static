@@ -92,7 +92,7 @@ async def m():
     for k in ["MT","ST","H1","H2","D1","D2","D3","D4"]:
       x,y=[float(v) for v in (await tok(k).get_attribute("data-pos")).split(",")];rs.append(round((x*x+y*y)**.5))
     ok(all(95<=r<=115 for r in rs),"雷 0:21：所有人回到內圈（不用再散開） "+str(rs))
-    ok(await p.locator("#dr .xm [stroke-dasharray]").count()==8,"場地標記是虛線框")
+    ok(await p.locator("#dr .xm text.gl").count()==8 and await p.locator("#dr .xm [stroke-dasharray]").count()==0,"場地標記只畫發光的字（沒有框）")
     ok(await p.locator("#dr .xe path").count()>=6,"王有身位圈（正面三角、兩側箭頭）")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # ---- 一般成員（不能編輯）、XSS、壞掉的資料 ----
