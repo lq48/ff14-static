@@ -34,7 +34,7 @@ async def m():
     await p.click('[data-a="edit"]');await p.wait_for_timeout(400)
     cb=p.locator('input[type=checkbox][data-bf="side"]')
     ok(await cb.count()==1 and await cb.is_checked(),"編輯：站位圖有「固定在右邊」勾選")
-    await cb.uncheck();n0=len(await p.evaluate("window.__writes"));await p.click('[data-a="save"]');await p.wait_for_timeout(900)
+    await cb.uncheck();n0=len(await p.evaluate("window.__writes"));await p.click('[data-a="done"]');await p.wait_for_timeout(900)
     ws=[w for w in (await p.evaluate("window.__writes"))[n0:] if w["path"].startswith("statics/s1/guides/")]
     xb=[x for x in ws[-1]["data"]["blocks"] if x["t"]=="xp"][0] if ws else {}
     ok(ws and "side" not in xb and await p.locator(".sg").count()==0,"取消後存檔：不再並排")

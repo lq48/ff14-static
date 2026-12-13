@@ -37,7 +37,7 @@ async def m():
     ok(await p.locator("figure.bimg.al-l").count()==1,"匯入檔可以指定圖片靠左")
     # 圖片位置：改成靠右
     await p.click('[data-a="edit"]');await p.wait_for_timeout(300)
-    await p.click('[data-a="bal"][data-v="r"]');await p.click('[data-a="save"]');await p.wait_for_timeout(800)
+    await p.click('[data-a="bal"][data-v="r"]');await p.click('[data-a="done"]');await p.wait_for_timeout(800)
     d2=[w for w in await p.evaluate("window.__writes") if w["path"].startswith("statics/s1/guides/")][-1]["data"]
     ok([x.get("al") for x in d2["blocks"] if x["t"]=="img"]==["r"],"編輯時可以選靠左／置中／靠右，存進文章")
     await p.wait_for_timeout(400)
@@ -52,7 +52,7 @@ async def m():
     await p.click('#modal [data-a="ipick"][data-k="H2"]');await p.wait_for_timeout(100)
     ok((await p.input_value(f'textarea[data-b="{pb}"]')).endswith("{{H2}}"),"插入成 {{H2}}")
     await p.keyboard.type("{{不存在}}<img src=x onerror=window.__x=1>")
-    await p.click('[data-a="save"]');await p.wait_for_timeout(800)
+    await p.click('[data-a="done"]');await p.wait_for_timeout(800)
     ok("{{不存在}}" in await p.inner_text("main") and await p.evaluate("window.__x") is None,"不認得的圖示名稱照原樣顯示、不會執行 HTML")
     # 壞檔案
     await p.click('[data-a="imp"]');await p.fill("#impt",'{"type":"mit-seed"}');await p.click('[data-a="impgo"]');await p.wait_for_timeout(300)
