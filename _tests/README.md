@@ -26,6 +26,7 @@ python _tests/run_all.py survey bis # 只跑檔名含 survey 或 bis 的
 | `test_coach.py` | 指導教官：不算正選人數、招募進度、裝備進度；陣容卡片標籤、成員管理勾選 |
 | `test_guide_edit3.py` | 攻略編輯：從中間插入區塊、閱讀時點鉛筆直接編輯那一段、編輯中點目錄跳段 |
 | `test_archive.py` | 畢業封存：大廳另列、團頁唯讀可看、不接受申請、招募頁顯示已畢業、總團長封存／取消 |
+| `test_quiz.py` | 隨堂測驗：出題、開放作答、只算第一次、公布後的成績／詳解／排行榜、再練一次 |
 | `test_core.py` | 建立請假、發起揪團、回覆、分享到 Discord（帶 idToken）、一般團員與總團長權限、各頁登出 |
 | `test_survey.py` | 出席調查：填寫與修改、送出回饋、團長未回覆名單、DC 提醒防重複、儲存失敗 |
 | `test_quick_event.py` | 出席調查結果頁：團長把最多人有空的時段直接登記成出團時間 |

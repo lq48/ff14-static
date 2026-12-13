@@ -208,6 +208,14 @@ service cloud.firestore {
     function guideCanEditOwn(tid) {
       return guideCanEditAll(tid) || (guideCanView(tid) && isActiveMember(tid) && guidePerm(tid) == 'own');
     }
+    // 考卷欄位
+    function quizValid(d) {
+      return d.keys().hasOnly(['title', 'intro', 'qs', 'open', 'revealed', 'by', 'order', 'createdAt', 'updatedAt', 'updatedBy'])
+        && d.title is string && d.title.size() <= 80
+        && d.intro is string && d.intro.size() <= 1000
+        && d.qs is list && d.qs.size() <= 50
+        && d.open is bool && d.revealed is bool;
+    }
     // 文章欄位：只允許這些；標題、區塊數有上限（區塊內容在網站顯示時一律當純文字處理）
     function guideValid(d) {
       return d.keys().hasOnly(['did', 'stage', 'title', 'order', 'blocks', 'by', 'createdAt', 'updatedAt', 'updatedBy'])
@@ -300,6 +308,42 @@ service cloud.firestore {
           && request.resource.data.by == resource.data.by
           && (guideCanEditAll(tid) || (guideCanEditOwn(tid) && resource.data.by == request.auth.uid));
         allow delete: if guideCanEditAll(tid);
+      }
+      // ===== 隨堂測驗：看得到、作答＝攻略的檢視權限；出題＝攻略的編輯權限 =====
+      //  解答（key）：出題者隨時可讀；其他人等「公布解答」(revealed) 後才可讀
+      //  作答（subs/{uid}）：開始時建立（只能建一次），交卷時改成 done（只能一次），時間和伺服器時間差 1 分鐘以內
+      match /quizzes/{qid} {
+        function quiz() { return get(/databases/$(database)/documents/statics/$(tid)/quizzes/$(qid)).data; }
+        function quizEditor() { return guideCanEditAll(tid) || (guideCanEditOwn(tid) && quiz().by == request.auth.uid); }
+        function nowish(t) { return t is int && t > request.time.toMillis() - 60000 && t < request.time.toMillis() + 60000; }
+        allow read: if guideCanView(tid);
+        allow create: if guideCanEditOwn(tid) && quizValid(request.resource.data)
+          && request.resource.data.by == request.auth.uid;
+        allow update: if quizValid(request.resource.data)
+          && request.resource.data.by == resource.data.by
+          && (guideCanEditAll(tid) || (guideCanEditOwn(tid) && resource.data.by == request.auth.uid));
+        allow delete: if guideCanEditAll(tid) || (guideCanEditOwn(tid) && resource.data.by == request.auth.uid);
+        match /key/{k} {
+          allow read: if quizEditor() || (guideCanView(tid) && quiz().get('revealed', false) == true);
+          allow write: if k == 'k' && quizEditor()
+            && (request.resource == null || request.resource.data.keys().hasOnly(['a', 'e']));
+        }
+        match /subs/{uid} {
+          allow read: if (signedIn() && request.auth.uid == uid) || quizEditor()
+            || (guideCanView(tid) && quiz().get('revealed', false) == true);
+          allow create: if signedIn() && request.auth.uid == uid && guideCanView(tid)
+            && quiz().get('open', false) == true
+            && request.resource.data.keys().hasOnly(['startedAt', 'state'])
+            && request.resource.data.state == 'started' && nowish(request.resource.data.startedAt);
+          allow update: if signedIn() && request.auth.uid == uid
+            && resource.data.state == 'started' && quiz().get('open', false) == true
+            && request.resource.data.keys().hasOnly(['startedAt', 'state', 'answers', 'submittedAt'])
+            && request.resource.data.startedAt == resource.data.startedAt
+            && request.resource.data.state == 'done'
+            && request.resource.data.answers is map && request.resource.data.answers.size() <= 100
+            && nowish(request.resource.data.submittedAt);
+          allow delete: if quizEditor();
+        }
       }
       match /guideImgs/{id} {
         allow read: if guideCanView(tid);
