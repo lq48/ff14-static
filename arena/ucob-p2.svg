@@ -1,5 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
-<!-- 絕巴哈姆特（The Unending Coil of Bahamut Ultimate）P2 地板，依遊戲截圖想像的俯視簡化圖。光之戰士飛地，MIT。 -->
-<defs><radialGradient id="shade"><stop offset="0" stop-color="#6a4038" stop-opacity=".55"/><stop offset=".75" stop-color="#4d2f2a" stop-opacity="0"/><stop offset="1" stop-color="#2a1715" stop-opacity=".6"/></radialGradient></defs>
-<g><circle cx="300" cy="300" r="300" fill="#4d2f2a"/><circle cx="300" cy="300" r="300" fill="url(#shade)"/><circle cx="300" cy="300" r="236" fill="none" stroke="#3b2320" stroke-width="3" stroke-opacity=".7"/><circle cx="300" cy="300" r="168" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".7"/><circle cx="300" cy="300" r="96" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".7"/><polyline points="295.6,181.0 282.5,143.5 288.3,106.3 292.1,77.2" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="339.7,169.9 336.7,139.0 369.1,112.4 356.3,77.1" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="421.1,185.2 445.6,156.9 465.7,115.9 502.6,93.3" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="404.5,247.3 437.4,239.9 462.7,220.8 493.4,197.0" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="413.8,301.1 442.6,294.1 481.6,299.5 514.6,305.4" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="418.7,347.8 454.2,368.4 485.1,377.4 513.6,402.7" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="385.6,394.2 423.1,418.6 431.3,458.3 459.1,474.5" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="370.5,432.5 387.3,469.1 415.8,501.4 423.6,541.7" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="297.7,437.4 283.2,478.0 290.3,514.2 287.4,543.0" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="230.3,454.6 220.7,495.2 192.8,520.2 189.4,549.9" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="223.2,388.3 199.2,405.5 190.4,437.8 152.0,449.4" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="178.6,363.3 140.9,369.8 103.6,387.0 82.4,417.5" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="137.0,304.8 94.5,318.7 63.5,318.1 31.2,308.7" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="184.7,249.7 158.1,240.5 128.8,222.9 91.5,200.7" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="196.4,195.7 159.1,178.7 147.2,130.4 119.7,98.6" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><polyline points="246.0,177.4 237.5,148.8 209.2,130.1 197.8,100.8" fill="none" stroke="#3b2320" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"/><circle cx="300" cy="300" r="291" fill="none" stroke="#6d4fb8" stroke-width="12" stroke-opacity=".85"/><circle cx="300" cy="300" r="283" fill="none" stroke="#b79cf2" stroke-width="2" stroke-opacity=".7"/><circle cx="300" cy="300" r="297" fill="none" stroke="#d9c8ff" stroke-width="1.5" stroke-opacity=".5"/></g>
+<!-- 絕巴哈姆特（The Unending Coil of Bahamut Ultimate）P2 地板，自己畫的簡化圖。光之戰士飛地，MIT。 -->
+<defs>
+<filter id="rock" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="4" seed="11" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 .13  0 0 0 0 .12  0 0 0 0 .11  0 0 0 -1.1 .75"/>
+</filter>
+<filter id="grit" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/>
+<feColorMatrix in="n" type="matrix" values="0 0 0 0 .62  0 0 0 0 .58  0 0 0 0 .52  0 0 0 3 -1.75"/>
+</filter>
+<radialGradient id="shade"><stop offset="0" stop-color="#4a443c" stop-opacity=".55"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+<clipPath id="c"><circle cx="300" cy="300" r="300"/></clipPath>
+</defs>
+<g clip-path="url(#c)">
+<rect width="600" height="600" fill="#2e2b27"/>
+<rect width="600" height="600" filter="url(#rock)"/>
+<rect width="600" height="600" filter="url(#grit)" opacity=".55"/>
+<rect width="600" height="600" fill="url(#shade)"/>
+</g>
+<circle cx="300" cy="300" r="298" fill="none" stroke="#1c1a17" stroke-width="4" stroke-opacity=".8"/>
 </svg>

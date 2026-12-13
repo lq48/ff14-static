@@ -138,9 +138,10 @@ function arrowSVG(o, mine) {
     `<path d="M${ex.toFixed(1)} ${ey.toFixed(1)}L${(bx + px * hd * .62).toFixed(1)} ${(by + py * hd * .62).toFixed(1)}L${(bx - px * hd * .62).toFixed(1)} ${(by - py * hd * .62).toFixed(1)}Z" fill="${c}" stroke="#0d1220" stroke-width="1.5" stroke-linejoin="round"/></g>`;
 }
 function markerSVG(o) {
-  const x = num(o.x), y = -num(o.y), n = String(o.name || "").trim().slice(0, 2), c = col(o.color, MARK_COLOR[n] || "#cccccc"), s = 34, sq = o.shape === "square";
-  return `<g class="xm" data-oid="${esc(o.id)}" transform="translate(${x} ${y})">` + (sq ? `<rect x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}" rx="4" fill="${c}" fill-opacity=".1" stroke="${c}" stroke-width="2" stroke-dasharray="5 3.5"/>` : `<circle r="${s / 2}" fill="${c}" fill-opacity=".1" stroke="${c}" stroke-width="2" stroke-dasharray="5 3.5"/>`) +
-    `<text y="7.5" fill="${c}">${esc(n)}</text></g>`;
+  /* 場標：只畫發光的字（A～D、1～4），不畫底框，畫面比較乾淨；透明圓只用來讓編輯時好抓 */
+  const x = num(o.x), y = -num(o.y), n = String(o.name || "").trim().slice(0, 2), c = col(o.color, MARK_COLOR[n] || "#cccccc");
+  return `<g class="xm" data-oid="${esc(o.id)}" transform="translate(${x} ${y})" style="color:${c}"><circle r="17" fill="transparent"/>` +
+    `<text class="gl" y="9">${esc(n)}</text><text y="9">${esc(n)}</text></g>`;
 }
 /* 王：中間是王的圖示，外圈是「身位圈」——
    有面向（ring 不是 omni）：正前方三角形、左右兩側雙箭頭、背後留缺口，一眼看出正面／側面／背面 */
@@ -277,7 +278,7 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-me input{width:18px;height:18px;accent-color:#c9a400;margin:0}
 .xpv-stage{position:relative;border-radius:14px;overflow:hidden;background:#2a2a2a;aspect-ratio:1;touch-action:pan-y}
 .xpv-stage svg{display:block;width:100%;height:100%}
-.xpv .xm text{font:900 20px system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0d1220;stroke-width:3px}
+.xpv .xm text{font:600 26px system-ui,sans-serif;text-anchor:middle;fill:currentColor;stroke:#fff;stroke-width:.8px;stroke-opacity:.7}.xpv .xm text.gl{fill:none;stroke:currentColor;stroke-width:6px;stroke-opacity:.5;filter:blur(2.5px)}.xpv .xm{filter:drop-shadow(0 0 3px currentColor)}
 .xpv .xx{font-weight:800;font-family:system-ui,sans-serif;paint-order:stroke;stroke:#0d1220;stroke-width:4px}
 .xpv .xpt{font:900 16px system-ui,sans-serif;fill:#fff;text-anchor:middle;letter-spacing:.02em}
 .xpv .tok{transition:opacity .3s}
