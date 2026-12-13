@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="skin.js?v=3"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>隨堂測驗｜光之戰士．飛地</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23DD7655%27/%3E%3Cg transform=%27translate(4 4)%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.1%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M21 12l-9-9-9 9h2v7a2 2 0 0 0 2 2h6%27/%3E%3Cpath d=%27M9 21v-6a2 2 0 0 1 2-2h2%27/%3E%3Cpath d=%27M18 22l3.35-3.284a2.143 2.143 0 0 0 .005-3.071 2.242 2.242 0 0 0-3.129-.006l-.224.22-.223-.22a2.242 2.242 0 0 0-3.128-.006 2.143 2.143 0 0 0-.006 3.071L18 22z%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#E8ECF3; --surface:#F7F9FC; --ink:#1B2232; --muted:#5A6377; --line:#C9D1DE;
+  --accent:#2F63C9; --accent-ink:#FFFFFF; --gold:#B8860B; --danger:#C23A4F;
+  --tank:#2F63C9; --heal:#2E8B57; --dps:#C0392B; --raid:#7A45C2;
+  --surface2:#EDF1F7; --headbg:#E1E4EA; --warnbg:#FFE7CF; --warn:#A9520A;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111622; --surface:#192031; --ink:#E5E9F2; --muted:#97A0B3; --line:#2C3549;
+    --accent:#6E9BFF; --accent-ink:#0D1320; --gold:#E9BE4B; --danger:#FF7D8F;
+    --tank:#7FA6FF; --heal:#5FCB8E; --dps:#FF8A7A; --raid:#C3A0FF;
+    --surface2:#202940; --headbg:#262C38; --warnbg:#4A3118; --warn:#F2A65A;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111622; --surface:#192031; --ink:#E5E9F2; --muted:#97A0B3; --line:#2C3549;
+  --accent:#6E9BFF; --accent-ink:#0D1320; --gold:#E9BE4B; --danger:#FF7D8F;
+  --tank:#7FA6FF; --heal:#5FCB8E; --dps:#FF8A7A; --raid:#C3A0FF;
+  --surface2:#202940; --headbg:#262C38; --warnbg:#4A3118; --warn:#F2A65A;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+main{max-width:860px;margin:0 auto;padding:18px 16px 80px}
+.back{font-size:13px;color:var(--muted);text-decoration:none}.back:hover{color:var(--accent)}
+h1{font-family:"Noto Serif TC",serif;font-weight:900;font-size:26px;margin:4px 0 2px}
+h2{font-family:"Noto Serif TC",serif;font-size:19px;margin:0 0 10px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;min-height:40px;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.danger{color:var(--danger)}.btn:disabled{opacity:.5;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.f{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;width:100%}
+textarea.f{min-height:70px;resize:vertical;line-height:1.6}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.qlist{display:grid;gap:10px}
+.qcard{display:grid;gap:4px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit}
+.qcard:hover{border-color:var(--accent)}
+.qcard b{font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.tag.on{border-color:var(--heal);color:var(--heal)}.tag.rv{border-color:var(--gold);color:var(--gold)}.tag.me{border-color:var(--accent);color:var(--accent)}
+.intro{white-space:pre-wrap;margin:0 0 14px}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.q .qn{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em}
+.q .qt{white-space:pre-wrap;margin:2px 0 10px;font-weight:600}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:0 0 6px;cursor:pointer;background:var(--surface2)}
+.opt input{margin:4px 0 0;flex:none;width:18px;height:18px}
+.opt .ol{font-weight:800;flex:none}
+.opt.ok{border-color:var(--heal);background:color-mix(in srgb,var(--heal) 14%,var(--surface))}
+.opt.ng{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}
+.opt.ro{cursor:default}
+.mark{font-size:12px;font-weight:800;margin-left:auto;flex:none}
+.exp{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface2);white-space:pre-wrap;font-size:14px}
+.score{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+.score .big{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+.timer{position:sticky;top:var(--sb-h,0px);z-index:3;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 12px;display:flex;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+.timer .sp{flex:1}
+table.lb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.lb th,table.lb td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+table.lb th{font-size:12px;color:var(--muted)}
+table.lb td.n{text-align:right;white-space:nowrap}
+table.lb tr.me td{background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:700}
+.who{display:flex;align-items:center;gap:8px}.who img{width:26px;height:26px;border-radius:50%}
+.rk{font-weight:900;width:2.2em}
+.ed .qe{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px;background:var(--surface)}
+.ed .qh{display:flex;gap:6px;align-items:center;margin:0 0 6px}.ed .qh b{flex:1}
+.ed .orow{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.ed .orow input[type=radio]{width:20px;height:20px;flex:none}
+.ed label.l{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 4px}
+.ib{width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;z-index:50;font-size:14px}
+footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
+</style>
+<link rel="stylesheet" href="cozy.css?v=26">
+</head>
+<body>
+<header class="sitebar" id="sitebar"></header>
+<main id="app"><div class="empty">載入中…</div></main>
+<script type="module">
+import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
+import { mountNav } from "./nav.js?v=12";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const fb = initializeApp(FIREBASE_CONFIG), auth = getAuth(fb), db = getFirestore(fb);
+mountNav({ page: "team", auth, bottom: false });
+
+/* ===== 隨堂測驗（每個固定團各自的考卷）=====
+   statics/{tid}/quizzes/{qid}        = {title, intro, qs:[{id, q, o:[選項…]}], open, revealed, by, order, createdAt, updatedAt, updatedBy}
+   statics/{tid}/quizzes/{qid}/key/k  = {a:{題 id: 正解序號}, e:{題 id: 詳解}}   ← 出題者隨時看得到；其他人要等「公布解答」
+   statics/{tid}/quizzes/{qid}/subs/{uid} = {startedAt, state:"started"|"done", answers:{題 id: 序號}, submittedAt}
+   - 看得到、可以作答：和攻略一樣（guideCanView）；出題、改題、公布：和攻略的編輯權限一樣
+   - 每人只算第一次：開始作答時建立 subs/{uid}，交卷後不能改；公布解答後可以「再練一次」（只在自己畫面上算分，不存）
+   - 成績在公布解答後才算（用 key 對 answers），同分用時短的在前 */
+const qs = new URLSearchParams(location.search);
+const tid = qs.get("team") || "";
+let qid = qs.get("q") || "";
+let me = null, isOwner = false, st = null, members = {}, users = {}, quizzes = [], ready = false, key = null, subs = {}, mySub = undefined;
+let view = "list", draft = null, dirty = false, taking = null, practice = null, toastT = null, armed = {}, tick = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const rid = () => Math.random().toString(36).slice(2, 9);
+const L = "ABCDEFGH";
+const rich = s => esc(s).replace(/\*\*([^*\n]{1,200})\*\*/g, "<b>$1</b>");
+const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const nameOf = u => u ? (u.nick || u.dcName || "未命名") : "未知成員";
+function avatarUrl(u) { if (!u || !u.dc) return "https://cdn.discordapp.com/embed/avatars/0.png"; if (u.avatar) return "https://cdn.discordapp.com/avatars/" + u.dc + "/" + u.avatar + ".png?size=64"; let i = 0; try { i = Number((BigInt(u.dc) >> 22n) % 6n); } catch (_) { } return "https://cdn.discordapp.com/embed/avatars/" + i + ".png"; }
+function toast(m) { let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); } el.textContent = m; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
+function armedTwice(k, btn, label) { if (armed[k] && Date.now() - armed[k] < 4000) { delete armed[k]; return true; } armed[k] = Date.now(); const t = btn.textContent; btn.textContent = label; setTimeout(() => { if (btn.isConnected) btn.textContent = t; }, 4000); return false; }
+async function loadUser(u) { if (!u || users[u]) return; users[u] = {}; try { const s = await getDoc(doc(db, "users", u)); if (s.exists()) { users[u] = s.data(); render(); } } catch (e) { } }
+
+/* ===== 權限（和 firestore.rules、攻略頁一致）===== */
+const isLeader = () => !!(me && st && (st.leaders || {})[me.uid]);
+const myMem = () => (me && members[me.uid]) || null;
+const active = () => { const m = myMem(); return !!(m && m.status === "active"); };
+const myPerm = () => ((myMem() || {}).perms || {}).guide || "none";
+function canView() {
+  if (!tid || !me) return false;
+  if (isOwner || isLeader()) return true;
+  if (!active()) return false;
+  const s = ((st && st.modules) || {}).guide || "owner";
+  return s === "all" || (s === "selected" && myPerm() !== "none");
+}
+const canAll = () => isOwner || isLeader() || (active() && canView() && myPerm() === "all");
+const canOwn = () => canAll() || (active() && canView() && myPerm() === "own");
+const canEdit = q => !!q && (canAll() || (canOwn() && q.by === me.uid));
+const curQ = () => quizzes.find(q => q.id === qid) || null;
+
+/* ===== 成績 ===== */
+function scoreOf(q, ans) { if (!key || !ans) return 0; return (q.qs || []).filter(x => key.a && key.a[x.id] != null && ans[x.id] === key.a[x.id]).length; }
+function board(q) {
+  return Object.entries(subs).filter(([, s]) => s.state === "done").map(([u, s]) => ({ u, sc: scoreOf(q, s.answers), ms: (s.submittedAt || 0) - (s.startedAt || 0), at: s.submittedAt || 0 }))
+    .sort((a, b) => b.sc - a.sc || a.ms - b.ms || a.at - b.at);
+}
+
+/* ===== 畫面 ===== */
+function render() {
+  const app = $("#app");
+  if (!me) return app.innerHTML = '<div class="empty">請先登入。</div>';
+  if (!tid) return app.innerHTML = '<div class="empty">找不到固定團。</div>';
+  if (!st) return app.innerHTML = '<div class="empty">載入中…</div>';
+  if (!canView()) return app.innerHTML = '<a class="back" href="index.html?team=' + encodeURIComponent(tid) + '">← 回 ' + esc(st.name || "固定團") + '</a><div class="empty">隨堂測驗跟著「攻略法整理」的開放設定，你目前看不到。</div>';
+  const sy = scrollY;
+  app.innerHTML = view === "edit" ? editHTML() : qid && curQ() ? quizHTML(curQ()) : listHTML();
+  if (view !== "take") scrollTo(0, sy);
+}
+const backTeam = () => '<a class="back" href="index.html?team=' + encodeURIComponent(tid) + '">← 回 ' + esc(st.name || "固定團") + '</a>';
+function listHTML() {
+  const L2 = quizzes.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return backTeam() + '<h1>隨堂測驗</h1><p class="sub">測試大家對攻略的理解。每人只算第一次作答；團長公布解答後就能看到成績、詳解和排行榜。</p>' +
+    (canOwn() ? '<div class="btns"><button class="btn primary" data-a="new">＋ 新增考卷</button></div>' : '') +
+    (!ready ? '<div class="empty">載入中…</div>' : !L2.length ? '<div class="empty">還沒有考卷。</div>' :
+      '<div class="qlist">' + L2.map(q => '<a class="qcard" href="?team=' + encodeURIComponent(tid) + '&q=' + encodeURIComponent(q.id) + '" data-q="' + esc(q.id) + '"><b>' + esc(q.title || "未命名考卷") + '</b><span class="tags"><span class="tag">' + (q.qs || []).length + ' 題</span>' +
+        (q.open ? '<span class="tag on">作答中</span>' : '<span class="tag">已截止</span>') + (q.revealed ? '<span class="tag rv">已公布解答</span>' : '') + '</span></a>').join("") + '</div>');
+}
+function edBar(q) {
+  if (!canEdit(q)) return "";
+  return '<div class="btns"><button class="btn" data-a="edit">編輯題目</button>' +
+    '<button class="btn" data-a="open">' + (q.open ? "截止作答" : "開放作答") + '</button>' +
+    '<button class="btn" data-a="reveal">' + (q.revealed ? "取消公布解答" : "公布解答") + '</button>' +
+    '<button class="btn danger" data-a="del">刪除考卷</button></div>';
+}
+function quizHTML(q) {
+  const n = (q.qs || []).length, ed = canEdit(q);
+  let h = '<a class="back" href="?team=' + encodeURIComponent(tid) + '" data-a="list">← 隨堂測驗</a><h1>' + esc(q.title || "未命名考卷") + '</h1>' +
+    '<p class="sub">' + n + ' 題・' + (q.open ? "作答中" : "已截止") + (q.revealed ? "・已公布解答" : "・解答尚未公布") + '</p>' + edBar(q) +
+    (q.intro ? '<p class="intro">' + rich(q.intro) + '</p>' : '');
+  if (taking) return h + takeHTML(q);
+  if (practice) return h + practiceHTML(q);
+  if (mySub === undefined) return h + '<div class="empty">載入中…</div>';
+  const done = mySub && mySub.state === "done";
+  if (!mySub) h += q.open ? '<div class="panel"><p style="margin:0 0 10px">準備好就開始，交卷後不能修改，只算第一次。</p><button class="btn primary" data-a="start">開始作答</button></div>' : '<div class="panel"><p class="hint">作答已截止。</p></div>';
+  else if (!done) h += q.open ? '<div class="panel"><p style="margin:0 0 10px">你已經開始作答但還沒交卷。</p><button class="btn primary" data-a="resume">繼續作答</button></div>' : '<div class="panel"><p class="hint">作答已截止，這次沒有交卷。</p></div>';
+  else if (!q.revealed || !key) h += '<div class="panel"><b>已交卷</b>（用時 ' + mmss(mySub.submittedAt - mySub.startedAt) + '）<p class="hint" style="margin-top:6px">等團長公布解答後，就能看到成績、詳解和排行榜。</p></div>';
+  if (done && q.revealed && key) {
+    const sc = scoreOf(q, mySub.answers);
+    h += '<div class="panel score"><span class="big">' + sc + ' / ' + n + '</span><span>用時 ' + mmss(mySub.submittedAt - mySub.startedAt) + '</span>' + (q.revealed ? '<button class="btn" data-a="practice">再練一次（不計分）</button>' : '') + '</div>';
+    h += reviewHTML(q, mySub.answers);
+  } else if (ed && key) {
+    h += '<details class="panel"><summary><b>解答與詳解（出題者可見）</b></summary><div style="margin-top:12px">' + reviewHTML(q, null) + '</div></details>';
+  }
+  if ((q.revealed || ed) && key) h += boardHTML(q, !q.revealed);
+  else if (q.revealed && !key) h += '<div class="empty">讀取解答中…</div>';
+  return h + '<footer class="cr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.</footer>';
+}
+function optsHTML(x, sel, name, ro, ans) {
+  return (x.o || []).map((o, i) => {
+    const ok = ans != null && i === ans, ng = ans != null && sel === i && i !== ans;
+    return '<label class="opt' + (ok ? " ok" : "") + (ng ? " ng" : "") + (ro ? " ro" : "") + '"><input type="radio" name="' + name + '" value="' + i + '"' + (sel === i ? " checked" : "") + (ro ? " disabled" : ' data-pick="' + esc(x.id) + '"') + '><span class="ol">(' + L[i] + ')</span><span>' + rich(o) + '</span>' +
+      (ok ? '<span class="mark" style="color:var(--heal)">正解</span>' : ng ? '<span class="mark" style="color:var(--danger)">你的答案</span>' : "") + '</label>';
+  }).join("");
+}
+function takeHTML(q) {
+  const n = (q.qs || []).length, got = Object.keys(taking.answers).length;
+  return '<div class="timer" aria-live="off"><span>已作答 <b>' + got + '</b> / ' + n + '</span><span class="sp"></span><span>用時 <b id="tm">' + mmss(Date.now() - taking.startedAt) + '</b></span></div>' +
+    (q.qs || []).map((x, i) => '<div class="q"><div class="qn">第 ' + (i + 1) + ' 題</div><div class="qt">' + rich(x.q) + '</div>' + optsHTML(x, taking.answers[x.id], "t" + x.id, false, null) + '</div>').join("") +
+    '<div class="btns"><button class="btn primary" data-a="submit">交卷</button></div>';
+}
+function practiceHTML(q) {
+  const n = (q.qs || []).length;
+  let h = '<div class="panel"><b>練習模式</b>：不計分、不存檔。<button class="btn" data-a="practiceEnd" style="margin-left:8px">結束練習</button></div>';
+  if (practice.done) h += '<div class="panel score"><span class="big">' + scoreOf(q, practice.answers) + ' / ' + n + '</span><button class="btn" data-a="practice">再練一次</button></div>' + reviewHTML(q, practice.answers);
+  else h += (q.qs || []).map((x, i) => '<div class="q"><div class="qn">第 ' + (i + 1) + ' 題</div><div class="qt">' + rich(x.q) + '</div>' + optsHTML(x, practice.answers[x.id], "p" + x.id, false, null) + '</div>').join("") + '<div class="btns"><button class="btn primary" data-a="practiceDone">對答案</button></div>';
+  return h;
+}
+function reviewHTML(q, ans) {
+  return (q.qs || []).map((x, i) => {
+    const a = key.a ? key.a[x.id] : null, mine = ans ? ans[x.id] : null, right = ans ? mine === a : null;
+    return '<div class="q"><div class="qn">第 ' + (i + 1) + ' 題' + (ans ? (right ? ' <span style="color:var(--heal)">✓ 答對</span>' : ' <span style="color:var(--danger)">✗ ' + (mine == null ? "沒作答" : "答錯") + '</span>') : '') + '</div><div class="qt">' + rich(x.q) + '</div>' +
+      optsHTML(x, mine, "r" + x.id, true, a) + (key.e && key.e[x.id] ? '<div class="exp"><b>詳解：</b>' + rich(key.e[x.id]) + '</div>' : '') + '</div>';
+  }).join("");
+}
+function boardHTML(q, preview) {
+  const B = board(q), n = (q.qs || []).length;
+  B.forEach(r => loadUser(r.u));
+  let rank = 0, prev = null;
+  return '<div class="panel"><h2>排行榜</h2>' + (preview ? '<p class="hint" style="margin:-4px 0 10px">解答公布前只有出題者看得到。</p>' : '') +
+    (!B.length ? '<p class="hint">還沒有人交卷。</p>' :
+      '<table class="lb"><thead><tr><th>名次</th><th>成員</th><th class="n">分數</th><th class="n">用時</th></tr></thead><tbody>' +
+      B.map((r, i) => { if (!prev || prev.sc !== r.sc || prev.ms !== r.ms) rank = i + 1; prev = r; const u = users[r.u];
+        return '<tr' + (r.u === me.uid ? ' class="me"' : '') + '><td class="rk">' + rank + '</td><td><span class="who"><img src="' + esc(avatarUrl(u)) + '" alt="" loading="lazy">' + esc(nameOf(u)) + '</span></td><td class="n">' + r.sc + ' / ' + n + '</td><td class="n">' + mmss(r.ms) + '</td></tr>'; }).join("") + '</tbody></table>') +
+    (canEdit(q) ? '<p class="hint" style="margin-top:8px">開始作答、還沒交卷：' + Object.values(subs).filter(s => s.state !== "done").length + ' 人</p>' : '') + '</div>';
+}
+function editHTML() {
+  const d = draft;
+  return '<a class="back" href="#" data-a="cancel">← 取消編輯</a><h1>' + (d.id ? "編輯考卷" : "新增考卷") + '</h1>' +
+    (d.hasSubs ? '<p class="sub" style="color:var(--warn)">已經有人作答。改題目或正解會影響已交卷的成績；新增或刪除題目也一樣。</p>' : '<p class="sub">每題 2～6 個選項，點選項左邊的圓圈設為正解。文字可以用 **粗體**。</p>') +
+    '<div class="ed"><label class="l" for="eT">標題</label><input class="f" id="eT" data-e="title" maxlength="80" value="' + esc(d.title) + '">' +
+    '<label class="l" for="eI">說明（可不填）</label><textarea class="f" id="eI" data-e="intro" maxlength="1000">' + esc(d.intro) + '</textarea>' +
+    d.qs.map((x, i) => '<div class="qe"><div class="qh"><b>第 ' + (i + 1) + ' 題</b><button class="ib" data-a="qup" data-i="' + i + '" aria-label="上移"' + (i ? "" : " disabled") + '>↑</button><button class="ib" data-a="qdn" data-i="' + i + '" aria-label="下移"' + (i < d.qs.length - 1 ? "" : " disabled") + '>↓</button><button class="ib" data-a="qdel" data-i="' + i + '" aria-label="刪除這題">✕</button></div>' +
+      '<textarea class="f" data-e="q" data-i="' + i + '" maxlength="1000" placeholder="題目" aria-label="第 ' + (i + 1) + ' 題題目">' + esc(x.q) + '</textarea>' +
+      '<label class="l">選項（點圓圈設為正解）</label>' + x.o.map((o, j) => '<div class="orow"><input type="radio" name="a' + i + '" data-e="a" data-i="' + i + '" data-j="' + j + '"' + (x.a === j ? " checked" : "") + ' aria-label="(' + L[j] + ') 設為正解"><b>(' + L[j] + ')</b><input class="f" data-e="o" data-i="' + i + '" data-j="' + j + '" maxlength="300" value="' + esc(o) + '">' + (x.o.length > 2 ? '<button class="ib" data-a="odel" data-i="' + i + '" data-j="' + j + '" aria-label="刪除選項">✕</button>' : '') + '</div>').join("") +
+      (x.o.length < 6 ? '<button class="btn" data-a="oadd" data-i="' + i + '">＋ 選項</button>' : '') +
+      '<label class="l">詳解（公布解答後顯示）</label><textarea class="f" data-e="e" data-i="' + i + '" maxlength="1500">' + esc(x.e) + '</textarea></div>').join("") +
+    '<div class="btns"><button class="btn" data-a="qadd">＋ 新增題目</button></div>' +
+    '<div class="btns"><button class="btn primary" data-a="save">儲存</button><button class="btn" data-a="cancel">取消</button></div></div>';
+}
+
+/* ===== 動作 ===== */
+function startEdit(q) {
+  if (q) draft = { id: q.id, title: q.title || "", intro: q.intro || "", qs: (q.qs || []).map(x => ({ id: x.id, q: x.q || "", o: (x.o || []).slice(), a: key && key.a ? key.a[x.id] : null, e: key && key.e ? key.e[x.id] || "" : "" })), hasSubs: Object.keys(subs).length > 0 };
+  else draft = { id: "", title: "", intro: "", qs: [{ id: rid(), q: "", o: ["", "", "", ""], a: null, e: "" }], hasSubs: false };
+  view = "edit"; dirty = false; render(); scrollTo(0, 0);
+}
+async function save() {
+  const d = draft, t = d.title.trim();
+  if (!t) return toast("請填標題");
+  if (!d.qs.length) return toast("至少要有一題");
+  for (let i = 0; i < d.qs.length; i++) { const x = d.qs[i]; if (!x.q.trim()) return toast("第 " + (i + 1) + " 題沒有題目"); if (x.o.some(o => !o.trim())) return toast("第 " + (i + 1) + " 題有空白選項"); if (x.a == null || x.a >= x.o.length) return toast("第 " + (i + 1) + " 題還沒設正解"); }
+  const id = d.id || doc(collection(db, "statics", tid, "quizzes")).id, old = curQ(), now = Date.now();
+  const body = { title: t, intro: d.intro.trim(), qs: d.qs.map(x => ({ id: x.id, q: x.q.trim(), o: x.o.map(o => o.trim()) })), open: old ? !!old.open : false, revealed: old ? !!old.revealed : false, by: old ? old.by : me.uid, order: old ? (old.order || 0) : now, createdAt: old ? (old.createdAt || now) : now, updatedAt: now, updatedBy: me.uid };
+  const k = { a: Object.fromEntries(d.qs.map(x => [x.id, x.a])), e: Object.fromEntries(d.qs.filter(x => x.e.trim()).map(x => [x.id, x.e.trim()])) };
+  try { await setDoc(doc(db, "statics", tid, "quizzes", id), body); await setDoc(doc(db, "statics", tid, "quizzes", id, "key", "k"), k); }
+  catch (e) { console.error(e); return toast("儲存失敗：" + (e.code || "")); }
+  view = "list"; draft = null; dirty = false; toast(old ? "已儲存" : "已建立考卷（還沒開放作答）"); go(id);
+}
+function go(id) { if (id !== qid) { qid = id; taking = null; practice = null; key = null; subs = {}; mySub = undefined; history.pushState(null, "", "?team=" + encodeURIComponent(tid) + (id ? "&q=" + encodeURIComponent(id) : "")); watchQuiz(); } view = "list"; render(); scrollTo(0, 0); }
+async function startTake(q, resume) {
+  if (!resume) { try { await setDoc(doc(db, "statics", tid, "quizzes", q.id, "subs", me.uid), { startedAt: Date.now(), state: "started" }); } catch (e) { console.error(e); return toast("無法開始：" + (e.code || "")); } }
+  let saved = {}; try { saved = JSON.parse(sessionStorage.getItem("quiz:" + q.id) || "{}"); } catch (e) { }
+  taking = { answers: saved, startedAt: resume && mySub ? mySub.startedAt : Date.now() };
+  clearInterval(tick); tick = setInterval(() => { const el = $("#tm"); if (el && taking) el.textContent = mmss(Date.now() - taking.startedAt); else if (!taking) clearInterval(tick); }, 1000);
+  render(); scrollTo(0, 0);
+}
+async function submit(q, btn) {
+  const n = (q.qs || []).length, got = Object.keys(taking.answers).length;
+  if (got < n && !armedTwice("sub", btn, "還有 " + (n - got) + " 題沒作答，再按一次交卷")) return;
+  btn.disabled = true;
+  try { await updateDoc(doc(db, "statics", tid, "quizzes", q.id, "subs", me.uid), { state: "done", answers: taking.answers, submittedAt: Date.now() }); }
+  catch (e) { console.error(e); btn.disabled = false; return toast("交卷失敗：" + (e.code || "")); }
+  try { sessionStorage.removeItem("quiz:" + q.id); } catch (e) { }
+  taking = null; clearInterval(tick); toast("已交卷"); render(); scrollTo(0, 0);
+}
+async function onClick(e) {
+  const card = e.target.closest("a.qcard"); if (card) { e.preventDefault(); return go(card.dataset.q); }
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, q = curQ();
+  if (b.tagName === "A") e.preventDefault();
+  if (a === "list") { if (taking) return toast("作答中：交卷後才能離開，或直接關掉頁面（下次可以繼續）"); return go(""); }
+  if (a === "new") return startEdit(null);
+  if (a === "edit" && q && canEdit(q)) return startEdit(q);
+  if (a === "cancel") { if (dirty && !armedTwice("cx", b, "再按一次，放棄修改")) return; view = "list"; draft = null; dirty = false; return render(); }
+  if (a === "save") return save();
+  if (view === "edit") {
+    const i = +b.dataset.i, d = draft;
+    if (a === "qadd") d.qs.push({ id: rid(), q: "", o: ["", "", "", ""], a: null, e: "" });
+    else if (a === "qdel") { if (!armedTwice("qd" + i, b, "再按")) return; d.qs.splice(i, 1); }
+    else if (a === "qup" && i > 0) [d.qs[i - 1], d.qs[i]] = [d.qs[i], d.qs[i - 1]];
+    else if (a === "qdn" && i < d.qs.length - 1) [d.qs[i + 1], d.qs[i]] = [d.qs[i], d.qs[i + 1]];
+    else if (a === "oadd") d.qs[i].o.push("");
+    else if (a === "odel") { const j = +b.dataset.j, x = d.qs[i]; x.o.splice(j, 1); if (x.a === j) x.a = null; else if (x.a > j) x.a--; }
+    dirty = true; return render();
+  }
+  if (!q) return;
+  if (a === "start") return startTake(q, false);
+  if (a === "resume") return startTake(q, true);
+  if (a === "submit") return submit(q, b);
+  if (a === "practice") { practice = { answers: {}, done: false }; render(); return scrollTo(0, 0); }
+  if (a === "practiceDone") { practice.done = true; render(); return scrollTo(0, 0); }
+  if (a === "practiceEnd") { practice = null; return render(); }
+  if (!canEdit(q)) return;
+  if (a === "open") { await updateDoc(doc(db, "statics", tid, "quizzes", q.id), { open: !q.open, updatedAt: Date.now(), updatedBy: me.uid }); return toast(q.open ? "已截止作答" : "已開放作答"); }
+  if (a === "reveal") { if (!q.revealed && !armedTwice("rv", b, "再按一次，公布給所有人")) return; await updateDoc(doc(db, "statics", tid, "quizzes", q.id), { revealed: !q.revealed, updatedAt: Date.now(), updatedBy: me.uid }); return toast(q.revealed ? "已取消公布" : "已公布解答與排行榜"); }
+  if (a === "del") {
+    if (!armedTwice("del", b, "再按一次，連作答紀錄一起刪除")) return;
+    const bt = writeBatch(db); Object.keys(subs).forEach(u => bt.delete(doc(db, "statics", tid, "quizzes", q.id, "subs", u))); bt.delete(doc(db, "statics", tid, "quizzes", q.id, "key", "k")); bt.delete(doc(db, "statics", tid, "quizzes", q.id));
+    try { await bt.commit(); } catch (e) { console.error(e); return toast("刪除失敗：" + (e.code || "")); }
+    toast("已刪除考卷"); return go("");
+  }
+}
+function onInput(e) {
+  const t = e.target;
+  if (t.dataset.pick) {
+    const box = taking || practice; if (!box) return;
+    box.answers[t.dataset.pick] = +t.value;
+    if (taking) { try { sessionStorage.setItem("quiz:" + qid, JSON.stringify(taking.answers)); } catch (_) { } const el = document.querySelector(".timer b"); if (el) el.textContent = Object.keys(taking.answers).length; }
+    return;
+  }
+  if (view !== "edit" || !t.dataset.e) return;
+  const d = draft, i = +t.dataset.i, j = +t.dataset.j;
+  if (t.dataset.e === "title") d.title = t.value; else if (t.dataset.e === "intro") d.intro = t.value;
+  else if (t.dataset.e === "q") d.qs[i].q = t.value; else if (t.dataset.e === "o") d.qs[i].o[j] = t.value;
+  else if (t.dataset.e === "a") d.qs[i].a = j; else if (t.dataset.e === "e") d.qs[i].e = t.value;
+  dirty = true;
+}
+
+/* ===== 資料 ===== */
+let qUnsub = [];
+function watchQuiz() {
+  qUnsub.forEach(f => f()); qUnsub = [];
+  const q = curQ(); if (!qid || !q || !me) return;
+  const ed = canEdit(q);
+  if (ed || q.revealed) {
+    qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "key", "k"), s => { key = s.exists() ? s.data() : { a: {}, e: {} }; render(); }, e => console.warn("key", e.code)));
+    qUnsub.push(onSnapshot(collection(db, "statics", tid, "quizzes", qid, "subs"), s => { subs = {}; s.forEach(d => { subs[d.id] = d.data(); }); mySub = subs[me.uid] || null; render(); }, e => console.warn("subs", e.code)));
+  } else {
+    key = null; subs = {};
+    qUnsub.push(onSnapshot(doc(db, "statics", tid, "quizzes", qid, "subs", me.uid), s => { mySub = s.exists() ? s.data() : null; render(); }, e => { console.warn("mysub", e.code); mySub = null; render(); }));
+  }
+  qUnsub.mode = (ed || q.revealed) ? "all" : "mine";
+}
+let qSub = null;
+function subQuizzes() {
+  if (qSub || !canView()) return;
+  qSub = onSnapshot(collection(db, "statics", tid, "quizzes"), s => {
+    quizzes = s.docs.map(d => ({ id: d.id, ...d.data() })); ready = true;
+    const q = curQ(), want = q ? ((canEdit(q) || q.revealed) ? "all" : "mine") : "";
+    if (q && qUnsub.mode !== want) watchQuiz();
+    if (view !== "edit") render();
+  }, e => { console.error(e); ready = true; render(); });
+}
+let started = false;
+function start() {
+  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固定團）" }; subQuizzes(); render(); }, e => console.error(e));
+  onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); subQuizzes(); render(); }, e => console.error(e));
+}
+document.getElementById("app").addEventListener("click", onClick);
+document.addEventListener("input", onInput);
+document.addEventListener("change", onInput);
+window.addEventListener("popstate", () => { const p = new URLSearchParams(location.search); qid = p.get("q") || ""; taking = null; practice = null; key = null; subs = {}; mySub = undefined; view = "list"; watchQuiz(); render(); });
+window.addEventListener("beforeunload", e => { if ((view === "edit" && dirty) || taking) { e.preventDefault(); e.returnValue = ""; } });
+onAuthStateChanged(auth, async u => {
+  if (!u) { me = null; render(); return; }
+  me = u; try { const tr = await u.getIdTokenResult(); isOwner = tr.claims.dc === OWNER_DISCORD_ID || (u.email === OWNER_EMAIL && u.emailVerified); } catch (e) { isOwner = false; }
+  if (!started && tid) { started = true; start(); }
+  render();
+});
+</script>
+</body>
+</html>

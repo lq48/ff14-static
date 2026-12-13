@@ -1902,6 +1902,7 @@ function modulesHTML(st){
       const lock=mgr&&s==="owner"?'<span class="tm-lock" title="目前只有團長看得到，可在管理固定團的「功能開放」調整">'+icon("lock",13)+'<span class="sr">只有團長可見</span></span>':'';
       const note=mgr&&s==="selected"?'<span class="tm-flag">指定成員</span>':'';
       return card("button",'data-mod="'+esc(x.k)+'"',u[1],u[2],esc(u[0])+lock+note+(wip?'<span class="tm-flag">建置中</span>':''),esc(u[3]),'',wip?' wip':'');}).join("")+
+    (canSee("guide")?card("a",'href="quiz.html?team='+encodeURIComponent(st.id)+'"',"note","sky","隨堂測驗","測試對攻略的理解、看排行榜",''):'')+
     '</div>'+(!mgr&&!vis.length?'<p class="muted small" style="margin:12px 0 0">更多功能準備中，敬請期待。</p>':'')+'</section>';
 }
 
