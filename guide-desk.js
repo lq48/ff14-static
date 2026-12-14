@@ -1,0 +1,323 @@
+// 閱讀進度、對照原文與草稿工具只存在瀏覽器。資料寫入沿用 guide.html 的權限檢查與儲存流程。
+import { openCopyDesk } from "./guide-copy.js?v=1";
+const one=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>[...p.querySelectorAll(s)];
+const nn=n=>String(n).padStart(2,"0");
+const isMap=b=>["xp","xpref"].includes(b.t);
+const hasStage=b=>isMap(b)||["fof","lc","burn","swap"].includes(b.t);
+const labels={h:"標題",p:"段落",ul:"條列",img:"圖片",video:"影片",xp:"站位圖",xpref:"減傷軸站位",fof:"罪壤斷連線",lc:"生命計數法",swap:"換組",burn:"燃燒擊"};
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+export const templates={note:"> 注意事項",paths:"- [情況 A] 處理方式\n- [情況 B] 處理方式",grid:"| 身分 | 處理方式 |\n| --- | --- |\n| 全員 | 集合 |"};
+export function prose(s,rich,esc) {
+  const lines=s.trim().split("\n"), cases=lines.map(l=>l.match(/^- \[([^\]]{1,80})\]\s+(.+)/));
+  if (lines.length>=2 && cases.every(Boolean)) return '<div class="g-paths">'+cases.map((m,i)=>`<div><button type="button" data-desk="path" aria-pressed="${!i}">${esc(m[1])}</button><div>${rich(m[2])}</div></div>`).join("")+'</div>';
+  if (lines.every(x=>x.startsWith("> "))) return '<div class="g-note">'+rich(lines.map(x=>x.slice(2)).join("\n"))+'</div>';
+  if (lines.length>=2 && lines.every(x=>/^\|.*\|$/.test(x)) && /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(lines[1])) {
+    return '<div class="g-grid"><table>'+lines.map((line,i)=>i===1?"":"<tr>"+line.slice(1,-1).split("|").map(c=>i?"<td>"+rich(c.trim())+"</td>":"<th>"+rich(c.trim())+"</th>").join("")+"</tr>").join("")+"</table></div>";
+  }
+  return '<p class="bp blk">'+rich(s)+'</p>';
+}
+export function cleanMarks(b) {
+  if (!Array.isArray(b.marks)) return {};
+  const marks=b.marks.slice(0,128).filter(x=>x && /^(MT|ST|H[1-3]|D[1-4])$/.test(x.role) && typeof x.label==="string" && x.label.trim() && Number.isInteger(x.step) && x.step>0 && x.step<=999)
+    .map(x=>({role:String(x.role),step:x.step,label:x.label.trim().slice(0,12),v:Number.isInteger(x.v)&&x.v>=0&&x.v<8?x.v:0}));
+  return marks.length?{marks}:{};
+}
+// 保留原文的順序，前置圖文成為導讀。沒有小標題的長串站位圖也能逐張導覽。
+function sections(bs) {
+  const out=[];
+  let part;
+  for (const b of bs) {
+    if (!part || b.t==="h" || (hasStage(b) && (part.map || !part.heading && part.items.length))) {
+      part={items:[],heading:b.t==="h",sub:!!b.sub,title:b.t==="h"?b.text:hasStage(b)?b.cap||labels[b.t]:"章節導讀",id:b.id};
+      out.push(part);
+    }
+    if(hasStage(b))part.map=b;
+    part.items.push(b);
+  }
+  for (let i=0;i<bs.length;i++) {
+    const b=bs[i];if(!isMap(b)||!b.side||!b.n)continue;
+    for(const s of out)if(!s.map && bs.slice(i+1,i+1+b.n).some(x=>x.id===s.id))s.map=b;
+  }
+  return out;
+}
+export function createDesk(api){
+  const {esc,ctx,touch,render,toast}=api;
+  let key="",preview=false,mode="full",index=0,parts=[],tab="outline",prevY=0,observer,chosen="",saved=null;
+  let closed=new Set(),role="",partyMode="auto",showMarks=true,navY=0,railY=0;
+  const button=(a,t,c="",more="")=>`<button type="button" class="gd ${c}" data-desk="${a}" ${more}>${t}</button>`;
+  const full=()=>{mode="full";index=0};
+  function beforeRender(){
+    const c=ctx();
+    observer?.disconnect();
+    scrollWatch?.disconnect();
+    navY=one(".toc")?.scrollTop||0;railY=one(".g-links")?.scrollTop||0;
+    if(key!==c.key||!c.g){key=c.key;full();preview=false;tab="outline";chosen="";closed.clear();saved=null;role="";navY=railY=0}
+    if(!c.editing){preview=false;saved=null;lastDraft=null}
+    if(!c.editing||!c.canWrite)one("dialog.g-dialog")?.close();
+  }
+  function install(){
+    const c=ctx(),art=one("#main .art");if(!art)return;
+    const edit=c.editing&&!preview,bs=c.editing?c.draft.blocks:api.cleanBlocks(c.g.blocks);
+    parts=sections(bs);
+    index=Math.min(index,Math.max(0,parts.length-1));
+    decorateNav();
+    const stage=c.stage||"攻略手冊";
+    const mark=`<div class="g-kicker">CHAPTER　${nn(1+c.list.findIndex(x=>x.id===c.g.id))}<i></i>${esc(stage)}</div>`;
+    if(edit)author(art,mark,bs,c);
+    else reader(art,mark,bs,c);
+    const links=one(".g-links");if(links)links.scrollTop=railY;
+    if(role)all(".g-role").forEach(s=>s.value=role);
+    if(!edit && (partyMode==="on" || bs.some(b=>b.marks?.length))){
+      const maps=bs.filter(isMap);
+      observer=new MutationObserver(changes=>{
+        if(changes.some(x=>x.type==="attributes"||x.target.matches(".xpv,.pty")))maps.forEach(b=>party(b,c));
+      });
+      all("[data-xp],[data-xpr]",art).forEach(x=>observer.observe(x,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-current"]}));
+    }
+  }
+  function decorateNav(){
+    const nav=one(".toc"),c=ctx();
+    if(!nav||!c.g||one(".g-mast",nav))return;
+    nav.insertAdjacentHTML("afterbegin",`<div class="g-mast"><small>光之戰士 · 飛地</small><strong>攻略目錄</strong><span>${nn(c.list.length)} 篇</span></div><input class="g-search" type="search" placeholder="搜尋章節或機制" aria-label="搜尋章節或機制">`);
+    one(".g-search").oninput=e=>{
+      const q=e.target.value.trim().toLowerCase();
+      all("a,h5",nav).forEach(x=>x.hidden=!!q&&!x.textContent.toLowerCase().includes(q));
+    };
+    nav.scrollTop=navY;
+  }
+  function reader(art,mark,bs,c){
+    const has=parts.some(x=>x.map),step=parts[index],show=!!step&&mode!=="full";
+    if(!show)mode="full";
+    const menu=button("full","全文",mode==="full"?"sel":"")+ (parts.length?button("study","逐步預習",mode==="study"?"sel":""):"")+(has?button("practice","站位演練",mode==="practice"?"sel":""):"");
+    art.insertAdjacentHTML("afterbegin",`<div class="g-head">${mark}<div class="g-tabs">${menu}</div></div>`);
+    if(preview)art.insertAdjacentHTML("afterbegin",`<div class="g-preview">團員預覽 · 尚未發布${button("back","返回編輯","solid")}</div>`);
+    if(!parts.length)return;
+    const shell=document.createElement("div");shell.className="g-shell"+(art.classList.contains("wide")?" g-wide":"");
+    art.before(shell);shell.append(art);
+    const opts=c.roles.map(x=>`<option>${x}</option>`).join("");
+    const picker=has?`<div class="g-picker"><label>視角 <select class="g-role" aria-label="站位視角"><option value="">依團隊設定</option><option value="all">全隊</option>${opts}</select></label>${button("party","小隊 · "+({auto:"自動",on:"顯示",off:"隱藏"}[partyMode]))}</div>`:"";
+    const links=parts.map((s,i)=>button("part",`<small>${nn(i+1)}</small><span>${esc(s.title||"未命名")}</span>${s.map?'<em>站位</em>':""}`,(s.sub?"sub ":"")+(show&&i===index?"active":""),`data-n="${i}"`)).join("");
+    const list=`<div class="g-links">${links}</div>`;
+    const rail=`<aside class="g-rail"><div class="g-rt">本篇預習 <small>${parts.length} 節</small></div>${list}${picker}${button("start","開始逐步預習　→","solid")}</aside>`;
+    art.insertAdjacentHTML("afterend",rail);
+    if(!show){
+      (one(".meta + .bl",art)||one(".meta",art)).insertAdjacentHTML("afterend",`<details class="g-compact"><summary>本篇預習 · ${parts.length} 節</summary>${list}${picker}</details>`);
+      const toPart=new Map(parts.flatMap((p,i)=>p.items.map(b=>[b.id,i])));
+      const vis=new Map();
+      const io=new IntersectionObserver(entries=>{
+        for(const e of entries)if(e.isIntersecting)vis.set(e.target,toPart.get(e.target.dataset.vb));else vis.delete(e.target);
+        if(!vis.size||mode!=="full"||!shell.isConnected)return;
+        index=Math.min(...vis.values());
+        all(".g-links [data-n]",shell).forEach(x=>x.classList.toggle("active",+x.dataset.n===index));
+      },{rootMargin:"0px 0px -55% 0px"});
+      all(".vb",art).forEach(el=>io.observe(el));scrollWatch?.disconnect();scrollWatch=io;
+      return;
+    }
+    shell.classList.add("g-study");
+    const entries=parts.map((s,i)=>`<option value="${i}" ${i===index?"selected":""}>${nn(i+1)}　${esc(s.title||"未命名")}${s.map?"　· 站位":""}</option>`).join("");
+    const practicing=mode==="practice",prev=practicing?parts.slice(0,index).some(p=>p.map):index>0;
+    const next=practicing?parts.slice(index+1).some(p=>p.map):index+1<parts.length;
+    const move=`<div class="g-move">${button("prev","‹ 上一節","",prev?"":"disabled")}<select aria-label="預習段落" class="g-jump">${entries}</select>${next?button("next","下一節 ›","solid"):button("full","回全文","solid")}</div>`;
+    const blocks=new Map(all(".vb",art).map(el=>[el.dataset.vb,el]));
+    const page=document.createElement("section");page.className="g-lesson";
+    page.innerHTML=`<div class="g-in">${move}<div class="g-count">${nn(index+1)} / ${nn(parts.length)}　${mode==="practice"?"站位演練":"逐步預習"}</div><div class="g-prose"></div></div>`;
+    const text=one(".g-prose",page);
+    if(!step.heading)text.innerHTML=`<h3>${esc(step.title)}</h3>`;
+    for (const b of step.items)if(b!==step.map&&blocks.has(b.id))text.append(blocks.get(b.id));
+    if(step.map&&blocks.has(step.map.id)){
+      const side=document.createElement("aside"); side.className="g-arena";
+      side.innerHTML=picker;side.append(blocks.get(step.map.id));page.append(side);
+      page.classList.add("with-map");
+      if(mode==="practice")page.classList.add("practice");
+    }
+    // 章節切換時只掛載當前段落，減少同時解碼的站位圖。
+    for(const n of [...art.children])if(!n.matches(".g-preview,.g-head,h2,.meta"))n.remove();
+    art.append(page);
+    if(!step.map)shell.classList.add("text-only");
+    else all(".g-rail",shell).forEach(x=>x.remove());
+  }
+  let scrollWatch,lastDraft;
+
+
+  function ranks(c){
+    const pref=read("guide-ranks:"+c.user,[]);
+    return Array.isArray(pref)&&pref.length===8&&c.roles.every(k=>pref.includes(k))?pref:c.roles.slice();
+  }
+  function party(b,c){
+    const el=one(`[data-xp="${b.id}"],[data-xpr="${b.id}"]`);
+    if(!el||!one(".pty",el))return;
+    const step=1+Number(one('[data-xi][aria-current="step"]',el)?.dataset.xi||0),v=c.xpState[b.id]?.v||0;
+    const marks=(b.marks||[]).filter(x=>x.step===step&&x.v===v);
+    const order=ranks(c),sig=JSON.stringify([step,v,marks,order,partyMode,showMarks]);
+    if(el._party===sig&&el._board===one(".pty",el))return;
+    el._party=sig;el._board=one(".pty",el);
+    const fig=el.closest("figure");if(!fig)return;
+    one(".g-party",fig)?.remove();
+    all(".g-tag",el).forEach(x=>x.remove());
+    let rows="";
+    order.forEach((r,i)=>{
+      const tags=marks.filter(x=>x.role===r);
+      rows+=`<div><b class="r-${r[0]}">${r}</b><span>${tags.map(x=>`<i>${esc(x.label)}</i>`).join("")}</span>${button("up","↑","",`aria-label="上移 ${r}" data-i="${i}" ${i?"":"disabled"}`)}${button("down","↓","",`aria-label="下移 ${r}" data-i="${i}" ${i===7?"disabled":""}`)}</div>`;
+      const token=one(`.tok[data-k="${r}"]`,el);
+      if(!token||!showMarks||!tags.length)return;
+      const tag=document.createElementNS("http://www.w3.org/2000/svg","text");
+      tag.setAttribute("class","g-tag");tag.setAttribute("x","15");tag.setAttribute("y","-18");
+      tag.textContent=tags.map(x=>x.label).join("  ");token.append(tag);
+    });
+    if(partyMode!=="off"&&(marks.length||partyMode==="on")){
+      fig.insertAdjacentHTML("afterbegin",`<div class="g-party"><header>小隊　${nn(step)}${button("tags",showMarks?"隱藏圖上狀態":"顯示圖上狀態")}</header>${rows}</div>`);
+    }
+  }
+  function author(art,mark,bs,c){
+    const shell=document.createElement("div");shell.className="g-shell g-author";
+    art.before(shell);shell.append(art);
+    const side=document.createElement("aside");side.className="g-rail";
+    shell.append(side);
+    one(".savebar",art).insertAdjacentHTML("beforeend",button("preview","團員預覽"));
+    one(".ed-top",art).insertAdjacentHTML("beforebegin",mark+`<div class="g-actions">${button("draft","＋ 帶入草稿")}${button("send","AI 潤稿")}${button("review","比對回稿")}${saved?button("undo","復原套用"):""}${button("tools","編輯工具","g-mob")}</div>`);
+    if(c.draft!==lastDraft){
+      closed=new Set(bs.filter(b=>isMap(b)||b.t==="img").map(b=>b.id));
+      lastDraft=c.draft;tab="outline";
+    }
+    const blocks=all(".eb",art);
+    blocks.forEach((row,i)=>{
+      const b=bs[i];if(!b)return;
+      one(".eb-h b",row).insertAdjacentHTML("beforebegin",`<small class="g-number">${nn(i+1)}</small>`);
+      if(isMap(b)){
+        one(".eb-h .sp",row).insertAdjacentHTML("afterend",button("status","小隊狀態"+(b.marks?.length?" · "+b.marks.length:""),"",`data-id="${b.id}"`));
+      }
+      let media=one(".bxp,[data-thumb]",row);
+      if(media){
+        if(media.hasAttribute("data-thumb")){
+          const holder=document.createElement("div");media.before(holder);holder.append(media);media=holder;
+        }
+        media.classList.add("g-media");
+        media.hidden=closed.has(b.id);
+        media.insertAdjacentHTML("beforebegin",button("fold",media.hidden?"展開"+labels[b.t]:"收起"+labels[b.t]));
+      }
+      const a=one("textarea",row);
+      if(a){const adjust=()=>{a.style.height="auto";a.style.height=Math.min(a.scrollHeight+6,650)+"px"};adjust();a.addEventListener("input",adjust)}
+    });
+    if(!bs.some(x=>x.id===chosen))chosen=bs[0]?.id;
+    side.innerHTML=`<div class="g-tabs">${["大綱","原文","設定"].map((t,i)=>button(["outline","source","settings"][i],t,tab===["outline","source","settings"][i]?"sel":"")).join("")}${button("hide","關閉","g-mob")}</div><div class="g-panel"></div>`;
+    const panel=one(".g-panel",side);
+    function paint(){
+      if(tab==="source"){
+        const k="guide-ref:"+key,old=read(k,{});
+        panel.innerHTML=`<h3>原文對照</h3><p class="hint">只存在這個瀏覽器，不會發布或附在潤稿檔。</p><label>參考網址<input class="f" aria-label="參考網址" value="${esc(old.url)}"></label><label>原文與個人筆記<textarea class="f" aria-label="原文與個人筆記">${esc(old.text)}</textarea></label><small></small>`;
+        panel.oninput=()=>{one("small",panel).textContent=write(k,{url:one("input",panel).value,text:one("textarea",panel).value})?"已存於本機":"瀏覽器無法儲存，離開前請複製備份"};
+      }else if(tab==="settings"){
+        panel.innerHTML=`<h3>段落設定</h3><p>${button("foldall","收合圖像")} ${button("openall","展開圖像")}</p><p>${button("current","預覽目前段落","solid")}</p><p class="hint">小標題會自動分成預習步驟。每張站位圖可在區塊上方設定小隊狀態。</p><p class="hint">用底部工具插入提醒、分支或表格。每行一個分支，方括號內寫條件。</p>`;
+      }else{
+        panel.innerHTML=`<div class="g-rt">本篇大綱 <small>${bs.length} 段</small></div><div class="g-links">${bs.map((b,i)=>button("goto",`<small>${nn(i+1)}</small><span>${esc(b.text||b.cap||b.items?.[0]||labels[b.t])}</span>`,(b.t==="h"?"":"sub ")+(b.id===chosen?"active":""),`data-id="${b.id}"`)).join("")}</div>${button("current","預覽目前段落","solid")}`;
+      }
+    }
+    paint();
+    art.onfocusin=e=>{
+      const row=e.target.closest(".eb");if(!row)return;
+      chosen=row.dataset.bid;
+      all("[data-id]",side).forEach(btn=>btn.classList.toggle("active",btn.dataset.id===chosen));
+    };
+    art.oninput=e=>{
+      const row=e.target.closest(".eb");if(!row||!["text","items","cap"].includes(e.target.dataset.bf))return;
+      const link=one(`[data-id="${row.dataset.bid}"] span`,side);if(link)link.textContent=e.target.value||"未命名";
+    };
+  }
+  function jump(n,what="study"){
+    index=Math.min(parts.length-1,Math.max(0,n));mode=what;
+    if(what==="practice"&&!parts[index]?.map)index=Math.max(0,parts.findIndex(p=>p.map));
+    render();scrollTo(0,0);
+    one(".g-jump")?.focus({preventScroll:true});
+    one(innerWidth>860?".g-lesson":".g-head")?.scrollIntoView({block:"start"});
+    const s=parts[index];if(what!=="full"&&s?.heading&&!preview)history.replaceState(null,"","#b-"+s.id);
+  }
+  function follow(btn){
+    if(mode==="full")return false;
+    if(isMap(parts[index]?.map||{}))return false;
+    const n=parts.findIndex((p,i)=>i>=index&&isMap(p.map||{}));
+    const dest=n<0?parts.findLastIndex(p=>isMap(p.map||{})):n;
+    if(dest<0)return false;
+    const id=parts[dest].map.id,c=ctx();
+    const state=c.xpState[id]||(c.xpState[id]={v:parts[dest].map.v||0,mine:true});
+    state.i=Math.max(0,+btn.dataset.n-1);jump(dest);return true;
+  }
+  function apply(fn){
+    const c=ctx();if(!c.draft||!c.canWrite||!c.editing||preview)return;
+    const before=structuredClone(c.draft);
+    fn(c.draft);saved={before,after:JSON.stringify(c.draft)};
+    touch();render();
+    toast("已套用至草稿，儲存後團員才會看到");
+  }
+  function onDesk(e){
+    const el=e.target.closest("[data-desk]");if(!el)return;
+    const a=el.dataset.desk,c=ctx(),n=+el.dataset.n;
+    if(!c.g)return;
+    const studyMode=mode==="practice"?"practice":"study";
+    if(a==="full"){
+      const target=parts[index]?.id,was=mode;
+      full();render();
+      const el=target&&one('[data-vb="'+target+'"]');
+      if(was!=="full"&&el)el.scrollIntoView({block:"start"});else scrollTo(0,0);
+      return;
+    }
+    if(a==="part"||a==="start"||a==="study"||a==="practice")return jump(a==="part"?n:a==="start"?0:index,a==="practice"?"practice":"study");
+    if(a==="prev"||a==="next"){
+      const dir=a==="next"?1:-1;let dest=index+dir;
+      if(studyMode==="practice")while(parts[dest]&&!parts[dest].map)dest+=dir;
+      if(!parts[dest]){full();render();scrollTo(0,0);return}
+      return jump(dest,studyMode);
+    }
+    if(a==="path"){
+      const list=all("button[data-desk=path]",el.closest(".g-paths"));
+      list.forEach(x=>x.setAttribute("aria-pressed",x===el));
+      const map=el.closest(".g-lesson")?.querySelector(".xpv")||el.closest(".sg")?.querySelector(".xpv");
+      const match=map&&all("[data-xv]",map).find(b=>b.textContent.trim()===el.textContent.trim());
+      if(match)match.click();return;
+    }
+    if(a==="party"){partyMode=({auto:"on",on:"off",off:"auto"})[partyMode];const y=scrollY;render();scrollTo(0,y);return}
+    if(["tags","up","down"].includes(a)){
+      if(a==="tags")showMarks=!showMarks;
+      else{const r=ranks(c),i=+el.dataset.i,j=i+(a==="up"?-1:1);if(!r[j])return;[r[i],r[j]]=[r[j],r[i]];write("guide-ranks:"+c.user,r)}
+      for(const b of parts.flatMap(s=>s.items).filter(isMap))party(b,c);return;
+    }
+    if(a==="back"){preview=false;full();render();scrollTo(0,prevY);return}
+    if(!c.canWrite||!c.editing||preview)return;
+    if(a==="current"||a==="preview"){
+      prevY=scrollY;preview=true;
+      if(a==="current")jump(parts.findIndex(p=>p.items.some(b=>b.id===chosen)));
+      else{full();render();scrollTo(0,0)}
+    }else if(a==="tools"||a==="hide")one(".g-rail").classList.toggle("popped",a==="tools");
+    else if(["outline","source","settings"].includes(a)){
+      const popped=one(".g-rail").classList.contains("popped");
+      tab=a;railY=0;render();if(popped)one(".g-rail").classList.add("popped");
+    }else if(a==="goto"){
+      chosen=el.dataset.id;one(".g-rail").classList.remove("popped");
+      const row=document.getElementById("b-"+chosen);row?.scrollIntoView({block:"center"});one("input,textarea",row)?.focus({preventScroll:true});
+    }else if(a==="fold"){
+      const row=el.closest(".eb"),media=one(".g-media",row);
+      if(media.hidden)closed.delete(row.dataset.bid);else closed.add(row.dataset.bid);
+      media.hidden=!media.hidden;el.textContent=el.textContent.replace(/^../,media.hidden?"展開":"收起");
+    }else if(a==="openall"||a==="foldall"){
+      closed=new Set(a==="openall"?[]:c.draft.blocks.map(x=>x.id));render();
+    }else if(a==="undo"){
+      if(JSON.stringify(c.draft)!==saved.after)return toast("草稿已繼續修改，為了保留新內容，無法整批復原");
+      Object.assign(c.draft,saved.before);saved=null;touch();render();
+    }else if(["draft","send","review","status"].includes(a)){
+      openCopyDesk(api,a,c,apply,el.dataset.id);
+    }
+  }
+  document.addEventListener("click",e=>{
+    if(e.target.closest("#app"))onDesk(e);
+    const link=e.target.closest('.toc a.sub,.tocm a.sub');
+    if(link&&mode!=="full"&&!e.ctrlKey&&!e.metaKey){
+      const i=parts.findIndex(p=>p.id===link.hash.slice(3));
+      if(i>=0){e.preventDefault();jump(i)}
+    }
+  });
+  document.addEventListener("change",e=>{
+    if(e.target.matches(".g-jump"))jump(+e.target.value);
+    if(e.target.matches(".g-role")){role=e.target.value;render()}
+  });
+  return {install,decorateNav,beforeRender,full,follow,get preview(){return preview},get role(){return role}};
+}
