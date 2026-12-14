@@ -202,17 +202,18 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=1">
+<link rel="stylesheet" href="./arena.css?v=1">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=1";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=2";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
-import { xpIs, xpEncode } from "./xivplan.js?v=4";
-import { xpMount } from "./xp-render.js?v=24";
+import { validArena, encodeArena, blankArena } from "./arena-data.js?v=1";
+import { mountArena } from "./arena-player.js?v=1";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
 import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=3";
@@ -350,7 +351,7 @@ async function loadUser(u) { if (!u || users[u]) return; users[u] = {}; try { co
 /* 站位圖區塊可以有好幾個版本（例：AC／13／BD／24），上面會出現切換按鈕；舊資料只有 url 一張 */
 function xpEntries(b) {
   const xs = Array.isArray(b.xs) ? b.xs : (b.url ? [{ label: "站位圖", url: b.url }] : []);
-  return xs.filter(x => x && xpIs(x.url)).slice(0, 8).map(x => ({ label: String(x.label || "站位圖").slice(0, 12), url: x.url }));
+  return xs.filter(x => x && validArena(x.url)).slice(0, 8).map(x => ({ label: String(x.label || "站位圖").slice(0, 12), url: x.url }));
 }
 /* 換組小工具：兩組，每組 4 人（m＝換出去的順位，前面的先換；sw＝要和另一組的誰換；at＝示意圖 2×2 的位置順序） */
 const SLOTS = ["MT", "ST", "H1", "H2", "D1", "D2", "D3", "D4"];
@@ -416,7 +417,7 @@ function xpOpts() {
   return { me: desk.role === "all" ? "" : desk.role || mySlot(), job: s => ((pl.comp || {})[s]) || memberJob(((st && st.roles) || {})[s]) || "", jobImg: j => "icons/jobs/" + j + ".webp" };
 }
 const rowOf = id => ((dutyDoc[did] || {}).stages || []).flatMap(s => (s.rows || []).map(r => ({ ...r, stage: s.name }))).find(r => r.id === id) || null;
-const rowXp = (id) => { const p = ((plans[did] || {}).rows || {})[id] || {}; return (Array.isArray(p.xp) ? p.xp : []).filter(x => x && xpIs(x.url)); };
+const rowXp = (id) => { const p = ((plans[did] || {}).rows || {})[id] || {}; return (Array.isArray(p.xp) ? p.xp : []).filter(x => x && validArena(x.url)); };
 
 /* ===== 圖片（壓縮後存，一張一份）===== */
 function loadImg(id) {
@@ -447,11 +448,12 @@ function compress(f) {
 }
 
 /* ===== 畫面 ===== */
+const deskRoles=()=>st?.comp==="233"?[...SLOTS.slice(0,4),"H3","D1","D2","D3"]:SLOTS;
 const desk = createDesk({
   esc, uid, rich, parseVideo, toast, render, touch, cleanBlocks, xpEntries, rowXp,
   ctx: () => ({ key: [me?.uid, tid, did, gid].join("/"), g: curGuide(), draft, editing,
     canWrite: canView() && canEdit(curGuide()) && !saving, user: me?.uid, lastB,
-    roles: st?.comp === "233" ? [...SLOTS.slice(0,4),"H3","D1","D2","D3"] : SLOTS,
+    roles: deskRoles(),
     slot: mySlot(), stage: stagesOf(did).find(x=>x.id===curGuide()?.stage)?.name || dutyName(did),
     list: myGuides(), xpState }),
 });
@@ -628,7 +630,7 @@ async function swapScene(b) {
   };
   const base = gs.map(g => g.at.slice()), steps = [step(base, "原本的分組", "示意：以東側安全為例")];
   if (r.mv) steps.push(step(r.at, r.mv[0] + " 和 " + r.mv[1] + " 交換", "示意：以東側安全為例"));
-  return xpEncode({ nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 1 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: "/arena/e11.svg" }, steps });
+  return encodeArena({ nextId: n + 1, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 1 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 }, backgroundImage: "/arena/e11.svg" }, steps });
 }
 /* 燃燒擊踩塔小工具：選塔在哪側、北中南各幾人（合計 6）、火／雷 → 誰踩哪座塔＋完整站位圖 */
 const burnSt = {};
@@ -723,12 +725,12 @@ async function mountFof(el, b) {
 async function mountSwap(el, b) { return mountScene(el, "sw:" + b.id, (swapPick[b.id] || []).join(","), null, "示意", () => swapScene(b)); }
 async function mountScene(el, key, sig, sc, label, mk) {
   const tok = (el._tok || 0) + 1; el._tok = tok;
-  const url = mk ? await mk() : await xpEncode(sc);
+  const url = mk ? await mk() : await encodeArena(sc);
   if (el._tok !== tok) return;
   const s = xpState[key] || (xpState[key] = { v: 0, i: 0, mine: false });
   if (s.p !== sig) { s.p = sig; s.i = 0; }
   const c = document.createElement("div"); c.hidden = true; el.appendChild(c);
-  xpMount(c, [{ label, url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
+  mountArena(c, [{ label, url }], { ...xpOpts(), v: 0, i: s.i, mine: false, onStep: i => { s.i = i; } });
   for (let t = 0; t < 150 && !c.querySelector("svg"); t++) await new Promise(r => setTimeout(r, 20));
   if (el._tok !== tok || !c.querySelector("svg")) { c.remove(); return; }
   [...el.children].forEach(x => { if (x !== c) x.remove(); }); c.hidden = false;
@@ -752,7 +754,7 @@ function markSteps(el, i) {
 }
 function mountOne(el, key, entries, v0) {
   const s = xpState[key] || (xpState[key] = { v: v0 || 0, i: 0, mine: true });
-  xpMount(el, entries, { ...xpOpts(), v: s.v, i: s.i, mine: s.mine, onVersion: v => { s.v = v; }, onStep: i => { s.i = i; markSteps(el, i); }, onMine: m => { s.mine = m; } });
+  mountArena(el, entries, { ...xpOpts(), v: s.v, i: s.i, mine: s.mine, onVersion: v => { s.v = v; }, onStep: i => { s.i = i; markSteps(el, i); }, onMine: m => { s.mine = m; } });
   markSteps(el, s.i);
 }
 
@@ -845,18 +847,6 @@ function insertAround(id, before, after, ph) {
   ta.dispatchEvent(new Event("input", { bubbles: true }));
 }
 /* 新文章用的空白站位圖：圓形場地、八個場地標記、王在中間、八個人站內圈 */
-function blankScene() {
-  let id = 1; const P = (b, r) => [Math.round(r * Math.sin(b * Math.PI / 180) * 10) / 10, Math.round(r * Math.cos(b * Math.PI / 180) * 10) / 10];
-  const objs = [];
-  [["A", "waymark_a.png", "circle", "#ff6a7b", 0], ["B", "waymark_b.png", "circle", "#ffe15a", 90], ["C", "waymark_c.png", "circle", "#5ab7ff", 180], ["D", "waymark_d.png", "circle", "#d48bff", 270],
-   ["1", "waymark_1.png", "square", "#ff6a7b", 45], ["2", "waymark_2.png", "square", "#ffe15a", 135], ["3", "waymark_3.png", "square", "#5ab7ff", 225], ["4", "waymark_4.png", "square", "#d48bff", 315]]
-    .forEach(([n, img, sh, c, b]) => { const [x, y] = P(b, 230); objs.push({ type: "marker", id: id++, name: n, image: "/marker/" + img, shape: sh, color: c, x, y, width: 34, height: 34, rotation: 0, opacity: 70 }); });
-  objs.push({ type: "enemy", id: id++, name: "王", icon: "large", radius: 60, ring: "directional", rotation: 0, color: "#ff0000", opacity: 60, x: 0, y: 0 });
-  const B = { MT: 0, D4: 45, H2: 90, D2: 135, ST: 180, D1: 225, H1: 270, D3: 315 }, IMG = { MT: "tank1", ST: "tank2", H1: "healer1", H2: "healer2", D1: "melee1", D2: "melee2", D3: "ranged1", D4: "ranged2" };
-  Object.entries(B).forEach(([k, b]) => { const [x, y] = P(b, 110); objs.push({ type: "party", id: id++, name: k, image: "/actor/" + IMG[k] + ".png", x, y, width: 30, height: 30, rotation: 0, opacity: 100 }); });
-  return { nextId: id, arena: { shape: "circle", width: 600, height: 600, padding: 120, grid: { type: "radial", angularDivs: 8, radialDivs: 2 }, ticks: { type: "radial", majorStart: 0, majorCount: 8, minorStart: 0, minorCount: 72 } }, steps: [{ objects: objs }] };
-}
-
 /* ===== 匯入文章 =====
    檔案格式：{type:"guide-article", v:1, title, stage:"階段名稱或 id（可省略）", blocks:[…], images:{名稱: "data:image/…;base64,…"}}
    區塊格式同文章；圖片區塊寫 {t:"img", file:"名稱", cap} → 匯入時先把圖片上傳，再換成圖片 id
@@ -1020,8 +1010,7 @@ async function onClick(e) {
   else if (a === "lpick") { insertAround(modal.b, "[", "](" + b.dataset.v + ")", b.dataset.l); closeModal(); }
   else if (a === "lurl") { const u = ($("#lu").value || "").trim(), l = ($("#ll").value || "").trim() || u; if (!/^https:\/\/\S+$/i.test(u)) { toast("請貼 https:// 開頭的網址"); return; } insertAround(modal.b, "[", "](" + u + ")", l.replace(/[\[\]]/g, "")); closeModal(); }
   else if (a === "vadd") { const v = parseVideo($("#vu").value); if (!v) { toast("請貼 YouTube 或 Bilibili 的影片網址"); return; } const t = ($("#vt").value || "").trim(); if (t) v.s = parseT(t); const te = ($("#ve").value || "").trim(); v.e = te ? parseT(te) : 0; if (v.e && v.e <= v.s) { toast("結束時間要比開始時間晚"); return; } insBlock({ id: uid(), t: "video", ...v, cap: ($("#vc").value || "").trim().slice(0, LIM.cap) }); touch(); closeModal(); render(); }
-  else if (a === "xpblank") { try { const url = await xpEncode(blankScene()); const nb = { id: uid(), t: "xp", url, cap: "" }; insBlock(nb); touch(); closeModal(); render(); openXpEditor(nb.id); } catch (er) { console.error(er); toast("建立失敗"); } }
-  else if (a === "xppaste") { const u = ($("#xu").value || "").trim(); if (!xpIs(u)) { toast("請貼 xivplan 的分享連結"); return; } insBlock({ id: uid(), t: "xp", url: u, cap: "" }); touch(); closeModal(); render(); }
+  else if (a === "xpblank") { try { const url = await encodeArena(blankArena(deskRoles())); const nb = { id: uid(), t: "xp", url, cap: "" }; if(modal?.k==="xpnew"&&editing)openXpEditor(nb.id,nb); } catch (er) { console.error(er); toast("建立失敗"); } }
   else if (a === "xpref") { insBlock({ id: uid(), t: "xpref", row: b.dataset.r, v: +b.dataset.v || 0, cap: "" }); touch(); closeModal(); render(); }
 }
 function onInput(e) {
@@ -1123,8 +1112,8 @@ function renderModal() {
   if (modal.k === "xpnew") {
     const rows = ((dutyDoc[did] || {}).stages || []).flatMap(s => (s.rows || []).map(r => ({ ...r, stage: s.name }))).filter(r => rowXp(r.id).length);
     m.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh">' + close + '<h2 id="mh">加入站位圖</h2>' +
-      '<div class="tabs"><button data-a="xptab" data-t="ref" aria-pressed="' + (modal.tab !== "new") + '">從減傷軸挑</button><button data-a="xptab" data-t="new" aria-pressed="' + (modal.tab === "new") + '">新增一張</button></div>' +
-      (modal.tab === "new" ? '<p class="hint">不屬於任何時間點的示意圖。可以從空白圖開始拖人，或貼 xivplan 的分享連結。</p><div class="end" style="justify-content:flex-start"><button class="btn primary" data-a="xpblank">從空白圖開始</button></div><label class="hint" style="display:block;margin-top:12px">或貼 xivplan 分享連結<input class="f" id="xu" inputmode="url"></label><div class="end"><button class="btn" data-a="xppaste">加入</button></div>'
+      '<div class="tabs"><button data-a="xptab" data-t="ref" aria-pressed="' + (modal.tab !== "new") + '">從減傷軸挑</button><button data-a="xptab" data-t="new" aria-pressed="' + (modal.tab === "new") + '">建立動態站位</button></div>' +
+      (modal.tab === "new" ? '<p class="hint">建立獨立時間軸，設定角色動線、預兆、狀態與判定時機。如需跟著減傷軸更新，請選「從減傷軸挑」。</p><div class="end"><button class="btn primary" data-a="xpblank">從空白圖開始</button></div>'
         : ((plans[did] || {}).err ? '<p class="warnbox">你沒有減傷軸的檢視權限，沒辦法從減傷軸挑。</p>' : rows.length ? '<div class="pick">' + rows.flatMap(r => rowXp(r.id).map((x, v) => '<button data-a="xpref" data-r="' + esc(r.id) + '" data-v="' + v + '">' + esc((r.t ? r.t + " " : "") + (r.mech || "")) + '<small>' + esc(r.stage || "") + "・" + esc(x.label || "站位圖") + '</small></button>')).join("") + '</div>' : '<p class="hint">減傷軸上還沒有站位圖。</p>')) + '</div>';
     m.querySelectorAll('[data-a="xptab"]').forEach(x => x.addEventListener("click", ev => { ev.stopPropagation(); modal.tab = x.dataset.t; renderModal(); }));
     return;
@@ -1139,15 +1128,15 @@ function renderModal() {
     return;
   }
 }
-function openXpEditor(bid) {
-  const b = dB(bid), xs = b ? xpEntries(b) : []; if (!xs.length) return;
+function openXpEditor(bid,fresh=null) {
+  const b = fresh||dB(bid), xs = b ? xpEntries(b) : []; if (!xs.length) return;
   const v = Math.min((xpState[bid] || {}).v || 0, xs.length - 1);
   modal = { k: "xped", b: bid };
   let m = $("#modal"); if (!m) { renderModal(); m = $("#modal"); }
   m.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-label="調整站位"><h2>調整站位' + (xs.length > 1 ? '<span class="hint" style="margin-left:8px">' + esc(xs[v].label) + '</span>' : "") + '</h2><div class="xpm"></div></div>';
-  modal.h = xpMount(m.querySelector(".xpm"), xs, { ...xpOpts(), me: "", edit: true, v, i: 0,
+  modal.h = mountArena(m.querySelector(".xpm"), xs, { ...xpOpts(), me: "", edit: true, v, i: (xpState[bid] || {}).i || 0,
     onClose: () => closeModal(), onError: () => toast("存檔失敗，請再試一次"),
-    onSave: async url => { if (!xpIs(url)) throw new Error("站位圖太大或格式不對"); const x = dB(bid); if (x) { const ys = xpEntries(x); if (ys[v]) { ys[v] = { ...ys[v], url }; x.xs = ys; delete x.url; touch(); } } closeModal(); render(); toast("站位圖已更新（記得按「儲存」）"); } });
+    onSave: async url => { if (!editing||!canEdit(curGuide())||modal?.b!==bid)throw Error(); if (!validArena(url)) throw new Error("站位圖太大或格式不對"); if(fresh)insBlock(fresh); const x = dB(bid); if (x) { const ys = xpEntries(x); if (ys[v]) { ys[v] = { ...ys[v], url }; x.xs = ys; delete x.url; touch(); } } closeModal(); render(); toast("站位圖已更新（記得按「儲存」）"); } });
 }
 
 /* ===== 啟動 ===== */

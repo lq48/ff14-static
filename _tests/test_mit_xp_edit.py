@@ -5,7 +5,7 @@ URL="mit.html?mock={}&team=s1&duty=d1"
 L=json.load(open(os.path.join(os.path.dirname(__file__),"data","fru-p1-cyclonic-strat.json")))["rows"][0]
 FIRE,THUN=L["xp"][0]["url"],L["xp"][1]["url"]
 W="""async(a)=>{const fs=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');const db=fs.getFirestore();await fs.setDoc(fs.doc(db,...a.path),a.data,{merge:true});}"""
-DEC="""async(u)=>{const m=await import('./xivplan.js?v=2');return await m.xpDecode(u);}"""
+DEC="""async(u)=>{const m=await import('./arena-data.js?v=1');return await m.decodeArena(u);}"""
 row=lambda p,mech:p.locator("#gw tbody tr",has=p.locator(".cm .n",has_text=mech)).first
 async def center(loc):
     b=await loc.bounding_box();return b["x"]+b["width"]/2,b["y"]+b["height"]/2
@@ -83,7 +83,7 @@ async def m():
     caps=[o["text"] for o in sc["steps"][1]["objects"] if o["type"]=="text"]
     ok("0:18 第 2 下改" in caps,"標題存進去")
     arr=[o for o in sc["steps"][1]["objects"] if o["type"]=="arrow"]
-    ok(len(arr)==8 and all(o["color"]=="#ffffff" for o in arr),"依新位置重新產生移動箭頭（給 xivplan 看） "+str(len(arr)))
+    ok(xp[0]["url"].startswith("fd21:") and not arr,"原生時間軸從兩步座標重建動線")
     await p.wait_for_timeout(600)
     ok(await p.locator("#dr .xpmount .xpv-stage svg").count()==1,"抽屜的站位圖換成新的")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()

@@ -1,0 +1,42 @@
+/* 飛地站位工作區 */
+.xpv[data-engine] .xpv-stage{background:#090c10;border:1px solid #403e38}
+.xpv[data-engine] .xpv-steps{overflow:auto;scrollbar-width:thin}
+.xpv[data-engine] .xpv-steps button{min-width:34px}
+.a-timeline,.a-test,.a-add,.a-title,.a-chip{display:flex;align-items:center;gap:7px}
+.a-timeline{font-size:12px;font-variant-numeric:tabular-nums;margin:4px 0}
+.a-timeline input{min-width:36px;width:100%;height:28px;accent-color:var(--accent);flex:1;padding:0}
+.a-time{white-space:nowrap;color:var(--muted)}
+.a-timeline select,.a-timeline button,.a-tools select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:5px;min-height:32px}
+.a-timeline button{font-size:19px;line-height:1;width:32px}
+.a-test,.a-tags{font-weight:700;font-size:13px;color:var(--accent)}
+.a-label{font-size:16px;paint-order:stroke;fill:white;stroke:#523674;stroke-width:5;pointer-events:none}
+.a-tags:empty{display:none}
+.xpv[data-engine] .xpv-edit{grid-template-columns:minmax(0,1fr) minmax(300px,35%);gap:16px}
+.xpv[data-engine] .xpv-edit>div{min-width:0}
+.xpv[data-engine] .xpv-side{max-height:calc(92dvh - 84px);overflow:auto;scrollbar-width:thin;padding:2px 7px 0;gap:10px;overscroll-behavior:contain}
+.xpv-side .a-tools{display:grid;gap:10px;min-width:0}
+.xpv-side .a-title,.a-chip{justify-content:space-between;font-weight:700}
+.a-tools summary{cursor:pointer;font-weight:700;padding:8px 0;color:var(--accent)}
+.a-tools details{border-bottom:1px solid var(--line);min-width:0}
+.a-tools details[open]{padding-bottom:8px}
+.a-tools .a-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:5px;align-items:end}
+.a-tools .a-fields label{min-width:0}
+.a-tools .a-fields input,.a-tools select{width:100%;min-width:0;max-width:none;box-sizing:border-box}
+.a-tools .a-fields .a-check{display:flex;align-items:center;gap:6px}
+.a-tools .a-fields .a-check input{width:16px}
+.a-tools input[type=color]{padding:2px}
+.a-tools .a-add button{flex:none}
+.xpv[data-engine] .xpv-side>.row:last-child{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 0;justify-content:end}
+.xpv .a-chip{font-size:12px;overflow-wrap:anywhere;margin-top:6px}
+.xpv .a-chip button{flex:none}
+@media(max-width:800px){
+ .xpv[data-engine] .xpv-edit{grid-template-columns:minmax(0,1fr)}
+ .xpv[data-engine] .xpv-side{max-height:none;overflow:visible}
+ .xpv[data-engine] .xpv-edit>.xpv-side>.row:last-child{bottom:-15px}
+ .a-timeline select{padding:2px}
+}
+.xpv .a-test button{color:var(--surface);background:var(--accent);border-radius:9px;border:0;min-height:34px;width:42px;cursor:pointer;display:grid;place-items:center}
+.xpv .a-timeline button{display:grid;place-items:center}
+.xpv .a-test{margin-top:6px}
+.xpv-side .a-add select{min-width:0;flex:1}
+.xpv .a-tools{padding-bottom:8px}
