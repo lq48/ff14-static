@@ -40,8 +40,8 @@
   "sha": "9cea683372e85211"
  },
  "guide-desk.css": {
-  "v": 1,
-  "sha": "e94d80bfebe836e3"
+  "v": 2,
+  "sha": "b0520284756fc6f5"
  },
  "guide-desk.js": {
   "v": 2,
@@ -82,5 +82,17 @@
  "arena-branches.js": {
   "v": 1,
   "sha": "fe789e7c78140534"
+ },
+ "arena-nael.css": {
+  "v": 1,
+  "sha": "e4ffad5eba9464cd"
+ },
+ "arena-nael.js": {
+  "v": 1,
+  "sha": "aa98a5e54fc8fec0"
+ },
+ "nael-icons.js": {
+  "v": 1,
+  "sha": "f1e4c8eab9ad1634"
  }
 }
