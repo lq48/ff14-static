@@ -46,5 +46,17 @@
  "lc.js": {
   "v": 3,
   "sha": "9cea683372e85211"
+ },
+ "guide-desk.css": {
+  "v": 1,
+  "sha": "d1670a765697b8f7"
+ },
+ "guide-desk.js": {
+  "v": 1,
+  "sha": "b544c0616406a18f"
+ },
+ "guide-copy.js": {
+  "v": 1,
+  "sha": "8d4469ede341223d"
  }
 }
