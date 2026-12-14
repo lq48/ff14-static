@@ -52,23 +52,27 @@
   "sha": "8d4469ede341223d"
  },
  "arena.css": {
-  "v": 1,
-  "sha": "673737b054a74106"
+  "v": 2,
+  "sha": "ab2f8078f6249bcb"
  },
  "arena-data.js": {
   "v": 1,
   "sha": "baecdcb37077463c"
  },
  "arena-player.js": {
-  "v": 1,
-  "sha": "837b0b725ab76ef4"
+  "v": 2,
+  "sha": "0a5bbf9e2a85fb55"
  },
  "arena-core.js": {
   "v": 1,
   "sha": "7b067d0aaaa2a5a6"
  },
  "arena-tools.js": {
+  "v": 2,
+  "sha": "d923f7d359919b36"
+ },
+ "arena-studio.js": {
   "v": 1,
-  "sha": "c43a7cb7023bacde"
+  "sha": "d3f6ece46fd6a925"
  }
 }
