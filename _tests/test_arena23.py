@@ -86,7 +86,7 @@ async def main():
       await p.click('[data-a="done"]')
       await p.wait_for_timeout(800)
       steps=await p.evaluate("""async()=>{
-        const m=await import('./arena-data.js?v=1');
+        const m=await import('./arena-data.js?v=2');
         const g=window.__writes.filter(w=>w.path.startsWith('statics/s1/guides/')&&w.data.blocks?.some(b=>b.t==="xp")).at(-1);
         return (await m.decodeArena(g.data.blocks.find(b=>b.t==="xp").xs[0].url)).steps
       }""")

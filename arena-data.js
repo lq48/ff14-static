@@ -65,9 +65,13 @@ function check(scene){
  return scene;
 }
 // 儲存 V20 每步的角色終點、動線、時間窗與效果。自動移動軌跡由時間軸重建。
+function scenario(scene){
+ const meta=scene.scenario;
+ if(meta)return {label:String(meta.label||"").trim().slice(0,32),cue:String(meta.cue||"").trim().slice(0,140)};
+}
 function serialize(scene){
  const owners=arrowOwners(scene);
- return {format:"feidi-arena-21",arena:scene.arena,nextId:scene.nextId,steps:scene.steps.map(s=>{
+ return {format:"feidi-arena-21",scenario:scenario(scene),arena:scene.arena,nextId:scene.nextId,steps:scene.steps.map(s=>{
    const end={},decor=[],members={};
    for(const o of s.objects){
      if(owners.has(o))continue;
@@ -80,7 +84,12 @@ function serialize(scene){
  })};
 }
 export async function encodeArena(scene){
- const bytes=new TextEncoder().encode(JSON.stringify(serialize(check(scene))));
+ const doc=serialize(check(scene));
+ if(scene.branches?.length){
+   if(!Array.isArray(scene.branches)||scene.branches.length>31)throw Error("分支數量不符");
+   doc.branches=scene.branches.map(s=>serialize(check(s)));
+ }
+ const bytes=new TextEncoder().encode(JSON.stringify(doc));
  if(bytes.length>4*1024*1024)throw Error("站位圖過大");
  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
  const data=NATIVE+b64u.enc(new Uint8Array(await new Response(stream).arrayBuffer()));
@@ -98,7 +107,7 @@ export async function decodeArena(code){
    chunks.push(value);
  }
  const doc=JSON.parse(await new Blob(chunks).text());
- if(native){
+ function unpack(doc){
    if(doc.format!=="feidi-arena-21"||!Array.isArray(doc.steps))throw Error("站位版本不符");
    for(const s of doc.steps){
      s.objects=s.decor;
@@ -108,6 +117,13 @@ export async function decodeArena(code){
      }
      delete s.end;delete s.decor;delete s.members;
    }
+   doc.scenario=scenario(doc);
+   return check(doc);
  }
- return check(doc);
+ if(!native){delete doc.branches;delete doc.scenario;return check(doc)}
+ const branches=doc.branches||[];
+ if(!Array.isArray(branches)||branches.length>31)throw Error("分支數量不符");
+ const root=unpack(doc);
+ root.branches=branches.map(b=>{delete b.branches;return unpack(b)});
+ return root;
 }

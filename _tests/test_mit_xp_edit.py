@@ -5,7 +5,7 @@ URL="mit.html?mock={}&team=s1&duty=d1"
 L=json.load(open(os.path.join(os.path.dirname(__file__),"data","fru-p1-cyclonic-strat.json")))["rows"][0]
 FIRE,THUN=L["xp"][0]["url"],L["xp"][1]["url"]
 W="""async(a)=>{const fs=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');const db=fs.getFirestore();await fs.setDoc(fs.doc(db,...a.path),a.data,{merge:true});}"""
-DEC="""async(u)=>{const m=await import('./arena-data.js?v=1');return await m.decodeArena(u);}"""
+DEC="""async(u)=>{const m=await import('./arena-data.js?v=2');return await m.decodeArena(u);}"""
 row=lambda p,mech:p.locator("#gw tbody tr",has=p.locator(".cm .n",has_text=mech)).first
 async def center(loc):
     b=await loc.bounding_box();return b["x"]+b["width"]/2,b["y"]+b["height"]/2
