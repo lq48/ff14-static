@@ -172,3 +172,21 @@
  .g-party .gd{min-height:30px}
  .g-shell .bh{font-size:19px}.g-shell .bp,.g-shell .bul{font-size:15px}
 }
+@media(max-width:620px){
+ #app>.bar{padding:11px 14px;gap:9px}
+ #app>.bar .ttl{width:100%;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:6px}
+ #app>.bar .ttl2{flex:none}
+ #app>.bar .back{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #app>.bar .tools{flex:1 1 100%;gap:6px;min-width:0}
+ #app>.bar .tools .btn,#app>.bar .tools .f{min-height:36px;font-size:13px;padding:6px 10px}
+ #app>.bar #dutySel{max-width:100%;flex:1;min-width:110px}
+ #app>.bar .tools .sp{display:none}
+ #app>.lay>main{padding-top:5px}
+ .g-study .meta{margin:6px 0;padding-bottom:6px}
+ .g-study .g-count{margin:6px 0}
+ .g-study .g-lesson{gap:12px}
+ .g-party>div{min-height:30px}
+ .g-study .g-head{gap:6px;scroll-margin-top:8px}
+ .g-study .g-head .g-kicker{display:none}
+ .g-study .art>h2{font-size:19px;margin-top:10px}
+}

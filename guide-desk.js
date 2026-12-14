@@ -229,7 +229,7 @@ export function createDesk(api){
     if(what==="practice"&&!parts[index]?.map)index=Math.max(0,parts.findIndex(p=>p.map));
     render();scrollTo(0,0);
     one(".g-jump")?.focus({preventScroll:true});
-    if(innerWidth>860)one(".g-lesson")?.scrollIntoView({block:"start"});
+    one(innerWidth>860?".g-lesson":".g-head")?.scrollIntoView({block:"start"});
     const s=parts[index];if(what!=="full"&&s?.heading&&!preview)history.replaceState(null,"","#b-"+s.id);
   }
   function follow(btn){
