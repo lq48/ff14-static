@@ -1,7 +1,7 @@
 // 站位圖的網站介面。共用 V20 時鐘、角色動線及機制繪圖，保留飛地的職業圖示、地板和拖曳控制。
 import {decodeArena,encodeArena,slotOf,arrowOwners} from "./arena-data.js?v=1";
 import {clockFrame,statuses} from "./arena-core.js?v=1";
-import {tools21} from "./arena-tools.js?v=1";
+import {tools22} from "./arena-tools.js?v=2";
 const NS = "http://www.w3.org/2000/svg";
 const ROLE_OF = { MT: "t", ST: "t", H1: "h", H2: "h", H3: "h", D1: "d", D2: "d", D3: "d", D4: "d" };
 const NAME_ROLE = { DPS: "d", "坦克": "t", "補師": "h", TANK: "t", HEALER: "h" };
@@ -272,10 +272,10 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 let cssDone = false;
 function css() { if (cssDone) return; cssDone = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
-/* ===== 編輯（只在電腦版、能編輯全部的人）=====
+/* ===== 站位編輯 =====
    - 拖曳隊員：這一步裡以他為中心的圈（分攤、點名）會跟著走；兩人共用的圈要兩個人都移開才跟
    - 拖曳場地標記：所有步驟一起移
-   - 存檔時依前後位置重新產生移動箭頭（給 舊版 看），網站上仍用細虛線軌跡 */
+   - 角色動線由時間軸重建 */
 const ATT_TYPES = new Set(["circle", "donut"]);
 const near = (a, b, d) => Math.hypot(num(a.x) - num(b.x), num(a.y) - num(b.y)) < d;
 function attachments(step) {
@@ -309,7 +309,7 @@ function levels(entries) {
   return { tops, parts };
 }
 // 既存圖表和各機制工具的幾何資料，只在進入時間軸時換座標。
-function sceneLayers(step,follow){
+function sceneLayers(step,follow,sources=null){
   const omit=new Set(tethersOf(step).map(t=>t.o)),base=[],attached=new Set(attachments(step).map(a=>a.o));
   for(const o of step.objects){
     if(omit.has(o)||!["circle","cone","donut","rect","line","enemy"].includes(o.type))continue;
@@ -321,6 +321,7 @@ function sceneLayers(step,follow){
     if(o.type==="line"){v.type="rect";v.size=num(o.length,60)}
     if(boundTo)v.a=boundTo.k;
     else if(o.type!=="enemy" && !o.hollow && attached.has(o))v.mode="hit";
+    if(sources)sources.push({object:o,layer:v});
     base.push(v);
   }
   return base;
@@ -341,13 +342,17 @@ export function mountArena(el, entries, opts = {}) {
       build();
     } catch (err) { console.warn("站位資料",err); if(g===st.gen)el.innerHTML='<div class="xpv-err" role="status">無法讀取這張站位圖。請確認資料是否完整。</div>'; }
   }
+  let studio=null;
   function buildEdit() {
+    const scroll=el.querySelector(".xpv-side")?.scrollTop||0;
+    studio=null;
+    st.adjusting=false;
     VB.delete(st.sc);
     const sc = st.sc, vb = viewBox(sc), n = sc.steps.length, caps = captions(sc, sc.steps[st.i]);
-    let h = '<div class="xpv-edit"><div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g><g class="atts"></g></svg></div>';
-    h+=timeline()+'<div class="a-test"><button type="button" class="xpv-arr" data-xp aria-label="自動播放">'+PLAY+'</button>試播本步</div>';
-    if(n>1)h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div></div>';
-    h += '<div class="xpv-side"><p class="hint"><b>' + esc(entries[st.v].label || "站位圖") + '・第 ' + (st.i + 1) + ' 步</b><br>拖曳隊員或場地標記調整位置；靠近別人或自己前後步的位置會自動對齊（按住 Shift 不對齊）。選取隊員後也可以用方向鍵微調。</p>';
+    let h = '<div class="xpv-edit"><div class="v22-work"><div class="v22-bar"><b>STEP　' + String(st.i+1).padStart(2,"0")+' / '+String(n).padStart(2,"0")+'</b><span class="v22-note"></span><button type="button" data-guides aria-pressed="'+(st.guides!==false)+'">操作點</button></div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="v22-controls"></g><g class="pty"></g><g class="atts"></g><g class="v22-knobs"></g></svg></div>';
+    h+=timeline(true)+'<div class="v22-time"></div>';
+    if(n>1)h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div>';
+    h += '</div><div class="xpv-side"><p class="hint"><b>' + esc(entries[st.v].label || "站位圖") + '・第 ' + (st.i + 1) + ' 步</b><br>拖曳角色調整終點，按住 Shift 取消對齊。旋轉時按住 Shift 可對齊 15°。</p>';
     h += '<label>這一步的標題<input data-xcap="0" maxlength="60" value="' + esc(caps[0] || "") + '" placeholder="例：0:17 第 2 下"></label>';
     h += '<label>補充說明<input data-xcap="1" maxlength="60" value="' + esc(caps[1] || "") + '"></label>';
     h += '<div class="row"><button type="button" data-xe="undo"' + (st.undo.length ? "" : " disabled") + '>復原</button><button type="button" data-xe="add">複製成新的一步</button><button type="button" data-xe="del"' + (n > 1 ? "" : " disabled") + '>' + (st.armDel ? "再按一次刪除" : "刪除這一步") + '</button></div>';
@@ -355,8 +360,25 @@ export function mountArena(el, entries, opts = {}) {
     h += '<div class="row"><button type="button" data-xe="cancel">取消</button><button type="button" class="pri" data-xe="save"' + (st.saving ? " disabled" : "") + '>' + (st.saving ? "儲存中…" : "儲存") + '</button></div></div></div>';
     el.innerHTML = h; el.classList.remove("nomk"); st.tok = new Map(); st.pos = new Map(); st.me = "";
     activeKey="";stop();
-    tools21(el,st,[...partyOf(sc.steps[st.i]).keys()].filter(k=>!k.startsWith("#")),snap,()=>draw(true));
+    const step=sc.steps[st.i],svg=el.querySelector(".xpv-stage svg");
+    const redraw=(time=q)=>{
+      // 拖曳過程固定視窗比例與滑鼠座標，只刷新時間軸和 Canvas。
+      if(st.adjusting){
+        const xy=spread(partyOf(step),st.i?partyOf(sc.steps[st.i-1]):null);
+        mountClock(svg,step,xy,true,followZones(sc,st.i),time);
+      }else draw(true,time);
+    };
     draw(true);
+    const original=()=>{
+      const sources=[];
+      sceneLayers(step,followZones(sc,st.i),sources);
+      return sources;
+    };
+    studio=tools22(el,st,[...partyOf(step).keys()].filter(k=>!k.startsWith("#")),{snap,redraw,original,pause:stop,seek:tickAt,point:svgPt,now:()=>q});
+    studio.render();
+    el.querySelector(".xpv-side").scrollTop=scroll;
+    const current=el.querySelector("[data-xi][aria-current]");
+    if(current)current.parentNode.scrollLeft=current.offsetLeft-current.parentNode.offsetLeft-current.parentNode.clientWidth/2;
   }
   function build() {
     if (opts.edit) return buildEdit();
@@ -393,6 +415,7 @@ export function mountArena(el, entries, opts = {}) {
   let running=false, frameId=0, q=1, speed=1, paint=()=>{}, lastStamp=0, activeKey="";
   function tickAt(value){
     q=Math.max(0,Math.min(1,value)); paint(q);
+    studio?.sync(q,running);
     const slider=el.querySelector("[data-clock]"), out=el.querySelector(".a-time");
     if(slider)slider.value=Math.round(q*1000);
     const step=st.sc.steps[st.i],now=(q*step.secs).toFixed(1)+" / "+step.secs.toFixed(1)+" s";
@@ -416,6 +439,7 @@ export function mountArena(el, entries, opts = {}) {
   }
   function setRunning(flag){
     running=flag;
+    if(!flag&&studio)studio.sync(q,false);
     const toggle=el.querySelector("button[data-xp]");
     if(toggle){toggle.setAttribute("aria-pressed",String(flag));toggle.setAttribute("aria-label",flag?"暫停":"自動播放");toggle.innerHTML=flag?PAUSE:PLAY}
   }
@@ -439,13 +463,13 @@ export function mountArena(el, entries, opts = {}) {
     }
     startAt(q>=1?0:q)
   }
-  function mountClock(svg,step,XY,first,FZ){
+  function mountClock(svg,step,XY,first,FZ,time=1){
     const old=st.i?spread(partyOf(st.sc.steps[st.i-1]),st.i>1?partyOf(st.sc.steps[st.i-2]):null):new Map();
     const base=sceneLayers(step,FZ);
     svg.dataset.follows=FZ.map(f=>f.k).join(" ");
     paint=clockFrame(svg,viewBox(st.sc),step,old,XY,base,(k,p)=>{place(st.tok.get(k),p);st.pos.set(k,p)});
     if(!first&&(!reduced()||running))startAt(0);
-    else{cancelAnimationFrame(frameId);tickAt(1)}
+    else{cancelAnimationFrame(frameId);tickAt(time)}
   }
   function timeline(solo=false){
     return `<div class="a-timeline">${solo?'<button type="button" data-xp aria-label="自動播放">'+PLAY+'</button>':""}<button type="button" data-restart aria-label="重播這一步">↺</button><input type="range" min="0" max="1000" value="1000" aria-label="步驟時間" data-clock><span class="a-time"></span><select aria-label="播放速度" data-speed>${[.5,.75,1,1.5,2].map(n=>`<option value="${n}" ${n===speed?"selected":""}>${n}×</option>`).join("")}</select></div><div class="a-tags"></div>`;
@@ -455,7 +479,7 @@ export function mountArena(el, entries, opts = {}) {
     if(e.target.hasAttribute("data-speed"))speed=Number(e.target.value)||1;
   }
   el.addEventListener("input",onTime);
-  function draw(first) {
+  function draw(first,time=1) {
     const sc = st.sc, step = sc.steps[st.i], me = st.mine && !opts.edit ? st.me : "", svg = el.querySelector(".xpv-stage svg");
     if (opts.edit){
       first=true;stop();
@@ -498,7 +522,7 @@ export function mountArena(el, entries, opts = {}) {
     st.tok.forEach((g, k) => { if (!seen.has(k)) g.style.opacity = 0; });
     let tg = svg.querySelector(".teth"); if (!tg) { tg = document.createElementNS(NS, "g"); tg.setAttribute("class", "teth"); pty.before(tg); }
     tg.innerHTML = tethersOf(step).map(t => { const p = st.pos.get(t.k) || XY.get(t.k); return p ? tetherSVG(t.o, t.k, p) : ""; }).join("");
-    mountClock(svg,step,XY,first,FZ);
+    mountClock(svg,step,XY,first,FZ,time);
     if (opts.edit) drawAtts(svg, step);
     const c = captions(sc, step), cap = el.querySelector(".xpv-cap");
     if (cap) cap.innerHTML = c.length ? esc(c[0]) + (c[1] ? "<small>" + esc(c[1]) + "</small>" : "") : (sc.steps.length > 1 ? esc(stepLabel(sc, st.i)) : "");
@@ -547,7 +571,7 @@ export function mountArena(el, entries, opts = {}) {
   }
   let drag = null;
   function onDown(e) {
-    if (!opts.edit || e.button !== 0) return;
+    if (!opts.edit || st.saving || e.button !== 0 || !e.isPrimary) return;
     const svg = el.querySelector(".xpv-stage svg"), at = e.target.closest(".att");
     if (at) { const id = isNaN(+at.dataset.att) ? at.dataset.att : +at.dataset.att; if (st.detached.has(id)) st.detached.delete(id); else st.detached.add(id); draw(true); e.preventDefault(); return; }
     const t = e.target.closest(".tok[data-k],.xm[data-oid]"); if (!t || !svg.contains(t)) return;stop();tickAt(1);
@@ -609,8 +633,11 @@ export function mountArena(el, entries, opts = {}) {
   const go = i => { if (!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; buildEdit(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
   function onClick(e) {
     const b = e.target.closest("button,input"); if (!b || !el.contains(b)) return;
-    if(b.closest(".a-tools"))return;
-    if(b.hasAttribute("data-restart")){ stop();startAt(0);return }
+    if(b.closest(".a-tools,.v22-time"))return;
+    if(b.hasAttribute("data-guides")){
+      st.guides=st.guides===false;b.setAttribute("aria-pressed",String(st.guides));studio?.sync(q,running);return;
+    }
+    if(b.hasAttribute("data-restart")){ stop();if(opts.edit)setRunning(true);startAt(0);return }
     if(b.dataset.xe||b.dataset.xi!=null)stop();
     if (b.dataset.xe) { editAct(b.dataset.xe); return; }
     if (b.hasAttribute("data-xedit")) { stop(); opts.onEdit({ v: st.v, i: st.i }); return; }
@@ -623,7 +650,7 @@ export function mountArena(el, entries, opts = {}) {
     else if (b.hasAttribute("data-xmk")) { try { localStorage.setItem("xpMarks", b.checked ? "1" : "0"); } catch (_) {} el.classList.toggle("nomk", !b.checked); }
     else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); const at=q;draw(true);tickAt(at); }
   }
-  function onKey(e) { if (e.target.closest("input,textarea,select")) return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
+  function onKey(e) { if (e.target.closest("input,textarea,select")) return; if(e.target.closest(".v22-time"))return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
   let sx = null;
   const td = e => { sx=opts.edit||e.target.closest("input,button,select")?null:e.touches[0].clientX; }, te = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { stop(); go(st.i + (dx < 0 ? 1 : -1)); } };
   el.addEventListener("click", onClick); el.addEventListener("keydown", onKey);
