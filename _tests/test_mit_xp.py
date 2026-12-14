@@ -113,7 +113,7 @@ async def m():
     await row(p,"全體 AOE A").locator(".mb .n").click();await p.wait_for_timeout(800)
     await p.click('#dr [data-a="drtab"][data-k="s"]');await p.wait_for_timeout(800)
     ok(await p.locator("#dr .xpv-err").count()==1 and await p.locator("#dr .xpv-err a").count()==0,"讀不出來的站位圖：顯示提示，不連外")
-    th=await p.evaluate("""async(u)=>{const m=await import('./arena-player.js?v=3');return await m.arenaThumb(u,{me:'',job:()=>''});}""",FIRE)
+    th=await p.evaluate("""async(u)=>{const m=await import('./arena-player.js?v=4');return await m.arenaThumb(u,{me:'',job:()=>''});}""",FIRE)
     ok(">MT<" in th and "data:image/webp" in th and "icons/jobs/" not in th,"沒設定職業時用位置文字")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # ---- 手機清單 ----

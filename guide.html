@@ -202,7 +202,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=1">
-<link rel="stylesheet" href="./arena.css?v=3">
+<link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -212,8 +212,8 @@ import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=2";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
-import { validArena, encodeArena, blankArena } from "./arena-data.js?v=1";
-import { mountArena } from "./arena-player.js?v=3";
+import { validArena, encodeArena, blankArena } from "./arena-data.js?v=2";
+import { mountArena } from "./arena-player.js?v=4";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
 import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=3";
@@ -754,7 +754,7 @@ function markSteps(el, i) {
 }
 function mountOne(el, key, entries, v0) {
   const s = xpState[key] || (xpState[key] = { v: v0 || 0, i: 0, mine: true });
-  mountArena(el, entries, { ...xpOpts(), v: s.v, i: s.i, mine: s.mine, onVersion: v => { s.v = v; }, onStep: i => { s.i = i; markSteps(el, i); }, onMine: m => { s.mine = m; } });
+  mountArena(el, entries, { ...xpOpts(), v: s.v, i: s.i, branch:s.branch, onBranch:n=>{s.branch=n}, mine: s.mine, onVersion: v => { s.v = v; }, onStep: i => { s.i = i; markSteps(el, i); }, onMine: m => { s.mine = m; } });
   markSteps(el, s.i);
 }
 
@@ -1134,9 +1134,9 @@ function openXpEditor(bid,fresh=null) {
   modal = { k: "xped", b: bid };
   let m = $("#modal"); if (!m) { renderModal(); m = $("#modal"); }
   m.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-label="調整站位"><h2>調整站位' + (xs.length > 1 ? '<span class="hint" style="margin-left:8px">' + esc(xs[v].label) + '</span>' : "") + '</h2><div class="xpm"></div></div>';
-  modal.h = mountArena(m.querySelector(".xpm"), xs, { ...xpOpts(), me: "", edit: true, v, i: (xpState[bid] || {}).i || 0,
+  modal.h = mountArena(m.querySelector(".xpm"), xs, { ...xpOpts(), me: "", edit: true, v, branch:xpState[bid]?.branch, i: (xpState[bid] || {}).i || 0,
     onClose: () => closeModal(), onError: () => toast("存檔失敗，請再試一次"),
-    onSave: async url => { if (!editing||!canEdit(curGuide())||modal?.b!==bid)throw Error(); if (!validArena(url)) throw new Error("站位圖太大或格式不對"); if(fresh)insBlock(fresh); const x = dB(bid); if (x) { const ys = xpEntries(x); if (ys[v]) { ys[v] = { ...ys[v], url }; x.xs = ys; delete x.url; touch(); } } closeModal(); render(); toast("站位圖已更新（記得按「儲存」）"); } });
+    onSave: async (url,ver,branch,i) => { if (!editing||!canEdit(curGuide())||modal?.b!==bid)throw Error(); if (!validArena(url)) throw new Error("站位圖太大或格式不對"); if(fresh)insBlock(fresh); const x = dB(bid); if (x) { const ys = xpEntries(x); if (ys[v]) { ys[v] = { ...ys[v], url }; x.xs = ys; delete x.url; xpState[bid]={mine:true,...xpState[bid],v,branch,i}; touch(); } } closeModal(); render(); toast("站位圖已更新（記得按「儲存」）"); } });
 }
 
 /* ===== 啟動 ===== */

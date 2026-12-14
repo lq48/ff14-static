@@ -2,7 +2,7 @@
 from lib import *
 
 SEED="""async updated=>{
- const m=await import("./arena-data.js?v=1"),f=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+ const m=await import("./arena-data.js?v=2"),f=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
  const plan=m.blankArena(), step=structuredClone(plan.steps[0]);
  step.objects.find(o=>o.name==="MT").x=180;
  step.layers.push({type:updated?"donut":"circle",a:"MT",size:80,mode:"hit",strike15:65,color:"#bf93ff"});
@@ -63,7 +63,7 @@ async def main():
       await p.click('[data-a="done"]')
       await p.wait_for_timeout(800)
       saved=await p.evaluate("""async()=>{
-        const m=await import('./arena-data.js?v=1');
+        const m=await import('./arena-data.js?v=2');
         const bs=window.__writes.filter(w=>w.path==="statics/s1/guides/gd").at(-1).data.blocks;
         const code=bs.find(b=>b.t==="xp").xs[0].url;
         const step=(await m.decodeArena(code)).steps[0];

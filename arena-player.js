@@ -1,5 +1,6 @@
+import {branchEditor,branchReader} from "./arena-branches.js?v=1";
 // 站位圖的網站介面。共用 V20 時鐘、角色動線及機制繪圖，保留飛地的職業圖示、地板和拖曳控制。
-import {decodeArena,encodeArena,slotOf,arrowOwners} from "./arena-data.js?v=1";
+import {decodeArena,encodeArena,slotOf,arrowOwners} from "./arena-data.js?v=2";
 import {clockFrame,statuses} from "./arena-core.js?v=1";
 import {tools22} from "./arena-tools.js?v=3";
 const NS = "http://www.w3.org/2000/svg";
@@ -337,11 +338,38 @@ export function mountArena(el, entries, opts = {}) {
     try {
       const sc = await decodeArena(e.url);
       if (g !== st.gen) return;
-      st.sc = sc; st.owners = arrowOwners(sc); st.i = Math.min(st.i, sc.steps.length - 1);
-      if (opts.edit) { st.ownedIds = new Set(); st.owners.forEach((k, o) => st.ownedIds.add(o.id)); st.owners = { get: o => st.ownedIds.has(o.id) ? "x" : "" }; }
-      build();
+      st.book=[sc,...(sc.branches||[])];delete sc.branches;
+      if(opts.edit)for(const scene of st.book){
+        const owned=arrowOwners(scene);
+        for(const step of scene.steps)step.objects=step.objects.filter(o=>!owned.has(o))
+      }
+      st.quiz=null;
+      activate(st.branch??opts.branch??0,st.i);
     } catch (err) { console.warn("站位資料",err); if(g===st.gen)el.innerHTML='<div class="xpv-err" role="status">無法讀取這張站位圖。請確認資料是否完整。</div>'; }
   }
+  function activate(index,step){
+    stop();st.armDel=false;
+    st.branch=Math.max(0,Math.min(index,st.book.length-1));st.sc=st.book[st.branch];
+    st.i=Math.max(0,Math.min(step,st.sc.steps.length-1));
+    st.owners=arrowOwners(st.sc);
+    st.ownedIds=new Set();
+    el.classList.remove("v24-asking");
+    el.dataset.branch=String(st.branch);el.dataset.cases=String(st.book.length);
+    build();
+  }
+  const practice={
+    ask(){
+      stop();el.classList.add("v24-asking");
+      branchReader(el,st,practice);
+      el.querySelector("[data-answer]")?.focus({preventScroll:true});
+    },
+    open(index,animate){
+      activate(index,0);
+      opts.onBranch?.(st.branch);opts.onStep?.(0);
+      el.dispatchEvent(new Event("arena-status",{bubbles:true}));
+      if(animate&&!reduced())play();
+    }
+  };
   let studio=null;
   function buildEdit() {
     const scroll=el.querySelector(".xpv-side")?.scrollTop||0;
@@ -356,7 +384,7 @@ export function mountArena(el, entries, opts = {}) {
     h += '<label>這一步的標題<input data-xcap="0" maxlength="60" value="' + esc(caps[0] || "") + '" placeholder="例：0:17 第 2 下"></label>';
     h += '<label>補充說明<input data-xcap="1" maxlength="60" value="' + esc(caps[1] || "") + '"></label>';
     h += '<div class="row"><button type="button" data-xe="undo"' + (st.undo.length ? "" : " disabled") + '>復原</button><button type="button" data-xe="add">複製成新的一步</button><button type="button" data-xe="del"' + (n > 1 ? "" : " disabled") + '>' + (st.armDel ? "再按一次刪除" : "刪除這一步") + '</button></div>';
-    h+='<section class="v23-panel"></section><section class="a-tools"></section>';
+    h+='<section class="v24-editor"></section><section class="v23-panel"></section><section class="a-tools"></section>';
     h += '<div class="row"><button type="button" data-xe="cancel">取消</button><button type="button" class="pri" data-xe="save"' + (st.saving ? " disabled" : "") + '>' + (st.saving ? "儲存中…" : "儲存") + '</button></div></div></div>';
     el.innerHTML = h; el.classList.remove("nomk"); st.tok = new Map(); st.pos = new Map(); st.me = "";
     activeKey="";stop();
@@ -382,6 +410,7 @@ export function mountArena(el, entries, opts = {}) {
     };
     studio=tools22(el,st,[...partyOf(step).keys()].filter(k=>!k.startsWith("#")),{snap,redraw,original,ends,moveParty,constrain,pause:stop,seek:tickAt,point:svgPt,now:()=>q});
     studio.render();
+    branchEditor(el,st,{select(index,i){activate(index,i);el.querySelector(".xpv-side").scrollTop=0},snap});
     el.querySelector(".xpv-side").scrollTop=scroll;
     const current=el.querySelector("[data-xi][aria-current]");
     if(current)current.parentNode.scrollLeft=current.offsetLeft-current.parentNode.offsetLeft-current.parentNode.clientWidth/2;
@@ -392,7 +421,7 @@ export function mountArena(el, entries, opts = {}) {
     const slots = new Set(); sc.steps.forEach(s => partyOf(s).forEach((o, k) => { if (!k.startsWith("#")) slots.add(k); }));
     const me = opts.me && slots.has(opts.me) ? opts.me : "";
     const un = unsupported(sc);
-    let h = '<div class="xpv-top">';
+    let h = '<div class="v24-reader"></div><div class="xpv-top">';
     const lv = levels(entries);
     if (lv) {
       /* 兩層版本：標籤寫成「火・AC」→ 先選火／雷，再選安全區 */
@@ -413,6 +442,7 @@ export function mountArena(el, entries, opts = {}) {
     h += '<div class="xpv-foot"><span>' + (un.length ? "有部分內容這裡沒畫出來，" : "") + (opts.onEdit && typeof matchMedia === "function" && matchMedia("(pointer:fine)").matches && innerWidth >= 900 ? '<button type="button" class="xpv-edbtn" data-xedit>調整站位</button>' : "") + '</span><small>飛地 · 動態站位</small></div>';
     activeKey="";stop();
     el.innerHTML = h; el.classList.toggle("nomk", !markOn()); st.me = me; st.tok = new Map(); st.pos = new Map();
+    branchReader(el,st,practice);
     draw(true);
   }
   const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -537,7 +567,7 @@ export function mountArena(el, entries, opts = {}) {
   }
   /* ----- 編輯 ----- */
   st.undo = []; st.detached = new Set();
-  const snap = () => { st.undo.push({scene:JSON.stringify(st.sc),i:st.i,who:st.who,layer:st.layer}); if (st.undo.length > 40) st.undo.shift(); };
+  const snap = (all=false) => { st.undo.push({all:all===true,branch:st.branch,scene:JSON.stringify(all===true?st.book:st.sc),i:st.i,who:st.who,layer:st.layer}); if (st.undo.length > 40) st.undo.shift(); };
   function drawAtts(svg, step) {
     const g = svg.querySelector(".atts"); let h = "";
     attachments(step).forEach(({ o, who }) => {
@@ -618,13 +648,17 @@ export function mountArena(el, entries, opts = {}) {
   }
   async function editAct(a) {
     const sc = st.sc;
-    if (a === "undo") { if (!st.undo.length) return; const prior=st.undo.pop();st.sc=JSON.parse(prior.scene);st.i=prior.i;st.who=prior.who;st.layer=prior.layer; buildEdit(); }
+    if (a === "undo") { if (!st.undo.length) return; const prior=st.undo.pop();if(prior.all)st.book=JSON.parse(prior.scene);else st.book[prior.branch]=JSON.parse(prior.scene);
+      st.who=prior.who;st.layer=prior.layer;activate(prior.branch,prior.i); }
     else if (a === "add") { snap(); const cp = JSON.parse(JSON.stringify(sc.steps[st.i])); cp.status=[];delete cp.start;delete cp.paths;delete cp.motion; let id = maxId(sc); cp.objects = cp.objects.filter(o => o && !(o.type === "arrow" && st.ownedIds.has(o.id))); cp.objects.forEach(o => { o.id = id++; }); sc.nextId = id; sc.steps.splice(st.i + 1, 0, cp); st.i++; buildEdit(); }
     else if (a === "del") { if (sc.steps.length < 2) return; if (!st.armDel) { st.armDel = true; buildEdit(); setTimeout(() => { if (st.armDel) { st.armDel = false; if (el.isConnected && opts.edit) buildEdit(); } }, 3000); return; } st.armDel = false; snap(); sc.steps.splice(st.i, 1); st.i = Math.max(0, st.i - 1); buildEdit(); }
     else if (a === "cancel") { opts.onClose && opts.onClose(); }
     else if (a === "save") {
       st.saving = true; buildEdit();
-      try { const out=structuredClone(sc);for(const s of out.steps)s.objects=s.objects.filter(o=>o.type!=="arrow"||!st.ownedIds.has(o.id));const url=await encodeArena(out); await opts.onSave(url, st.v); }
+      try { const [main,...branches]=st.book;
+        const url=await encodeArena({...main,branches});
+        await opts.onSave(url,st.v,st.branch,st.i);
+      }
       catch (err) { console.warn("儲存站位", err); st.saving = false; buildEdit(); opts.onError && opts.onError(err); }
     }
   }
@@ -636,9 +670,10 @@ export function mountArena(el, entries, opts = {}) {
     const u = el.querySelector('[data-xe="undo"]'); if (u) u.disabled = !st.undo.length;
   }
   /* 直接跳轉至指定步驟 */
-  const go = i => { if (!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; buildEdit(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
+  const go = i => { if (st.quiz?.asking||!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; buildEdit(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
   function onClick(e) {
     const b = e.target.closest("button,input"); if (!b || !el.contains(b)) return;
+    if(st.quiz?.asking||b.closest(".v24-reader,.v24-editor"))return;
     if(b.closest(".a-tools,.v22-time,.v23-panel,[data-route-mode]"))return;
     if(b.hasAttribute("data-guides")){
       st.guides=st.guides===false;b.setAttribute("aria-pressed",String(st.guides));studio?.sync(q,running);return;
@@ -646,17 +681,17 @@ export function mountArena(el, entries, opts = {}) {
     if(b.hasAttribute("data-restart")){ stop();if(opts.edit)setRunning(true);startAt(0);return }
     if(b.dataset.xe||b.dataset.xi!=null)stop();
     if (b.dataset.xe) { editAct(b.dataset.xe); return; }
-    if (b.hasAttribute("data-xedit")) { stop(); opts.onEdit({ v: st.v, i: st.i }); return; }
+    if (b.hasAttribute("data-xedit")) { stop(); opts.onEdit({ v: st.v, i: st.i, branch:st.branch }); return; }
     if (opts.edit && b.dataset.xi != null) { st.i = +b.dataset.xi; st.armDel = false; buildEdit(); return; }
     if (b.hasAttribute("data-xp")) { if (running) stop(); else play(); return; }
     stop();
-    if (b.dataset.xv != null) { const v = +b.dataset.xv; if (v !== st.v) { st.v = v; opts.onVersion && opts.onVersion(v); load(); } }
+    if (b.dataset.xv != null) { const v = +b.dataset.xv; if (v !== st.v) { st.v = v; st.branch=0;st.quiz=null;opts.onBranch?.(0); opts.onVersion && opts.onVersion(v); load(); } }
     else if (b.dataset.xi != null) go(+b.dataset.xi);
     else if (b.dataset.xs != null) go(st.i + +b.dataset.xs);
     else if (b.hasAttribute("data-xmk")) { try { localStorage.setItem("xpMarks", b.checked ? "1" : "0"); } catch (_) {} el.classList.toggle("nomk", !b.checked); }
     else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); const at=q;draw(true);tickAt(at); }
   }
-  function onKey(e) { if (e.target.closest("input,textarea,select")) return; if(e.target.closest(".v22-time,.v23-panel"))return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
+  function onKey(e) { if (st.quiz?.asking||e.target.closest("input,textarea,select,.v24-reader,.v24-editor")) return; if(e.target.closest(".v22-time,.v23-panel"))return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
   let sx = null;
   const td = e => { sx=opts.edit||e.target.closest("input,button,select")?null:e.touches[0].clientX; }, te = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { stop(); go(st.i + (dx < 0 ? 1 : -1)); } };
   el.addEventListener("click", onClick); el.addEventListener("keydown", onKey);

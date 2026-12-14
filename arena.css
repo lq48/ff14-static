@@ -44,7 +44,7 @@
 /* V22 動態站位編輯 */
 #modal .sheet:has(.v22-work){width:min(1160px,96vw);max-width:96vw;max-height:96dvh;padding:16px 18px 12px}
 #modal .sheet:has(.v22-work) h2{margin-bottom:10px;letter-spacing:.045em}
-#modal .sheet:has(.v22-work) h2:after{content:"V23";font:700 11px system-ui;display:inline-block;vertical-align:middle;background:var(--surface2);color:var(--accent);padding:4px 8px;border-radius:7px;margin-left:9px}
+#modal .sheet:has(.v22-work) h2:after{content:"V24";font:700 11px system-ui;display:inline-block;vertical-align:middle;background:var(--surface2);color:var(--accent);padding:4px 8px;border-radius:7px;margin-left:9px}
 .xpv[data-engine] .xpv-edit:has(.v22-work){grid-template-columns:minmax(0,1fr) minmax(340px,36%);gap:20px}
 .v22-work{min-width:0;font-variant-numeric:tabular-nums;background:var(--surface2);border:1px solid var(--line);border-radius:16px;overflow:hidden;padding:0 14px 10px}
 .v22-bar{display:flex;align-items:center;gap:10px;font-size:12px;height:42px;color:var(--accent)}
@@ -195,3 +195,34 @@
 .v23-path .on-token.chosen .v23-dot{stroke:none}
 .v23-tick{position:absolute;transform:translateX(-50%);background:var(--accent);width:3px;top:8px;bottom:8px;border-radius:2px;box-shadow:0 0 0 1px var(--surface)}
 .v23-routing .v22-target.a-fields{grid-template-columns:minmax(0,1fr)}
+
+/* V24 不同情境共用一張站位圖 */
+.xpv .xpv-side>.v24-editor{order:-3;display:grid;gap:7px;background:var(--surface2);border:1px solid var(--line);padding:10px;border-radius:13px}
+.xpv :is(.v24-editor,.v24-reader){font-size:13px;box-sizing:border-box;width:100%;min-width:0;color:var(--ink);line-height:1.5}
+.xpv :is(.v24-switch,.v24-tabs,.v24-options,.v24-end,.v24-swap){display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.xpv :is(.v24-options,.v24-tabs){flex-wrap:wrap;justify-content:flex-start}
+.xpv :is(.v24-editor,.v24-reader) :is(button,select,input){min-height:34px;font:inherit;line-height:1.4;min-width:0;box-sizing:border-box;padding:6px 9px;border-radius:9px;border:1px solid var(--line);color:var(--ink);background:var(--surface);max-width:100%}
+.xpv :is(.v24-editor,.v24-reader) button{font-weight:600;cursor:pointer;overflow-wrap:anywhere;white-space:normal;height:auto}
+.xpv :is(.v24-editor,.v24-reader) button:hover{border-color:var(--accent)}
+.xpv :is(.v24-editor,.v24-reader) select{flex:1;width:0}
+.xpv .v24-editor label{display:block;margin:8px 0}
+.xpv .v24-editor input{display:block;width:100%;margin-top:3px}
+.xpv .v24-editor summary{cursor:pointer;font-weight:700}
+.xpv :is(.v24-editor,.v24-reader) small{color:var(--muted);font-size:12px;font-weight:400}
+.v24-editor summary small{float:right}
+.v24-editor :is(.v24-end,.v24-swap){margin-top:10px}
+.xpv .v24-editor [data-case=delete]{color:#aa4734}
+.xpv .v24-editor [disabled]{opacity:.55;cursor:default}
+.v24-reader{margin-bottom:8px}
+.v24-reader [data-case=random]{flex:none}
+.xpv .v24-reader :is([aria-pressed=true],[data-case=random]:hover){background:var(--accent);border-color:var(--accent);color:white}
+.xpv .v24-reader [data-case=random]{color:var(--accent);border-color:currentColor}
+.xpv .v24-cue{margin-top:6px;color:var(--muted);overflow-wrap:anywhere}
+.xpv .v24-question,.xpv .v24-result{background:var(--surface2);padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.xpv .v24-question p{margin:24px 0 18px;font-size:17px;font-weight:700}
+.xpv .v24-options{margin-bottom:12px}
+.xpv .v24-options button{min-height:42px;flex:auto}
+.xpv .v24-result{border-left:3px solid var(--accent);margin-bottom:8px;padding:9px 12px}
+.xpv .v24-result.miss{border-color:#c98133}
+.xpv .v24-result p{margin:2px 0}
+.xpv.v24-asking>:not(.v24-reader),figure:has(.v24-asking) .g-party{display:none!important}

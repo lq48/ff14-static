@@ -83,7 +83,7 @@ async def main():
       await ed.locator('[data-xe="save"]').click()
       await p.wait_for_timeout(1900)
       data=await p.evaluate("""async()=>{
-        const m=await import('./arena-data.js?v=1');
+        const m=await import('./arena-data.js?v=2');
         const plan=window.__writes.filter(w=>w.path==="statics/s1/mit/d1").at(-1).data;
         return (await m.decodeArena(plan.rows.r4.xp[0].url)).steps[0];
       }""")
