@@ -327,6 +327,7 @@ textarea.f{min-height:96px;resize:vertical}
 @media (max-width:480px){.litem{grid-template-columns:52px 1fr;gap:10px;padding:10px 12px}}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
+<link rel="stylesheet" href="./arena.css?v=1">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -337,8 +338,8 @@ import { mountNav } from "./nav.js?v=12";
 import { JOBS as JOBS_ALL, jobIcon, safeUrl } from "./common.js?v=5";
 import { hpCheck, hpCfg, aoeOf, parseDmg, fmtN, AOE, ROLE_N, HP_DEF, CHAIN_DEF, TANK_MIT_DEF } from "./mit-hp.js?v=3";
 import { undoToast } from "./ui.js?v=1";
-import { xpIs } from "./xivplan.js?v=4";
-import { xpMount, xpThumb } from "./xp-render.js?v=24";
+import { validArena, encodeArena, blankArena } from "./arena-data.js?v=1";
+import { mountArena, arenaThumb } from "./arena-player.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -449,28 +450,28 @@ function vSlots(){return dSlots().filter(s=>filt==="all"||filt===s||(filt==="min
 const stage=()=>duty&&duty.stages&&duty.stages[cur];
 const rows=()=>(stage()&&stage().rows)||[];
 const prow=id=>((plan.rows||{})[id])||{};
-/* ===== 站位圖（xivplan）與各位置的走法 =====
-   plan.rows[id].xp：[{label, url}]（全員版的 xivplan 分享連結，最多 8 個）
+/* ===== 站位圖與各位置的走法 =====
+   plan.rows[id].xp：[{label, url}]（站位時間軸，最多 8 個版本）
    plan.rows[id].rn：{MT:"…", ST:"…"}（每個位置一句話）
    看的人是誰：上方「只看」選了某個位置就用那個，否則用自己在固團的位置 */
 /* H3：3H 陣容（固定團 comp:"233"）才有，副本有勾 H3 時才顯示 */
 const SLOTS8=["MT","ST","H1","H2","H3","D1","D2","D3","D4"];
 const rnSlots=()=>SLOTS8.filter(k=>k!=="H3"||dSlots().includes("H3"));
 const viewSlot=()=>dSlots().includes(filt)?filt:mySlot();
-const xpOf=p=>(Array.isArray(p.xp)?p.xp:[]).filter(x=>x&&typeof x==="object"&&xpIs(x.url)).slice(0,8);
+const xpOf=p=>(Array.isArray(p.xp)?p.xp:[]).filter(x=>x&&typeof x==="object"&&validArena(x.url)).slice(0,8);
 function rnOf(p){const o={},r=p.rn&&typeof p.rn==="object"?p.rn:{};SLOTS8.forEach(k=>{if(typeof r[k]==="string"&&r[k].trim())o[k]=r[k].trim().slice(0,200);});return o;}
 function rnHTML(p,slot){const rn=rnOf(p);return slot&&rn[slot]?'<p class="rnme"><b>你（'+esc(slot)+'）</b>'+esc(rn[slot])+'</p>':'';}
-/* 站位圖直接畫在網站裡（xp-render.js）；有設定職業的位置用職業圖示，沒有就用位置文字 */
+/* 站位圖直接畫在網站裡（arena-player.js）；有設定職業的位置用職業圖示，沒有就用位置文字 */
 const xpOpts=me=>({me,job:s=>{const j=compOf(s);return j&&JOB[j]?j:"";},jobImg:j=>"icons/jobs/"+j+".webp"});
 function mountXp(root,rowId){const el=root.querySelector(".xpmount");if(!el)return;const xs=xpOf(prow(rowId));if(!xs.length)return;
   if(xpSt.row!==rowId){xpSt.row=rowId;xpSt.v=0;xpSt.i=0;}
-  xpMount(el,xs,{...xpOpts(viewSlot()),v:xpSt.v,i:xpSt.i,mine:xpSt.mine,onVersion:v=>{xpSt.v=v;},onStep:i=>{xpSt.i=i;},onMine:m=>{xpSt.mine=m;},
+  mountArena(el,xs,{...xpOpts(viewSlot()),v:xpSt.v,i:xpSt.i,mine:xpSt.mine,onVersion:v=>{xpSt.v=v;},onStep:i=>{xpSt.i=i;},onMine:m=>{xpSt.mine=m;},
     onEdit:canAll()?(({v,i})=>{modal={k:"xped",r:rowId,v,i};renderModal();}):null});}
 /* 手機清單：小縮圖（第一步、只看自己），點了開完整播放器 */
 function xpThumbBtn(p,rowId,slot){const xs=xpOf(p);if(!xs.length)return"";
   return'<button type="button" class="xpthb" data-a="xpopen" data-r="'+esc(rowId)+'"><span class="xpthi" data-xpt="'+esc(rowId)+'" data-s="'+esc(slot||"")+'"></span><span><b>站位圖</b><small>'+xs.map(x=>esc(x.label||"站位圖")).join("／")+'・點開看每一步</small></span></button>';}
 function fillThumbs(root){(root||document).querySelectorAll("[data-xpt]:not([data-ok])").forEach(el=>{el.dataset.ok="1";const xs=xpOf(prow(el.dataset.xpt));if(!xs.length)return;
-  xpThumb(xs[0].url,xpOpts(el.dataset.s)).then(h=>{el.innerHTML=h;}).catch(e=>console.warn("xivplan",e));});}
+  arenaThumb(xs[0].url,xpOpts(el.dataset.s)).then(h=>{el.innerHTML=h;}).catch(e=>console.warn("站位圖",e));});}
 const assign=(s,id)=>((((slotDocs[s]||{}).a)||{})[id])||[];
 function skIco(j,sk,cls){const role=(JOB[j]||{}).r||"dps";if(sk.img&&!badImg.has(sk.img))return '<img class="ico'+(cls?" "+cls:"")+'" src="'+esc(sk.img)+'" alt="'+esc(sk.name)+'" title="'+esc(sk.name)+'" data-role="'+esc(role)+'" data-nm="'+esc(sk.name.slice(0,2))+'">';return '<span class="tx '+role+(cls?" "+cls:"")+'" role="img" aria-label="'+esc(sk.name)+'" title="'+esc(sk.name)+'">'+esc(sk.name.slice(0,2))+'</span>';}
 
@@ -693,7 +694,7 @@ function pvShow(el){const id=el.dataset.pv,p=prow(id),r=rows().find(x=>x.id===id
   let box=$("#pvbox");if(!box){box=document.createElement("div");box.id="pvbox";box.className="pvbox";box.setAttribute("role","tooltip");document.body.appendChild(box);}
   const im=(p.imgs||[])[0];
   const vs=viewSlot(),rn=rnOf(p),nx=xpOf(p).length;
-  box.innerHTML='<b>'+esc(r.mech||"")+'</b>'+(vs&&rn[vs]?'<p class="rnme"><b>你（'+esc(vs)+'）</b>'+esc(rn[vs])+'</p>':'')+(nx?'<small>xivplan 站位圖 '+nx+' 張，點開看'+(vs?'你的版本':'')+'</small>':'')+(im?'<span class="lzi ld"><img data-lazy="'+esc(im)+'" alt="'+esc((r.mech||"")+" 站位圖")+'"></span>'+((p.imgs||[]).length>1?'<small>還有 '+(p.imgs.length-1)+' 張，點開看全部</small>':''):'')+(p.note?'<p>'+esc(p.note)+'</p>':'')+((p.links||[]).length?'<small>連結：'+esc(p.links.map(l=>l.label||l.url).join("、"))+'</small>':'');
+  box.innerHTML='<b>'+esc(r.mech||"")+'</b>'+(vs&&rn[vs]?'<p class="rnme"><b>你（'+esc(vs)+'）</b>'+esc(rn[vs])+'</p>':'')+(nx?'<small>動態站位圖 '+nx+' 張，點開看'+(vs?'你的版本':'')+'</small>':'')+(im?'<span class="lzi ld"><img data-lazy="'+esc(im)+'" alt="'+esc((r.mech||"")+" 站位圖")+'"></span>'+((p.imgs||[]).length>1?'<small>還有 '+(p.imgs.length-1)+' 張，點開看全部</small>':''):'')+(p.note?'<p>'+esc(p.note)+'</p>':'')+((p.links||[]).length?'<small>連結：'+esc(p.links.map(l=>l.label||l.url).join("、"))+'</small>':'');
   const b=el.getBoundingClientRect(),W=Math.min(360,innerWidth-24);box.style.width=W+"px";box.hidden=false;
   const x=Math.min(innerWidth-W-12,Math.max(12,b.left)),below=b.bottom+8;box.style.left=x+"px";box.style.top=below+"px";
   if(im){if(imgCache[im])fillImgs(im);else loadImg(im);}
@@ -765,8 +766,8 @@ function renderDrawer(){
           h+='<div class="fld"><span>相關攻略</span>'+gl.map((x,i)=>{const n=glInfo(x);return'<div class="lk"><span>'+IC.book+esc(n?n.title+(n.head?" › "+n.head:"")+(n.missingHead?"（段落已刪除）":""):"（文章已刪除）")+'</span><button class="ib" aria-label="移除這個攻略連結" data-a="gldel" data-i="'+i+'">'+IC.x+'</button></div>';}).join("")+
             (gl.length<3?(opts.length?'<div class="two"><select class="f" id="glSel" aria-label="選擇攻略的段落"><option value="">選擇文章或段落…</option>'+opts.map(o=>'<option value="'+esc(o.v)+'">'+esc(o.t)+'</option>').join("")+'</select><button class="btn" data-a="gladd">連到攻略</button></div>':'<p class="hint">這個副本還沒有攻略文章。</p>'):'')+'</div>';}
         h+='<div class="fld"><span>站位圖</span>'+xs.map((x,i)=>'<div class="lk xpl"><span>'+IC.map+esc(x.label||"站位圖")+'</span><button class="ib" aria-label="刪除站位圖 '+esc(x.label||"")+'" data-a="xpdel" data-i="'+i+'">'+IC.x+'</button></div>').join("")+
-          (xs.length<8?'<div class="two"><input class="f" id="xpL" placeholder="名稱，例：火" maxlength="20"><input class="f" id="xpU" placeholder="xivplan 分享連結" inputmode="url"></div><button class="btn" data-a="xpadd">新增站位圖</button>':'')+
-          '<p class="hint">在 xivplan 畫好全員版，按「Share」複製連結貼上；網站會自己畫出來，每個人看到自己的位置。</p></div>';
+          (xs.length<8?'<div class="two"><input class="f" id="xpL" placeholder="版本名稱，例如 火" maxlength="20"><button class="btn primary" data-a="xpadd">＋ 動態站位</button></div>':'')+
+          '<p class="hint">直接製作動線與機制。儲存後，引用這一列的攻略也會更新。</p></div>';
         h+='<details class="fld rned"'+(Object.keys(rn).length?' open':'')+'><summary>各位置的走法<small>每個人會看到自己那句</small></summary><div class="rngrid">'+rnSlots().map(k=>{const j=compOf(k);return'<label><small>'+k+(j&&JOB[j]?' '+jobIcon(j,14):'')+'</small><input class="f" data-rn="'+k+'" value="'+esc(rn[k]||"")+'" maxlength="200"></label>';}).join("")+'</div></details>';
         h+='<label class="fld"><span>本團解法</span><textarea class="f" data-p="note" placeholder="例：分攤去 A 點，坦克站王前面">'+esc(p.note||"")+'</textarea></label>';
         h+='<div class="fld"><span>參考圖片</span>'+(ims.length?imgHTML():'')+'<label class="btn" style="text-align:center">'+(uploading?"上傳中…":"上傳圖片")+'<input type="file" accept="image/*" multiple id="up" hidden></label><p class="hint">遊戲截圖、攻略圖都可以，會自動壓縮。</p></div>';
@@ -841,7 +842,7 @@ async function delImg(id){const rowId=sel;setP(rowId,{imgs:(prow(rowId).imgs||[]
 
 /* ===== 點擊 ===== */
 function newRow(kind){const r={id:uid(),t:"",mech:"",tag:"",ctag:"",hits:[]};if(kind)r.kind=kind;return r;}
-function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,rs=rows();let i;
+async function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,rs=rows();let i;
   if(a==="tools"){toolsOpen=!toolsOpen;render();if(toolsOpen){const m=document.querySelector(".tmenu");if(m&&m.getBoundingClientRect().left<8){m.style.left="0";m.style.right="auto";}const f=document.querySelector(".tmenu button");if(f)f.focus();}return;}
   if(toolsOpen&&b.closest(".tmenu"))toolsOpen=false;
   if(a==="stage"){cur=+b.dataset.i;sel=null;renderDrawer();render();}
@@ -859,9 +860,15 @@ function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;const a=b.
   else if(a==="sedit"&&canAll()){drEdit=true;renderDrawer();const f=document.querySelector("#dr .drp-s input,#dr .drp-s textarea");if(f)f.focus();}
   else if(a==="sdone"){drEdit=false;renderDrawer();const f=document.querySelector('#dr [data-a="sedit"]');if(f)f.focus();}
   else if(a==="xpopen"){const xs=xpOf(prow(b.dataset.r));if(!xs.length)return;modal={k:"xp",r:b.dataset.r,s:b.querySelector("[data-s]")?b.querySelector("[data-s]").dataset.s:""};renderModal();}
-  else if(a==="xpadd"&&canAll()){const L=($("#xpL").value||"").trim().slice(0,20),U=($("#xpU").value||"").trim();
-    if(!xpIs(U)){toast("請貼 xivplan 的分享連結（https://xivplan.netlify.app/#/plan/…）");return;}
-    setP(sel,{xp:[...xpOf(prow(sel)),{label:L||"站位圖",url:U}].slice(0,8)});renderDrawer();renderGrid();toast("已加入站位圖");}
+  else if(a==="xpadd"&&canAll()){
+    const rid=sel,label=($("#xpL").value||"").trim().slice(0,20)||"動態站位";
+    if(xpOf(prow(rid)).length>=8)return;
+    try{
+      const url=await encodeArena(blankArena(dSlots().includes("H3")?["MT","ST","H1","H2","H3","D1","D2","D3"]:undefined));
+      if(rid!==sel||!canAll()||modal)return;
+      modal={k:"xped",r:rid,v:0,i:0,fresh:{url,label}};renderModal();
+    }catch{toast("無法建立站位圖")}
+  }
   else if(a==="xpdel"&&canAll()){const i=+b.dataset.i,xs=xpOf(prow(sel));if(!armed(b,"再按一次刪除"))return;xs.splice(i,1);setP(sel,{xp:xs.length?xs:null});renderDrawer();renderGrid();}
   else if(a==="drtab"){drTab=b.dataset.k;drTabPick=true;renderDrawer();const t=document.querySelector('#dr [data-a="drtab"][data-k="'+drTab+'"]');if(t)t.focus();}
   else if(a==="dclose"){sel=null;renderDrawer();renderGrid();}
@@ -921,17 +928,19 @@ function renderModal(){
   let m=$("#modal");if(!m){m=document.createElement("div");m.id="modal";m.className="modal";document.body.appendChild(m);m.addEventListener("click",e=>{if(e.target===m){if(modal&&modal.k==="xped"&&modal.h&&modal.h.dirty()){toast("還有沒儲存的調整：按「儲存」或「取消」");return;}closeModal();return;}else onClick(e);});m.addEventListener("change",onModalChange);m.addEventListener("input",onModalInput);m.addEventListener("change",onModalInput);}
   let h='<div class="sheet" role="dialog" aria-modal="true">';
   /* 調整站位（電腦版）：大視窗編輯，存回同一個站位圖 */
-  if(modal.k==="xped"){const r=rows().find(x=>x.id===modal.r)||{},xs=xpOf(prow(modal.r));if(!xs.length||!canAll()){closeModal();return;}
+  if(modal.k==="xped"){const r=rows().find(x=>x.id===modal.r)||{},fresh=modal.fresh,xs=fresh?[fresh]:xpOf(prow(modal.r));if(!xs.length||!canAll()){closeModal();return;}
     m.innerHTML='<div class="sheet xpedsheet" role="dialog" aria-modal="true" aria-label="調整站位：'+esc(r.mech||"")+'"><div class="xph"><h2>調整站位<span class="sub">'+esc((r.t?r.t+" ":"")+(r.mech||""))+'</span></h2></div><div class="xpmount"></div></div>';
     const rid=modal.r;
-    modal.h=xpMount(m.querySelector(".xpmount"),xs,{...xpOpts(""),edit:true,v:modal.v,i:modal.i,
+    modal.h=mountArena(m.querySelector(".xpmount"),xs,{...xpOpts(""),edit:true,v:modal.v,i:modal.i,
       onClose:()=>closeModal(),
       onError:()=>toast("存檔失敗，請再試一次"),
-      onSave:async(url,v)=>{if(!xpIs(url))throw new Error("站位圖太大或格式不對");const cur=xpOf(prow(rid));if(!cur[v])throw new Error("站位圖已被刪除");
+      onSave:async(url,v)=>{if(!validArena(url)||!canAll()||modal?.r!==rid)throw Error();const cur=xpOf(prow(rid));
+        if(fresh){if(cur.length>=8)throw Error();v=cur.length;cur.push(fresh);drEdit=false}
+        else if(!cur[v]||cur[v].url!==xs[v].url)throw Error("站位圖已更新");
         cur[v]={label:cur[v].label,url};setP(rid,{xp:cur});xpSt.row=rid;xpSt.v=v;closeModal();renderDrawer();renderGrid();toast("站位圖已儲存");}});
     return;}
   if(modal.k==="xp"){const r=rows().find(x=>x.id===modal.r)||{};m.innerHTML='<div class="sheet xpsheet" role="dialog" aria-modal="true" aria-label="'+esc(r.mech||"")+' 站位圖"><div class="xph"><h2>'+esc(r.mech||"站位圖")+(r.t?'<span class="sub">'+esc(r.t)+'</span>':'')+'</h2><button class="ib" data-a="mclose" aria-label="關閉">'+IC.x+'</button></div>'+rnHTML(prow(modal.r),modal.s)+'<div class="xpmount"></div></div>';
-    xpMount(m.querySelector(".xpmount"),xpOf(prow(modal.r)),xpOpts(modal.s));return;}
+    mountArena(m.querySelector(".xpmount"),xpOf(prow(modal.r)),xpOpts(modal.s));return;}
   if(modal.k==="img"){m.innerHTML='<div class="sheet img" role="dialog" aria-modal="true" aria-label="站位圖"><img src="'+esc(modal.src)+'" alt="站位圖放大"><div class="end"><button class="btn" data-a="mclose">關閉</button></div></div>';return;}
   if(modal.k==="fxref"){m.innerHTML=h+fxRefHTML()+'</div>';return;}
   if(modal.k==="libmerge"){m.innerHTML=h+libMergeHTML()+'</div>';return;}
@@ -1139,7 +1148,7 @@ function importStrat(o,b){if(!tid||!canAll()){toast("要從固團頁面進來，
   if(!armed(b,"再按一次匯入"))return;
   (Array.isArray(o.rows)?o.rows:[]).forEach(x=>{if(!x||typeof x!=="object")return;const r=all.find(r=>r.kind!=="head"&&String(r.t||"")===String(x.t||"")&&String(r.mech||"")===String(x.mech||""));
     if(!r){miss.push((x.t||"")+" "+(x.mech||""));return;}
-    const patch={};const xs=(Array.isArray(x.xp)?x.xp:[]).filter(y=>y&&xpIs(y.url)).slice(0,8).map(y=>({label:String(y.label||"站位圖").slice(0,20),url:y.url}));if(xs.length)patch.xp=xs;
+    const patch={};const xs=(Array.isArray(x.xp)?x.xp:[]).filter(y=>y&&validArena(y.url)).slice(0,8).map(y=>({label:String(y.label||"站位圖").slice(0,20),url:y.url}));if(xs.length)patch.xp=xs;
     const rn=rnOf({rn:x.rn});if(Object.keys(rn).length)patch.rn=rn;if(Object.keys(patch).length){setP(r.id,patch);n++;}});
   closeModal();render();toast(n?"已匯入 "+n+" 個機制的站位圖與走法"+(miss.length?"（找不到："+miss.join("、")+"）":""):"找不到對應的機制："+miss.join("、"));}
 async function importStage(o,b){

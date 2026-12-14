@@ -27,14 +27,6 @@
   "v": 1,
   "sha": "acd8ac833cbcd8d9"
  },
- "xivplan.js": {
-  "v": 4,
-  "sha": "57854dbf51242625"
- },
- "xp-render.js": {
-  "v": 24,
-  "sha": "6bf5920843318e21"
- },
  "fof.js": {
   "v": 7,
   "sha": "f602b862e88fade9"
@@ -52,11 +44,31 @@
   "sha": "e94d80bfebe836e3"
  },
  "guide-desk.js": {
-  "v": 1,
-  "sha": "4f1ecc8c7804e0b8"
+  "v": 2,
+  "sha": "f99f68eee6920bc5"
  },
  "guide-copy.js": {
   "v": 1,
   "sha": "8d4469ede341223d"
+ },
+ "arena.css": {
+  "v": 1,
+  "sha": "673737b054a74106"
+ },
+ "arena-data.js": {
+  "v": 1,
+  "sha": "baecdcb37077463c"
+ },
+ "arena-player.js": {
+  "v": 1,
+  "sha": "837b0b725ab76ef4"
+ },
+ "arena-core.js": {
+  "v": 1,
+  "sha": "7b067d0aaaa2a5a6"
+ },
+ "arena-tools.js": {
+  "v": 1,
+  "sha": "c43a7cb7023bacde"
  }
 }

@@ -35,7 +35,7 @@ async def m():
     ok(W and E and "aria-label=\"MT\"" in W[0] and "aria-label=\"H1\"" in E[0],"東＋西：雙 T 西、雙補東")
     # 圈跟著 DD 走：第 2 步的圈畫在「跟著隊員」的圖層
     await p.click('.blc .xpv-steps [data-xi="1"]');await p.wait_for_timeout(300)
-    ok(await p.locator(".blc .fz circle").count()==2,"第 2 步：兩個黃圈跟著被點名的 DD 移動")
+    ok(len((await p.locator(".blc .xpv-stage svg").first.get_attribute("data-follows")).split())==2 and await p.locator(".blc .v21-plane canvas").count()==1,"第 2 步：兩個黃圈跟著被點名的 DD 移動")
     # 小一級的標題
     ok(await p.locator("h4.bh.sub").count()==4 and await p.locator(".toc a.sub2").count()==4,"P3 底下的機制是小一級標題（目錄縮排）")
     ok(await p.locator('.blc [data-a="lcpk"][aria-pressed="true"]').count()==2 and "圈" in await res.inner_text(),"隨機出題")

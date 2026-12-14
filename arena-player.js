@@ -1,11 +1,7 @@
-/* 站位圖播放器：把 xivplan 的場景直接畫在網站裡（不用跳到 xivplan）
-   - xpMount(el, entries, opts)：entries＝[{label,url}]（火／雷…），opts＝{me:"H2", job:slot=>"WHM"|"" , jobImg:job=>url}
-   - 支援的物件：場地（圓／方、格線、刻度）、場地標記、隊員、王、扇形、圓形、甜甜圈、矩形、直線、箭頭、文字
-     其他物件不畫，並在下面提示「到 xivplan 看完整內容」
-   - 座標：xivplan 以場地中心為 (0,0)、y 朝北；旋轉 0＝北、順時針。SVG 的 y 朝下，所以 y 取負號
-   - 隊員在步驟之間用動畫移動（有開「減少動態效果」就直接跳） */
-import { xpDecode, xpEncode, xpSlotOf, xpArrowOwners } from "./xivplan.js?v=4";
-
+// 站位圖的網站介面。共用 V20 時鐘、角色動線及機制繪圖，保留飛地的職業圖示、地板和拖曳控制。
+import {decodeArena,encodeArena,slotOf,arrowOwners} from "./arena-data.js?v=1";
+import {clockFrame,statuses} from "./arena-core.js?v=1";
+import {tools21} from "./arena-tools.js?v=1";
 const NS = "http://www.w3.org/2000/svg";
 const ROLE_OF = { MT: "t", ST: "t", H1: "h", H2: "h", H3: "h", D1: "d", D2: "d", D3: "d", D4: "d" };
 const NAME_ROLE = { DPS: "d", "坦克": "t", "補師": "h", TANK: "t", HEALER: "h" };
@@ -48,14 +44,22 @@ export function stepLabel(sc, i) {
 }
 /* 視窗：把所有步驟裡的人、標記、王都框進來，四周留一點空間；整份圖用同一個框，換步驟時畫面不會跳 */
 /* 畫面：整個場地＋外圈刻度（大家想看完整的場地，不自動放大） */
-const VB = new WeakMap();
+function margin21(sc){
+  const {w,h}=arenaInfo(sc);let spread=40;
+  for(const s of sc.steps)for(const l of s.layers||[]){
+    if(["foe","tag","line"].includes(l.type)||l.hide)continue;
+    const a=l.a&&partyOf(s).get(l.a), x=num(a?.x??l.x),y=num(a?.y??l.y),r=num(l.size);
+    spread=Math.max(spread,Math.abs(x)+r-w/2+12,Math.abs(y)+r-h/2+12);
+  }
+  return Math.min(spread,Math.min(w,h)*.30);
+}
+const VB=new WeakMap();
 function viewBox(sc) {
   if (VB.has(sc)) return VB.get(sc);
-  const { w, h, circle, R } = arenaInfo(sc), m = 30, W = (circle ? R * 2 : w) + m * 2, H = (circle ? R * 2 : h) + m * 2;
+  const { w, h, circle, R } = arenaInfo(sc), m = margin21(sc), W = (circle ? R * 2 : w) + m * 2, H = (circle ? R * 2 : h) + m * 2;
   const v = [-W / 2, -H / 2, W, H]; VB.set(sc, v); return v;
 }
-/* 場地底圖：xivplan 內建的場地我們用向量重畫（線條清楚、不用連到 xivplan）；
-   本站 arena/ 資料夾裡的圖直接用。e11＝絕伊甸 P1（依 xivplan 的 e11.svg 重畫，MIT 授權，見 arena/README.md） */
+// 副本地板來源見 arena/README.md。
 const FLOOR = { fill: "#40352c", light: "#4c4034", dark: "#352b21", grid: "#6e5a48", rim: "#7a6553" };
 const PRESET = {
   "/arena/e11.svg": R => {
@@ -73,7 +77,7 @@ function floorSVG(sc) {
   const cid = "xpclip" + (++clipN);
   let s = `<defs><clipPath id="${cid}">${shape}</clipPath></defs><g class="xpv-floor">` + shape.replace("/>", ` fill="${FLOOR.fill}"/>`);
   s += `<g clip-path="url(#${cid})">`;
-  if (PRESET[bg]) s += PRESET[bg](R);
+  if (Object.hasOwn(PRESET,bg)) s += PRESET[bg](R);
   else { const m = bg.match(LOCAL_BG); if (m) s += `<image href="${esc(m[1])}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>`; }
   const gl = (x1, y1, x2, y2) => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${FLOOR.grid}" stroke-width="1.5"/>`;
   if (g.type === "radial" && circle) {
@@ -86,7 +90,7 @@ function floorSVG(sc) {
     for (let i = 1; i < rows; i++) { const y = -h / 2 + h * i / rows; s += gl(-w / 2, y, w / 2, y); }
   }
   s += "</g>" + shape.replace("/>", ` fill="none" stroke="${FLOOR.rim}" stroke-width="2"/>`);
-  /* 外圈刻度：和 xivplan 一樣是小方塊，主刻度大一點、顏色亮一點 */
+  /* 外圈刻度：和 舊版 一樣是小方塊，主刻度大一點、顏色亮一點 */
   if (t.type === "radial" && circle) {
     const tick = (b, sz, c) => { const [x, y] = dir(b, R + 15); return `<rect x="${(-sz / 2).toFixed(1)}" y="${(-sz / 2).toFixed(1)}" width="${sz}" height="${sz}" fill="${c}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${b + 45})"/>`; };
     const mc = Math.min(num(t.minorCount, 0), 360), Mc = Math.min(num(t.majorCount, 0), 36), maj = new Set();
@@ -94,31 +98,6 @@ function floorSVG(sc) {
     for (let i = 0; i < mc; i++) { const b = num(t.minorStart, 0) + i * 360 / mc; if (!maj.has(Math.round(((b % 360) + 360) % 360 * 10))) s += tick(b, 5.5, "#8fb2cf"); }
   }
   return s + "</g>";
-}
-/* 攻擊範圍：填色淡、邊線清楚 */
-function zone(o) {
-  const x = num(o.x), y = -num(o.y), c = col(o.color), a = op(o), hol = !!o.hollow;
-  const st = hol ? `fill="none" stroke="${c}" stroke-width="4" opacity="${a}"` : `fill="${c}" fill-opacity="${Math.min(.6, a).toFixed(2)}" stroke="${c}" stroke-opacity=".95" stroke-width="2.5"`;
-  if (o.type === "circle") return `<circle cx="${x}" cy="${y}" r="${Math.max(1, num(o.radius, 20))}" ${st}/>`;
-  if (o.type === "cone") {
-    const r = num(o.radius, 100), ang = Math.max(1, Math.min(360, num(o.coneAngle, 90))), b = num(o.rotation);
-    if (ang >= 360) return `<circle cx="${x}" cy="${y}" r="${r}" ${st}/>`;
-    const [ax, ay] = dir(b - ang / 2, r), [bx, by] = dir(b + ang / 2, r);
-    return `<path d="M${x} ${y}L${(x + ax).toFixed(1)} ${(y + ay).toFixed(1)}A${r} ${r} 0 ${ang > 180 ? 1 : 0} 1 ${(x + bx).toFixed(1)} ${(y + by).toFixed(1)}Z" ${st} stroke-linejoin="round"/>`;
-  }
-  if (o.type === "donut") {
-    const r = num(o.radius, 100), ri = Math.min(num(o.innerRadius, r / 2), r - 1);
-    return `<path fill-rule="evenodd" d="M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0ZM${x - ri} ${y}a${ri} ${ri} 0 1 0 ${2 * ri} 0a${ri} ${ri} 0 1 0 ${-2 * ri} 0Z" ${st}/>`;
-  }
-  if (o.type === "rect") {
-    const w = num(o.width, 50), h = num(o.height, 50);
-    return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" transform="rotate(${num(o.rotation)} ${x} ${y})" ${st}/>`;
-  }
-  if (o.type === "line") {
-    const L = num(o.length, 100), w = num(o.width, 20);
-    return `<rect x="${x - w / 2}" y="${y - L}" width="${w}" height="${L}" transform="rotate(${num(o.rotation)} ${x} ${y})" ${st}/>`;
-  }
-  return "";
 }
 function arrowSVG(o, mine) {
   /* 粗箭頭（寬度 16 以上）：半透明色塊，用來表示擊退、推動等範圍效果 */
@@ -146,29 +125,6 @@ function markerSVG(o) {
 }
 /* 王：中間是王的圖示，外圈是「身位圈」——
    有面向（ring 不是 omni）：正前方三角形、左右兩側雙箭頭、背後留缺口，一眼看出正面／側面／背面 */
-function enemySVG(o) {
-  const x = num(o.x), y = -num(o.y), r = Math.max(14, Math.min(num(o.radius, 40), 200)), c = col(o.color, "#e0243a"), b = num(o.rotation);
-  const facing = o.ring && o.ring !== "omni", ri = r * .8, gap = 70;
-  const arc = (R, w, op2) => {
-    if (!facing) return `<circle r="${R}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op2}"/>`;
-    const a0 = 180 + gap / 2, a1 = 180 - gap / 2 + 360, [sx, sy] = dir(a0, R), [ex, ey] = dir(a1, R);
-    return `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)}A${R} ${R} 0 1 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op2}" stroke-linecap="round"/>`;
-  };
-  let s = `<g class="xe" transform="translate(${x} ${y}) rotate(${b})"><circle r="${r}" fill="${c}" fill-opacity=".1"/>` + arc(r, 3.5, .95) + arc(ri, 1.8, .7);
-  if (facing) {
-    const t = Math.max(9, r * .22);
-    s += `<path d="M0 ${-(r + t * 1.25)}L${t * .62} ${-r + 1}L${-t * .62} ${-r + 1}Z" fill="${c}"/>`;
-    /* 兩側：內圈和外圈之間的雙「^」，尖端朝王的正面（上大下小） */
-    const ch = sx => { const X = sx * (r + ri) / 2, h = (r - ri) * .46;
-      return [[-h * .35, 1], [h * .75, .7]].map(([dy, k]) => `<path d="M${(X - h * k).toFixed(1)} ${(dy + h * .55 * k).toFixed(1)}L${X.toFixed(1)} ${(dy - h * .45 * k).toFixed(1)}L${(X + h * k).toFixed(1)} ${(dy + h * .55 * k).toFixed(1)}" fill="none" stroke="${c}" stroke-width="${k < 1 ? 1.3 : 1.7}" stroke-linejoin="round" stroke-linecap="round"/>`).join(""); };
-    s += ch(1) + ch(-1);
-  }
-  /* 王的圖示（自己畫的惡魔盾牌）：大小跟著身位圈，不跟著轉 */
-  const k = Math.min(r * .42, 34);
-  s += `<g transform="rotate(${-b}) scale(${(k / 50).toFixed(3)})"><path d="M-46 -44L-20 -26Q0 -36 20 -26L46 -44L42 2Q32 34 0 54Q-32 34 -42 2Z" fill="#3a2350" stroke="#c48ee6" stroke-width="4" stroke-linejoin="round"/>` +
-    `<path d="M-26 -6L-8 2L-10 8L-26 2Z M26 -6L8 2L10 8L26 2Z" fill="#ef7fe0"/><path d="M-20 18L-12 30L-6 20L0 32L6 20L12 30L20 18L20 26Q0 40 -20 26Z" fill="#ef7fe0"/></g>`;
-  return s + "</g>";
-}
 function textSVG(o) {
   const x = num(o.x), y = -num(o.y), fs = Math.max(10, Math.min(num(o.fontSize, 18), 40));
   return `<text class="xx" x="${x}" y="${y + fs * .35}" font-size="${fs}" fill="${col(o.color, "#ffffff")}" text-anchor="middle">${esc(String(o.text || "").slice(0, 60))}</text>`;
@@ -185,7 +141,7 @@ function tokenInner(slot, name, opts) {
   return `<circle r="${S / 2}" fill="${c}" stroke="#0d1220" stroke-width="3"/><circle r="${S / 2 - 3}" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/><text y="6.5" class="xpt">${esc(t)}</text>`;
 }
 
-export function xpUnsupported(sc) {
+export function unsupported(sc) {
   const s = new Set();
   sc.steps.forEach(st => (st.objects || []).forEach(o => { if (o && !SUPPORTED.has(o.type)) s.add(o.type); }));
   return [...s];
@@ -214,9 +170,9 @@ function layerSVG(sc, i, me, owners, live, skip) {
   objs.forEach(o => {
     if (!o || TO.has(o) || (skip && skip.has(o))) return;
     if (o.type === "circle" && o.hollow && /^#ffe14a$/i.test(o.color || "")) return; // 舊版「只看自己」連結裡的黃圈：交給播放器畫
-    if (["circle", "cone", "donut", "rect", "line"].includes(o.type)) z += zone(o);
+    if (["circle", "cone", "donut", "rect", "line"].includes(o.type)) return;
     else if (o.type === "marker") mk += markerSVG(o);
-    else if (o.type === "enemy") en += enemySVG(o);
+    else if (o.type === "enemy") return;
     else if (o.type === "arrow") {
       if (owners.get(o)) return;   // 隊員的移動箭頭不畫，改用自動算出的細虛線軌跡
       ar += arrowSVG(o, false);
@@ -249,21 +205,17 @@ function spread(P, prev) {
   });
   return pos;
 }
-/* 兩點之間的路徑：直線（實際走位多半走直線） */
-function lerp(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-}
-/* 軌跡：上一步位置 → 這一步位置的細虛線，起點留一個淡淡的小點 */
-function trailSVG(a, b, me) {
-  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 8) return "";
-  const pts = []; for (let i = 0; i <= 16; i++) { const p = lerp(a, b, i / 16); pts.push(p[0].toFixed(1) + " " + p[1].toFixed(1)); }
+/* 虛線路徑和播放使用相同的轉折點。 */
+function trailSVG(a,b,me,nodes=[]){
+  if(!nodes.length&&Math.hypot(b[0]-a[0],b[1]-a[1])<8)return "";
+  const pts=[a,...nodes.map(([x,y])=>[x,-y]),b].map(([x,y])=>x.toFixed(1)+" "+y.toFixed(1));
   const c = me ? ME_RING : "#ffffff", so = me ? .9 : .45;
   return `<g class="trl${me ? " me" : ""}"><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${me ? 5 : 4}" fill="${c}" fill-opacity="${me ? .55 : .35}"/>` +
     `<path d="M${pts.join("L")}" fill="none" stroke="${c}" stroke-opacity="${so}" stroke-width="${me ? 3 : 2}" stroke-dasharray="${me ? "7 6" : "5 6"}" stroke-linecap="round"/></g>`;
 }
 function partyOf(st) {
   const m = new Map();
-  (st.objects || []).forEach(o => { if (o && o.type === "party") { const k = xpSlotOf(o.name) || ("#" + o.id); if (!m.has(k)) m.set(k, o); } });
+  (st.objects || []).forEach(o => { if (o && o.type === "party") { const k = slotOf(o.name) || ("#" + o.id); if (!m.has(k)) m.set(k, o); } });
   return m;
 }
 
@@ -323,7 +275,7 @@ function css() { if (cssDone) return; cssDone = true; const s = document.createE
 /* ===== 編輯（只在電腦版、能編輯全部的人）=====
    - 拖曳隊員：這一步裡以他為中心的圈（分攤、點名）會跟著走；兩人共用的圈要兩個人都移開才跟
    - 拖曳場地標記：所有步驟一起移
-   - 存檔時依前後位置重新產生移動箭頭（給 xivplan 看），網站上仍用細虛線軌跡 */
+   - 存檔時依前後位置重新產生移動箭頭（給 舊版 看），網站上仍用細虛線軌跡 */
 const ATT_TYPES = new Set(["circle", "donut"]);
 const near = (a, b, d) => Math.hypot(num(a.x) - num(b.x), num(a.y) - num(b.y)) < d;
 function attachments(step) {
@@ -336,25 +288,6 @@ function attachments(step) {
   return out;
 }
 function maxId(sc) { let m = num(sc.nextId, 1); sc.steps.forEach(s => (s.objects || []).forEach(o => { if (o && num(o.id) >= m) m = num(o.id) + 1; })); return m; }
-/* ownedIds：打開編輯時就認出是「隊員移動」的箭頭（之後人被拖走，箭頭就對不上了，所以用一開始的判斷） */
-function rebuildArrows(sc, ownedIds) {
-  const owners = xpArrowOwners(sc);
-  sc.steps.forEach(st => { st.objects = (st.objects || []).filter(o => !(o && o.type === "arrow" && (owners.get(o) || ownedIds.has(o.id)))); });
-  let id = maxId(sc);
-  sc.steps.forEach((st, i) => {
-    if (!i) return;
-    const A = partyOf(sc.steps[i - 1]), B = partyOf(st), add = [];
-    B.forEach((b, k) => {
-      const a = A.get(k); if (!a || k.startsWith("#")) return;
-      const dx = num(b.x) - num(a.x), dy = num(b.y) - num(a.y), L = Math.hypot(dx, dy); if (L < 8) return;
-      add.push({ type: "arrow", id: id++, x: num(a.x), y: num(a.y), length: Math.round((L - 6) * 10) / 10, width: 8, rotation: Math.round(((Math.atan2(dx, dy) * 180 / Math.PI) + 360) % 360 * 10) / 10, arrowEnd: true, color: "#ffffff", opacity: 80 });
-    });
-    const at = st.objects.findIndex(o => o && o.type === "party");
-    st.objects.splice(at < 0 ? st.objects.length : at, 0, ...add);
-  });
-  sc.nextId = id;
-  return sc;
-}
 function setCaption(sc, step, which, text) {
   const { w, h, circle, R } = arenaInfo(sc), caps = (step.objects || []).filter(o => o && isCap(o, sc)).sort((a, b) => num(b.y) - num(a.y));
   const o = caps[which], t = String(text || "").slice(0, 60);
@@ -375,32 +308,54 @@ function levels(entries) {
   if (tops.length < 2 || tops.some(t => parts.filter(p => p[0] === t).length < 2)) return null;
   return { tops, parts };
 }
-export function xpMount(el, entries, opts = {}) {
-  css();
+// 既存圖表和各機制工具的幾何資料，只在進入時間軸時換座標。
+function sceneLayers(step,follow){
+  const omit=new Set(tethersOf(step).map(t=>t.o)),base=[],attached=new Set(attachments(step).map(a=>a.o));
+  for(const o of step.objects){
+    if(omit.has(o)||!["circle","cone","donut","rect","line","enemy"].includes(o.type))continue;
+    if(o.hollow&&/^#ffe14a$/i.test(o.color||""))continue;
+    const boundTo=follow.find(f=>f.o===o), angle=num(o.rotation);
+    const v={type:o.type,x:num(o.x),y:num(o.y),angle,size:num(o.radius,60),color:col(o.color),mode:"always",alpha:Math.min(60,op(o)*100),width:num(o.width,30),inside:num(o.innerRadius,20),arc:num(o.coneAngle,90),hollow:o.hollow};
+    if(o.type==="enemy"){v.type="foe";v.positional=!!o.ring&&o.ring!=="omni"}
+    if(o.type==="rect"){v.size=num(o.height,60);v.x-=Math.sin(rad(angle))*v.size/2;v.y-=Math.cos(rad(angle))*v.size/2}
+    if(o.type==="line"){v.type="rect";v.size=num(o.length,60)}
+    if(boundTo)v.a=boundTo.k;
+    else if(o.type!=="enemy" && !o.hollow && attached.has(o))v.mode="hit";
+    base.push(v);
+  }
+  return base;
+}
+
+export function mountArena(el, entries, opts = {}) {
+  css();el.dataset.engine='v20';
   const st = { v: Math.min(opts.v || 0, entries.length - 1), i: opts.i || 0, mine: opts.mine !== false, sc: null, owners: null, gen: 0 };
   el.classList.add("xpv");
   el.innerHTML = '<div class="xpv-err">站位圖載入中…</div>';
   async function load() {
-    const g = ++st.gen, e = entries[st.v];
+    const g = ++st.gen, e = entries[st.v];stop();
     try {
-      const sc = await xpDecode(e.url);
+      const sc = await decodeArena(e.url);
       if (g !== st.gen) return;
-      st.sc = sc; st.owners = xpArrowOwners(sc); st.i = Math.min(st.i, sc.steps.length - 1);
+      st.sc = sc; st.owners = arrowOwners(sc); st.i = Math.min(st.i, sc.steps.length - 1);
       if (opts.edit) { st.ownedIds = new Set(); st.owners.forEach((k, o) => st.ownedIds.add(o.id)); st.owners = { get: o => st.ownedIds.has(o.id) ? "x" : "" }; }
       build();
-    } catch (err) { console.warn("xivplan", err); if (g === st.gen) el.innerHTML = '<div class="xpv-err">這張站位圖讀不出來，<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">到 xivplan 看</a>。</div>'; }
+    } catch (err) { console.warn("站位資料",err); if(g===st.gen)el.innerHTML='<div class="xpv-err" role="status">無法讀取這張站位圖。請確認資料是否完整。</div>'; }
   }
   function buildEdit() {
+    VB.delete(st.sc);
     const sc = st.sc, vb = viewBox(sc), n = sc.steps.length, caps = captions(sc, sc.steps[st.i]);
     let h = '<div class="xpv-edit"><div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g><g class="atts"></g></svg></div>';
-    h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div></div>';
+    h+=timeline()+'<div class="a-test"><button type="button" class="xpv-arr" data-xp aria-label="自動播放">'+PLAY+'</button>試播本步</div>';
+    if(n>1)h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div></div>';
     h += '<div class="xpv-side"><p class="hint"><b>' + esc(entries[st.v].label || "站位圖") + '・第 ' + (st.i + 1) + ' 步</b><br>拖曳隊員或場地標記調整位置；靠近別人或自己前後步的位置會自動對齊（按住 Shift 不對齊）。選取隊員後也可以用方向鍵微調。</p>';
     h += '<label>這一步的標題<input data-xcap="0" maxlength="60" value="' + esc(caps[0] || "") + '" placeholder="例：0:17 第 2 下"></label>';
     h += '<label>補充說明<input data-xcap="1" maxlength="60" value="' + esc(caps[1] || "") + '"></label>';
     h += '<div class="row"><button type="button" data-xe="undo"' + (st.undo.length ? "" : " disabled") + '>復原</button><button type="button" data-xe="add">複製成新的一步</button><button type="button" data-xe="del"' + (n > 1 ? "" : " disabled") + '>' + (st.armDel ? "再按一次刪除" : "刪除這一步") + '</button></div>';
-    h += '<p class="hint">圈圈上的黃色標籤表示「會跟著誰」，點一下可以改成不跟。</p>';
+    h+='<section class="a-tools"></section>';
     h += '<div class="row"><button type="button" data-xe="cancel">取消</button><button type="button" class="pri" data-xe="save"' + (st.saving ? " disabled" : "") + '>' + (st.saving ? "儲存中…" : "儲存") + '</button></div></div></div>';
     el.innerHTML = h; el.classList.remove("nomk"); st.tok = new Map(); st.pos = new Map(); st.me = "";
+    activeKey="";stop();
+    tools21(el,st,[...partyOf(sc.steps[st.i]).keys()].filter(k=>!k.startsWith("#")),snap,()=>draw(true));
     draw(true);
   }
   function build() {
@@ -408,7 +363,7 @@ export function xpMount(el, entries, opts = {}) {
     const sc = st.sc, vb = viewBox(sc), n = sc.steps.length;
     const slots = new Set(); sc.steps.forEach(s => partyOf(s).forEach((o, k) => { if (!k.startsWith("#")) slots.add(k); }));
     const me = opts.me && slots.has(opts.me) ? opts.me : "";
-    const un = xpUnsupported(sc);
+    const un = unsupported(sc);
     let h = '<div class="xpv-top">';
     const lv = levels(entries);
     if (lv) {
@@ -423,47 +378,106 @@ export function xpMount(el, entries, opts = {}) {
     if (me) h += '<label class="xpv-me"><input type="checkbox" data-xme' + (st.mine ? " checked" : "") + '>只看我（' + esc(me) + '）</label>';
     h += '</div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" role="img" aria-label="站位圖"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="pty"></g></svg></div>';
     h += '<p class="xpv-cap" aria-live="polite"></p>';
+    const first=sc.steps[0];
+    const timed=n>1||first.layers.some(o=>o.type!=="foe")||first.status.length||first.paths||first.start;
+    if(timed)h+=timeline(n===1);
     if (n > 1) h += '<div class="xpv-nav"><button type="button" class="xpv-arr xpv-play" data-xp aria-label="自動播放">' + PLAY + '</button><button type="button" class="xpv-arr" data-xs="-1" aria-label="上一步">‹</button><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div><button type="button" class="xpv-arr" data-xs="1" aria-label="下一步">›</button></div>';
-    h += '<div class="xpv-foot"><span>' + (un.length ? "有部分內容這裡沒畫出來，" : "") + (opts.onEdit && typeof matchMedia === "function" && matchMedia("(pointer:fine)").matches && innerWidth >= 900 ? '<button type="button" class="xpv-edbtn" data-xedit>調整站位</button>' : "") + '</span><a href="' + esc(entries[st.v].url) + '" target="_blank" rel="noopener noreferrer">在 xivplan 開啟</a></div>';
-    cancelAnimationFrame(st.raf); el.innerHTML = h; el.classList.toggle("nomk", !markOn()); st.me = me; st.tok = new Map(); st.pos = new Map();
+    h += '<div class="xpv-foot"><span>' + (un.length ? "有部分內容這裡沒畫出來，" : "") + (opts.onEdit && typeof matchMedia === "function" && matchMedia("(pointer:fine)").matches && innerWidth >= 900 ? '<button type="button" class="xpv-edbtn" data-xedit>調整站位</button>' : "") + '</span><small>飛地 · 動態站位</small></div>';
+    activeKey="";stop();
+    el.innerHTML = h; el.classList.toggle("nomk", !markOn()); st.me = me; st.tok = new Map(); st.pos = new Map();
     draw(true);
   }
-  /* 隊員移動動畫：繞著場地中心走弧線（像遊戲裡繞王走位），不在中心附近的才用弧線；約 0.9 秒、慢進慢出 */
   const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const place = (g, p) => g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);
-  function animate(moves) {
-    cancelAnimationFrame(st.raf);
-    if (!moves.length) return;
-    const t0 = performance.now(), D = 900, ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const TL = new Map(); el.querySelectorAll(".teth .tl").forEach(l => { const a = TL.get(l.dataset.k) || []; a.push(l); TL.set(l.dataset.k, a); });
-    const frame = now => {
-      const t = Math.min(1, (now - t0) / D), e = ease(t);
-      moves.forEach(([k, g, a, b]) => { const p = lerp(a, b, e); place(g, p); st.pos.set(k, p); (TL.get(k) || []).forEach(l => { l.setAttribute("x2", p[0].toFixed(1)); l.setAttribute("y2", p[1].toFixed(1)); }); });
-      if (t < 1) st.raf = requestAnimationFrame(frame);
-    };
-    st.raf = requestAnimationFrame(frame);
+  // V20 共用步驟時鐘。播放、拖時間與暫停都取同一個位置，任意步驟可直接重播。
+  let running=false, frameId=0, q=1, speed=1, paint=()=>{}, lastStamp=0, activeKey="";
+  function tickAt(value){
+    q=Math.max(0,Math.min(1,value)); paint(q);
+    const slider=el.querySelector("[data-clock]"), out=el.querySelector(".a-time");
+    if(slider)slider.value=Math.round(q*1000);
+    const step=st.sc.steps[st.i],now=(q*step.secs).toFixed(1)+" / "+step.secs.toFixed(1)+" s";
+    if(out&&out.textContent!==now)out.textContent=now;
+    const tags=statuses(st.sc,st.i,q), sig=JSON.stringify(tags);
+    if(sig!==activeKey){
+      activeKey=sig;el.arenaTags=tags;
+      const slot=el.querySelector(".a-tags");
+      if(slot&&(!el.closest("figure")||opts.edit)){
+        slot.textContent=tags.map(x=>x.role+" · "+x.label).join("　");
+        for(const [k,g] of st.tok){
+          const vals=tags.filter(x=>x.role===k);
+          let tag=g.querySelector(".a-label");
+          if(!vals.length){tag?.remove();continue}
+          if(!tag){tag=document.createElementNS(NS,"text");tag.setAttribute("class","a-label");tag.setAttribute("x",15);tag.setAttribute("y",-17);g.append(tag)}
+          tag.textContent=vals.map(x=>x.label).join("  ");
+        }
+      }
+      el.dispatchEvent(new Event("arena-status",{bubbles:true}));
+    }
   }
+  function setRunning(flag){
+    running=flag;
+    const toggle=el.querySelector("button[data-xp]");
+    if(toggle){toggle.setAttribute("aria-pressed",String(flag));toggle.setAttribute("aria-label",flag?"暫停":"自動播放");toggle.innerHTML=flag?PAUSE:PLAY}
+  }
+  function stop(){cancelAnimationFrame(frameId);setRunning(false)}
+  function advance(now){
+    if(!el.isConnected){stop();return}
+    const value=q+Math.max(0,(now-lastStamp))*speed/(1000*st.sc.steps[st.i].secs);lastStamp=now;
+    tickAt(value);
+    if(q<1){frameId=requestAnimationFrame(advance);return}
+    if(!running||opts.edit||st.i>=st.sc.steps.length-1){stop();return}
+    st.i++;opts.onStep?.(st.i);draw(false);
+  }
+  function startAt(t){
+    cancelAnimationFrame(frameId);tickAt(t);
+    lastStamp=performance.now();frameId=requestAnimationFrame(advance);
+  }
+  function play(){
+    setRunning(true);
+    if(q>=1&&!opts.edit&&st.i===st.sc.steps.length-1&&st.i>0){
+      st.i=0;opts.onStep?.(0);draw(false);return;
+    }
+    startAt(q>=1?0:q)
+  }
+  function mountClock(svg,step,XY,first,FZ){
+    const old=st.i?spread(partyOf(st.sc.steps[st.i-1]),st.i>1?partyOf(st.sc.steps[st.i-2]):null):new Map();
+    const base=sceneLayers(step,FZ);
+    svg.dataset.follows=FZ.map(f=>f.k).join(" ");
+    paint=clockFrame(svg,viewBox(st.sc),step,old,XY,base,(k,p)=>{place(st.tok.get(k),p);st.pos.set(k,p)});
+    if(!first&&(!reduced()||running))startAt(0);
+    else{cancelAnimationFrame(frameId);tickAt(1)}
+  }
+  function timeline(solo=false){
+    return `<div class="a-timeline">${solo?'<button type="button" data-xp aria-label="自動播放">'+PLAY+'</button>':""}<button type="button" data-restart aria-label="重播這一步">↺</button><input type="range" min="0" max="1000" value="1000" aria-label="步驟時間" data-clock><span class="a-time"></span><select aria-label="播放速度" data-speed>${[.5,.75,1,1.5,2].map(n=>`<option value="${n}" ${n===speed?"selected":""}>${n}×</option>`).join("")}</select></div><div class="a-tags"></div>`;
+  }
+  function onTime(e){
+    if(e.target.hasAttribute("data-clock")){stop();tickAt(+e.target.value/1000)}
+    if(e.target.hasAttribute("data-speed"))speed=Number(e.target.value)||1;
+  }
+  el.addEventListener("input",onTime);
   function draw(first) {
     const sc = st.sc, step = sc.steps[st.i], me = st.mine && !opts.edit ? st.me : "", svg = el.querySelector(".xpv-stage svg");
-    if (opts.edit) first = true;
+    if (opts.edit){
+      first=true;stop();
+      const floor=svg.querySelector(".flr");
+      if(floor.dataset.refresh){floor.innerHTML=floorSVG(sc);delete floor.dataset.refresh}
+      VB.delete(sc);
+      const vb=viewBox(sc).map(v=>v.toFixed(1)).join(" ");
+      if(svg.getAttribute("viewBox")!==vb){
+        svg.setAttribute("viewBox",vb);
+        svg.querySelector(".v21-plane")?.remove();
+      }
+    }
     const lay = svg.querySelector(".lay"), nl = document.createElementNS(NS, "g");
-    const FZ = opts.edit ? [] : followZones(sc, st.i);
+    const FZ = followZones(sc, st.i);
     nl.setAttribute("class", "lay"); nl.innerHTML = layerSVG(sc, st.i, me, st.owners, true, new Set(FZ.map(f => f.o))); lay.replaceWith(nl);
-    const pty = svg.querySelector(".pty"), P = partyOf(step), XY = spread(P, st.i > 0 ? partyOf(sc.steps[st.i - 1]) : null), seen = new Set(), moves = [];
-    /* 跟著隊員走的圈：畫在隊員下面，和隊員用同一段動畫移動 */
-    let fz = svg.querySelector(".fz"); if (!fz) { fz = document.createElementNS(NS, "g"); fz.setAttribute("class", "fz"); svg.querySelector(".trls").before(fz); }
-    fz.innerHTML = "";
-    FZ.forEach(f => {
-      const p = P.get(f.k), to = XY.get(f.k), from = st.pos.get(f.k); if (!p || !to) return;
-      const g = document.createElementNS(NS, "g"); g.innerHTML = zone({ ...f.o, x: num(f.o.x) - num(p.x), y: num(f.o.y) - num(p.y) }); fz.appendChild(g);
-      if (first || !from || reduced()) place(g, to); else { place(g, from); moves.push(["fz:" + f.o.id, g, from, to]); }
-    });
+    const pty = svg.querySelector(".pty"), P = partyOf(step), XY = spread(P, st.i > 0 ? partyOf(sc.steps[st.i - 1]) : null), seen = new Set();
     /* 軌跡：和上一步比，有移動的人畫細虛線；只看我時只畫自己的 */
     let tr = "";
-    if (st.i > 0) {
-      const PP = partyOf(sc.steps[st.i - 1]), PXY = spread(PP, st.i > 1 ? partyOf(sc.steps[st.i - 2]) : null);
+    if (st.i > 0 || step.start || step.paths) {
+      const PP = st.i ? partyOf(sc.steps[st.i - 1]) : P, PXY = spread(PP, st.i > 1 ? partyOf(sc.steps[st.i - 2]) : null);
       const ks = [...P.keys()].filter(k => PXY.has(k)).sort((a, b) => (a === st.me) - (b === st.me));
-      ks.forEach(k => { const isMe = !!st.me && k === st.me; if (me && !isMe) return; tr += trailSVG(PXY.get(k), XY.get(k), isMe && st.mine); });
+      ks.forEach(k => { const isMe = !!st.me && k === st.me; if (me && !isMe) return; tr += trailSVG(step.start?.[k]?[step.start[k][0],-step.start[k][1]]:PXY.get(k), XY.get(k), isMe && st.mine,step.paths?.[k]); });
     }
     const trl = svg.querySelector(".trls"), nt = document.createElementNS(NS, "g"); nt.setAttribute("class", "trls lay"); nt.innerHTML = tr; trl.replaceWith(nt);
     /* 自己畫在最上面 */
@@ -473,9 +487,9 @@ export function xpMount(el, entries, opts = {}) {
       let g = st.tok.get(k);
       /* 只在第一次出現時插入（把節點拿出來再放回去會打斷動畫） */
       if (!g) { g = document.createElementNS(NS, "g"); g.setAttribute("class", "tok"); g.dataset.k = k; if (opts.edit) g.setAttribute("tabindex", "0"); g.innerHTML = '<circle class="ring" r="28" fill="none" stroke="' + ME_RING + '" stroke-width="5"/>' + tokenInner(slot, o.name, opts); st.tok.set(k, g); pty.appendChild(g); if (st.me && st.tok.has(st.me)) pty.appendChild(st.tok.get(st.me)); }
-      const to = XY.get(k), from = st.pos.get(k);
+      const to = XY.get(k);
       g.dataset.pos = to[0].toFixed(1) + "," + to[1].toFixed(1);
-      if (first || !from || reduced()) { place(g, to); st.pos.set(k, to); } else moves.push([k, g, from, to]);
+
       const isMe = !!st.me && k === st.me;
       g.querySelector(".ring").style.display = isMe && st.mine ? "" : "none";
       g.style.opacity = me && !isMe ? .32 : op(o);
@@ -484,7 +498,7 @@ export function xpMount(el, entries, opts = {}) {
     st.tok.forEach((g, k) => { if (!seen.has(k)) g.style.opacity = 0; });
     let tg = svg.querySelector(".teth"); if (!tg) { tg = document.createElementNS(NS, "g"); tg.setAttribute("class", "teth"); pty.before(tg); }
     tg.innerHTML = tethersOf(step).map(t => { const p = st.pos.get(t.k) || XY.get(t.k); return p ? tetherSVG(t.o, t.k, p) : ""; }).join("");
-    animate(moves);
+    mountClock(svg,step,XY,first,FZ);
     if (opts.edit) drawAtts(svg, step);
     const c = captions(sc, step), cap = el.querySelector(".xpv-cap");
     if (cap) cap.innerHTML = c.length ? esc(c[0]) + (c[1] ? "<small>" + esc(c[1]) + "</small>" : "") : (sc.steps.length > 1 ? esc(stepLabel(sc, st.i)) : "");
@@ -511,8 +525,15 @@ export function xpMount(el, entries, opts = {}) {
     let best = null, bd = 18; cand.forEach(c => { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } });
     return best ? best.slice() : [Math.round(x), Math.round(y)];
   }
+  function constrain(nx,ny){
+    const {R,w,h,circle}=arenaInfo(st.sc);
+    if(circle){const d=Math.hypot(nx,ny);if(d>R){nx*=R/d;ny*=R/d}}
+    else{nx=Math.min(w/2,Math.max(-w/2,nx));ny=Math.min(h/2,Math.max(-h/2,ny))}
+    return [nx,ny];
+  }
   function moveParty(k, nx, ny) {
     const step = st.sc.steps[st.i], o = partyOf(step).get(k); if (!o) return;
+    [nx,ny]=constrain(nx,ny);
     const old = { x: num(o.x), y: num(o.y) }, att = attachments(step).filter(a => a.who.includes(k) && !st.detached.has(a.o.id));
     o.x = Math.round(nx * 10) / 10; o.y = Math.round(-ny * 10) / 10;
     /* 原地還有其他人（共用的分攤圈）就不跟；最後一個人離開時才跟著走 */
@@ -529,7 +550,7 @@ export function xpMount(el, entries, opts = {}) {
     if (!opts.edit || e.button !== 0) return;
     const svg = el.querySelector(".xpv-stage svg"), at = e.target.closest(".att");
     if (at) { const id = isNaN(+at.dataset.att) ? at.dataset.att : +at.dataset.att; if (st.detached.has(id)) st.detached.delete(id); else st.detached.add(id); draw(true); e.preventDefault(); return; }
-    const t = e.target.closest(".tok[data-k],.xm[data-oid]"); if (!t || !svg.contains(t)) return;
+    const t = e.target.closest(".tok[data-k],.xm[data-oid]"); if (!t || !svg.contains(t)) return;stop();tickAt(1);
     const [px, py] = svgPt(svg, e), tr = (t.getAttribute("transform") || "").match(/translate\(([-\d.]+)[ ,]+([-\d.]+)/), cx = tr ? +tr[1] : 0, cy = tr ? +tr[2] : 0;
     drag = { t, svg, dx: px - cx, dy: py - cy, x0: cx, y0: cy, moved: false, id: e.pointerId };
     t.setPointerCapture && t.setPointerCapture(e.pointerId); t.classList.add("dragging"); if (t.focus) t.focus({ preventScroll: true }); e.preventDefault();
@@ -538,13 +559,17 @@ export function xpMount(el, entries, opts = {}) {
     if (!drag || e.pointerId !== drag.id) return;
     const [px, py] = svgPt(drag.svg, e); let x = px - drag.dx, y = py - drag.dy;
     if (Math.hypot(x - drag.x0, y - drag.y0) > 2) drag.moved = true;
-    if (drag.t.dataset.k) [x, y] = snapPos(drag.t.dataset.k, x, y, e.shiftKey);
+    if (drag.t.dataset.k) [x, y] = constrain(...snapPos(drag.t.dataset.k, x, y, e.shiftKey));
     drag.x = x; drag.y = y; drag.t.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
   }
   function onUp(e) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null; d.t.classList.remove("dragging");
-    if (!d.moved) { draw(true); return; }
+    if (!d.moved) {
+      const select=el.querySelector('[data-prop="who"]');
+      if(select&&slotOf(d.t.dataset.k)){select.value=d.t.dataset.k;select.dispatchEvent(new Event("change",{bubbles:true}))}
+      draw(true); return;
+    }
     snap();
     if (d.t.dataset.k) moveParty(d.t.dataset.k, d.x, d.y); else moveMarker(d.t.dataset.oid, d.x, d.y);
     const k = d.t.dataset.k; buildEdit(); if (k) { const g = el.querySelector('.tok[data-k="' + k + '"]'); if (g) g.focus({ preventScroll: true }); }
@@ -564,13 +589,13 @@ export function xpMount(el, entries, opts = {}) {
   async function editAct(a) {
     const sc = st.sc;
     if (a === "undo") { if (!st.undo.length) return; st.sc = JSON.parse(st.undo.pop()); st.i = Math.min(st.i, st.sc.steps.length - 1); buildEdit(); }
-    else if (a === "add") { snap(); const cp = JSON.parse(JSON.stringify(sc.steps[st.i])); let id = maxId(sc); cp.objects = cp.objects.filter(o => o && !(o.type === "arrow" && st.ownedIds.has(o.id))); cp.objects.forEach(o => { o.id = id++; }); sc.nextId = id; sc.steps.splice(st.i + 1, 0, cp); st.i++; buildEdit(); }
+    else if (a === "add") { snap(); const cp = JSON.parse(JSON.stringify(sc.steps[st.i])); cp.status=[];delete cp.start;delete cp.paths;delete cp.motion; let id = maxId(sc); cp.objects = cp.objects.filter(o => o && !(o.type === "arrow" && st.ownedIds.has(o.id))); cp.objects.forEach(o => { o.id = id++; }); sc.nextId = id; sc.steps.splice(st.i + 1, 0, cp); st.i++; buildEdit(); }
     else if (a === "del") { if (sc.steps.length < 2) return; if (!st.armDel) { st.armDel = true; buildEdit(); setTimeout(() => { if (st.armDel) { st.armDel = false; if (el.isConnected && opts.edit) buildEdit(); } }, 3000); return; } st.armDel = false; snap(); sc.steps.splice(st.i, 1); st.i = Math.max(0, st.i - 1); buildEdit(); }
     else if (a === "cancel") { opts.onClose && opts.onClose(); }
     else if (a === "save") {
       st.saving = true; buildEdit();
-      try { const out = rebuildArrows(JSON.parse(JSON.stringify(sc)), st.ownedIds), url = await xpEncode(out); await opts.onSave(url, st.v); }
-      catch (err) { console.warn("xivplan save", err); st.saving = false; buildEdit(); opts.onError && opts.onError(err); }
+      try { const out=structuredClone(sc);for(const s of out.steps)s.objects=s.objects.filter(o=>o.type!=="arrow"||!st.ownedIds.has(o.id));const url=await encodeArena(out); await opts.onSave(url, st.v); }
+      catch (err) { console.warn("儲存站位", err); st.saving = false; buildEdit(); opts.onError && opts.onError(err); }
     }
   }
   function onInput(e) {
@@ -580,48 +605,50 @@ export function xpMount(el, entries, opts = {}) {
     const b = el.querySelectorAll("[data-xi]")[st.i]; if (b) b.innerHTML = stepHTML(st.sc, st.i);
     const u = el.querySelector('[data-xe="undo"]'); if (u) u.disabled = !st.undo.length;
   }
-  /* 自動播放：每步停 1.8 秒，最後一步多停一下再從頭 */
-  let timer = null;
-  const playBtn = () => el.querySelector("[data-xp]");
-  function stop() { if (timer) { clearTimeout(timer); timer = null; } const b = playBtn(); if (b) { b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", "自動播放"); b.innerHTML = PLAY; } }
-  function tick() {
-    if (!el.isConnected || !st.sc) { stop(); return; }
-    const last = st.i >= st.sc.steps.length - 1;
-    st.i = last ? 0 : st.i + 1; opts.onStep && opts.onStep(st.i); draw(false);
-    timer = setTimeout(tick, st.i >= st.sc.steps.length - 1 ? 3000 : 2200);
-  }
-  function play() { const b = playBtn(); if (!b) return; b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "暫停"); b.innerHTML = PAUSE; timer = setTimeout(tick, st.i >= st.sc.steps.length - 1 ? 300 : 1200); }
+  /* 直接跳轉至指定步驟 */
   const go = i => { if (!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; buildEdit(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
   function onClick(e) {
     const b = e.target.closest("button,input"); if (!b || !el.contains(b)) return;
+    if(b.closest(".a-tools"))return;
+    if(b.hasAttribute("data-restart")){ stop();startAt(0);return }
+    if(b.dataset.xe||b.dataset.xi!=null)stop();
     if (b.dataset.xe) { editAct(b.dataset.xe); return; }
     if (b.hasAttribute("data-xedit")) { stop(); opts.onEdit({ v: st.v, i: st.i }); return; }
     if (opts.edit && b.dataset.xi != null) { st.i = +b.dataset.xi; st.armDel = false; buildEdit(); return; }
-    if (b.hasAttribute("data-xp")) { if (timer) stop(); else play(); return; }
+    if (b.hasAttribute("data-xp")) { if (running) stop(); else play(); return; }
     stop();
     if (b.dataset.xv != null) { const v = +b.dataset.xv; if (v !== st.v) { st.v = v; opts.onVersion && opts.onVersion(v); load(); } }
     else if (b.dataset.xi != null) go(+b.dataset.xi);
     else if (b.dataset.xs != null) go(st.i + +b.dataset.xs);
     else if (b.hasAttribute("data-xmk")) { try { localStorage.setItem("xpMarks", b.checked ? "1" : "0"); } catch (_) {} el.classList.toggle("nomk", !b.checked); }
-    else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); draw(false); }
+    else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); const at=q;draw(true);tickAt(at); }
   }
-  function onKey(e) { if (e.target.closest("input,textarea")) return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
+  function onKey(e) { if (e.target.closest("input,textarea,select")) return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
   let sx = null;
-  const td = e => { sx = e.touches[0].clientX; }, te = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { stop(); go(st.i + (dx < 0 ? 1 : -1)); } };
+  const td = e => { sx=opts.edit||e.target.closest("input,button,select")?null:e.touches[0].clientX; }, te = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { stop(); go(st.i + (dx < 0 ? 1 : -1)); } };
   el.addEventListener("click", onClick); el.addEventListener("keydown", onKey);
   if (opts.edit) { el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onMove); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp); el.addEventListener("input", onInput); }
   el.addEventListener("touchstart", td, { passive: true }); el.addEventListener("touchend", te);
   load();
-  return { dirty: () => !!(opts.edit && st.undo.length), destroy() { stop(); cancelAnimationFrame(st.raf); st.gen++; el.removeEventListener("click", onClick); el.removeEventListener("keydown", onKey); el.removeEventListener("touchstart", td); el.removeEventListener("touchend", te); } };
+  return { dirty: () => !!(opts.edit && st.undo.length), destroy() { stop();el.removeEventListener("input",onTime); st.gen++; el.removeEventListener("click", onClick); el.removeEventListener("keydown", onKey); el.removeEventListener("touchstart", td); el.removeEventListener("touchend", te); } };
 }
 
 /* 清單用的小縮圖（第一步、只看自己），點了再開完整播放器 */
-export async function xpThumb(url, opts = {}) {
-  const sc = await xpDecode(url), vb = viewBox(sc), st = sc.steps[0] || { objects: [] }, owners = xpArrowOwners(sc), me = opts.me || "";
+export async function arenaThumb(url, opts = {}) {
+  const sc = await decodeArena(url), vb = viewBox(sc), st = sc.steps[0] || { objects: [] }, owners = arrowOwners(sc), me = opts.me || "";
   let p = "";
   const P = partyOf(st), XY = spread(P), order = [...P.keys()].sort((a, b) => (a === me) - (b === me));
   order.forEach(k => { const o = P.get(k), slot = k.startsWith("#") ? "" : k, isMe = me && k === me, [px, py] = XY.get(k);
     p += `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)})" opacity="${me && !isMe ? .32 : 1}">${isMe ? `<circle r="28" fill="none" stroke="${ME_RING}" stroke-width="5"/>` : ""}${tokenInner(slot, o.name, opts)}</g>`; });
   css();
-  return `<svg class="xpv xpth" xmlns="${NS}" viewBox="${vb.map(v => v.toFixed(1)).join(" ")}" aria-hidden="true">${floorSVG(sc)}${layerSVG(sc, 0, me, owners)}${p}</svg>`;
+  const box=document.createElement("div");
+  box.innerHTML=`<svg class="xpv xpth" xmlns="${NS}" viewBox="${vb.map(v => v.toFixed(1)).join(" ")}" aria-hidden="true"><g class="flr">${floorSVG(sc)}</g>${layerSVG(sc, 0, me, owners)}${p}</svg>`;
+  const svg=box.firstChild;
+  if(st.layers.length||sceneLayers(st,[]).length){
+    clockFrame(svg,vb,st,new Map(),XY,sceneLayers(st,[]),()=>{})(1);
+    const plane=svg.querySelector(".v21-plane");
+    const img=document.createElementNS(NS,"image");for(const k of ["x","y","width","height"])img.setAttribute(k,plane.getAttribute(k));
+    img.setAttribute("href",plane.firstChild.toDataURL("image/webp",.84));plane.replaceWith(img);
+  }
+  return box.innerHTML;
 }

@@ -68,8 +68,12 @@ export function createDesk(api){
     else reader(art,mark,bs,c);
     const links=one(".g-links");if(links)links.scrollTop=railY;
     if(role)all(".g-role").forEach(s=>s.value=role);
-    if(!edit && (partyMode==="on" || bs.some(b=>b.marks?.length))){
+    if(!edit){
       const maps=bs.filter(isMap);
+      art.addEventListener("arena-status",e=>{
+        const b=maps.find(b=>b.id===(e.target.dataset.xp||e.target.dataset.xpr));
+        if(b)party(b,c);
+      });
       observer=new MutationObserver(changes=>{
         if(changes.some(x=>x.type==="attributes"||x.target.matches(".xpv,.pty")))maps.forEach(b=>party(b,c));
       });
@@ -148,7 +152,7 @@ export function createDesk(api){
     const el=one(`[data-xp="${b.id}"],[data-xpr="${b.id}"]`);
     if(!el||!one(".pty",el))return;
     const step=1+Number(one('[data-xi][aria-current="step"]',el)?.dataset.xi||0),v=c.xpState[b.id]?.v||0;
-    const marks=(b.marks||[]).filter(x=>x.step===step&&x.v===v);
+    const marks=(b.marks||[]).filter(x=>x.step===step&&x.v===v).concat(el.arenaTags||[]);
     const order=ranks(c),sig=JSON.stringify([step,v,marks,order,partyMode,showMarks]);
     if(el._party===sig&&el._board===one(".pty",el))return;
     el._party=sig;el._board=one(".pty",el);
