@@ -16,10 +16,7 @@
 #app>.lay>main{padding:22px 0 76px;min-width:0}
 #app .toc,.g-rail{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--lift);position:sticky;top:var(--top);max-height:calc(100dvh - var(--top) - 18px);align-self:start;overflow:auto;scrollbar-width:thin}
 #app .toc{margin-top:22px;padding:0 11px 16px}
-.g-mast{position:relative;isolation:isolate;overflow:hidden;color:#fffae9;background:linear-gradient(115deg,#173d33,#366457);border-radius:17px 17px 0 0;margin:0 -11px 13px;padding:18px;min-height:102px}
-.g-mast:before,.g-mast:after{content:"";position:absolute;z-index:-1}
-.g-mast:before{width:54px;height:54px;border-radius:50%;top:16px;right:27px;background:#efce89;box-shadow:0 0 0 5px #ffd48630,0 0 0 6px #ffdc975c,0 0 0 12px #ffdc9714}
-.g-mast:after{inset:25% 0 -1px;background:linear-gradient(155deg,#447565 42%,#335e4d 42% 59%,#1e463a 59%);clip-path:polygon(0 86%,24% 64%,40% 75%,60% 38%,68% 53%,85% 22%,100% 45%,100% 100%,0 100%)}
+.g-mast{position:relative;isolation:isolate;overflow:hidden;color:#fffae9;background:linear-gradient(115deg,#183c33,#366253);border-radius:17px 17px 0 0;margin:0 -11px 13px;padding:18px;min-height:102px}
 .g-mast small,.g-kicker,.g-count{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--gold)}
 .g-mast small{display:block;color:#f4d99e;margin-bottom:9px}
 .g-mast strong{font:900 22px "Noto Serif TC",serif;letter-spacing:.06em}
@@ -190,3 +187,6 @@
  .g-study .g-head .g-kicker{display:none}
  .g-study .art>h2{font-size:19px;margin-top:10px}
 }
+#main .g-nael{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--surface2);padding:13px 16px;color:var(--accent);font:inherit;cursor:pointer;margin:10px 0 18px}
+#main .g-nael span{font-size:13px}
+#main .g-nael:hover{border-color:currentColor}

@@ -201,7 +201,8 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
-<link rel="stylesheet" href="./guide-desk.css?v=1">
+<link rel="stylesheet" href="./guide-desk.css?v=2">
+<link rel="stylesheet" href="./arena-nael.css?v=1">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
@@ -448,6 +449,8 @@ function compress(f) {
 }
 
 /* ===== 畫面 ===== */
+const runParams=new URLSearchParams(location.search);
+let startNael=runParams.get("run")==="nael1"?runParams.get("g"):"";
 const deskRoles=()=>st?.comp==="233"?[...SLOTS.slice(0,4),"H3","D1","D2","D3"]:SLOTS;
 const desk = createDesk({
   esc, uid, rich, parseVideo, toast, render, touch, cleanBlocks, xpEntries, rowXp,
@@ -482,6 +485,31 @@ function render() {
   h += '<footer class="cr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.<br>本站為非官方的玩家網站，遊戲圖示依 FF14 素材使用授權非商業使用。</footer></main></div>';
   app.innerHTML = h;
   if (g) desk.install();
+  // 校對入口只在原文與逐步預習出現，文章和減傷軸資料不變。
+  if(g && !editing && canEdit(g) && did==="ucob" && deskRoles().includes("H3")){
+    const headers=Array.from(app.querySelectorAll("article h3.bh"));
+    for(const h of headers){
+      const title=h.textContent.trim();
+      const first=/^第一段/.test(title)&&/台詞一/.test(title);
+      const second=/^第二段/.test(title)&&/第二次火球/.test(title);
+      if(!first&&!second)continue;
+      const run=document.createElement("button");
+      run.type="button";run.className="g-nael";
+      run.innerHTML="<b>▶　台詞一 → 二火</b><span>連續演練　·　三補校對版</span>";
+      h.after(run);
+      run.onclick=async()=>{
+        run.disabled=true;
+        try{
+          const {openNael}=await import("./arena-nael.js?v=1");
+          if(!editing && curGuide()?.id===g.id && canView() && canEdit(g))openNael({time:second?52:30});
+        }catch(err){console.warn(err);toast("無法載入演練，請重新整理後再試")}
+        finally{run.disabled=false}
+      };
+      if(first && startNael && g.id===startNael){
+        startNael="";run.click()
+      }
+    }
+  }
   mountAll();
   document.querySelectorAll("[data-gimg]").forEach(el => { const id = el.dataset.gimg; if (imgCache[id]) fillImgs(id); else loadImg(id); });
   if (keep) { const sel = keep.f ? '[data-f="' + keep.f + '"]' : '[data-bf="' + keep.bf + '"][data-b="' + keep.b + '"]'; const el = document.querySelector(sel); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch (e) { } } }
