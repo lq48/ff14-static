@@ -1,3 +1,4 @@
+import {routes} from "./arena-routes.js?v=1";
 import {studio,adjustTime,followArrival,palette} from "./arena-studio.js?v=1";
 // V22 站位編輯。不在這裡持有團隊、文章或資料庫權限。
 const esc=s=>String(s??"").replace(/[<>&"']/g,x=>"&#"+x.charCodeAt(0)+";");
@@ -93,7 +94,7 @@ export function tools22(el,st,roles,api){
    which=i;st.layer=i;followTarget();paint();canvas.render()
  }
  function refresh(){
-   el.querySelector('[data-xe="undo"]').disabled=!st.undo.length;paint()
+   el.querySelector('[data-xe="undo"]').disabled=!st.undo.length;paint();routeUI.render()
  }
  function changed(refreshFields=true,time=api.now()){
    st.layer=which;
@@ -157,6 +158,12 @@ export function tools22(el,st,roles,api){
    if(["add","copy","remove","convert"].includes(k))followTarget();
    changed(true,["add","copy","remove","convert"].includes(k)?focusTime():1);
  };
- const canvas=studio(el,st,{...api,refresh,index:()=>which,select:selectLayer,name:label});
+ const base=studio(el,st,{...api,refresh,index:()=>which,select:selectLayer,name:label});
+ const routeUI=routes(el,st,roles,{...api,paint,changed,render:()=>canvas.render()});
+ const canvas={
+   render(){base.render();routeUI.render()},
+   sync(time,playing){base.sync(time,playing);routeUI.sync(time,playing)},
+   showOriginal:base.showOriginal
+ };
  paint();return canvas;
 }
