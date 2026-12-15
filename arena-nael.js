@@ -15,12 +15,19 @@ function shuffle(){
  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
  return a
 }
-export function targeting(random=false){
- if(!random)return {first:["H3","D1"],last:["ST","D3"],ice:["H2","D2","MT","H3","D1","ST","D3","H1"],doom:["H1","D2"],fire1:"D3",fire2:"H2"};
- const fire2=shuffle()[0];
- // 本題只練二火單吃後兩雷左右離隊，複合點名留待另外校對。
- const next=shuffle().filter(r=>r!==fire2);
- return {first:pair(...shuffle().slice(0,2)),last:next.slice(0,2),ice:shuffle(),doom:shuffle().slice(0,2),fire1:shuffle()[0],fire2}
+function secondPair(s,mode,order){
+ const other=order.filter(k=>k!==s.fire2);
+ if(mode==="both")return [other[0],s.fire2];
+ if(mode==="separate")return other.slice(0,2);
+ return order.slice(0,2)
+}
+export function targeting(random=false,mode="random"){
+ const s=random?
+   {first:pair(...shuffle().slice(0,2)),ice:shuffle(),doom:shuffle().slice(0,2),fire1:shuffle()[0],fire2:shuffle()[0]}:
+   {first:["H3","D1"],ice:["H2","D2","MT","H3","D1","ST","D3","H1"],doom:["H1","D2"],fire1:"D3",fire2:"H2"};
+ s.drawOrder=random?shuffle():["ST","D3","H2","MT","H1","H3","D1","D2"];
+ s.last=secondPair(s,mode,s.drawOrder);
+ return s
 }
 export function conditions(s,t){
  const list=Object.fromEntries(roles.map(k=>[k,[]]));
@@ -37,27 +44,26 @@ export function conditions(s,t){
  if(t>=41&&t<47.45)status(s.doom[1],"死宣",51);
  return list
 }
-function group([x,y],who=roles){
- const cells=who.length===6?[[-44,0],[0,0],[44,0],[-44,-41],[0,-41],[44,-41]]:
-  [[-51,50],[0,50],[51,50],[-51,0],[51,0],[-51,-50],[0,-50],[51,-50]];
- return Object.fromEntries(who.map((r,i)=>[r,[x+cells[i][0],y+cells[i][1]]]))
+// 八名隊員各自保留真實座標。同點時只在顯示層合併。
+function group(point,who=roles){
+ return Object.fromEntries(who.map(k=>[k,point.slice()]))
 }
 const blast=(point,radius,color,opacity=50)=>({type:"circle",size:radius,x:point[0],y:point[1],color,alpha:opacity,mode:"always",strike15:0});
 export function sequence(s,stack){
  const [short,long]=s.doom,[left,right]=s.first,[west,east]=s.last;
  const four=group(floor),three=group(south),atA=group(north);
- const under=group([0,-3],roles.filter(r=>!s.first.includes(r)));
+ const under=group(floor);
  under[left]=[-75,115];under[right]=[75,115];
  const away={...atA,[short]:south},clean={...away,[long]:floor,[short]:[-117,33]};
- const home={...four,[s.fire2]:north},spread={...home,[west]:[-178,-48],[east]:[178,-48]};
- const rest=roles.filter(k=>k!==s.fire2);
- // 七人在 4 號南側，A 點的爆炸只涵蓋連線者。
- rest.forEach(k=>{home[k]=spread[k]=[four[k][0],four[k][1]-24]});
+ const home={...four,[s.fire2]:north},spread={...home};
+ // 55 秒有雷就離隊。帶火者已在 A，即使兼雷也留在 A。
+ if(west!==s.fire2)spread[west]=[-178,-48];
+ if(east!==s.fire2)spread[east]=[178,-48];
  const moves=[
    [30,four],[30.55,four],[33.55,under],[36.10,under],[38.52,three],
    [39.10,three],[40.94,four],[43.12,four],[44.45,away],[45.10,away],
    [46.16,{...away,[short]:[-117,-68]}],[47.45,clean],[47.72,clean],
-   [48.88,four],[52.10,four],[54.25,home],[57,home],[58.65,spread],[end,spread]
+   [48.88,four],[52,four],[54.25,home],[55,home],[56.65,spread],[end,spread]
  ];
  const effects=[];
  function hit(time,duration,layer){effects.push({time,duration,layer})}
@@ -76,6 +82,7 @@ export function sequence(s,stack){
 }
 function commentary(s,stack){
  const [a,b]=s.first,[c,d]=s.last,[u,v]=s.doom;
+ const both=s.last.includes(s.fire2),solo=c===s.fire2?d:c;
  return [
   [30,"台詞一 · 雷點名",stack?"「月光啊！用你的炙熱燒盡敵人！」":"「月光啊！照亮鐵血霸道！」",a+" 往王左上，"+b+" 往右上。其餘六人在王下方。"],
   [33,"寒冰球 · 前四人","第一顆冰給 "+s.ice[0],"每兩秒一人。注意小隊列表，雷和冰可以同時出現。"],
@@ -91,9 +98,10 @@ function commentary(s,stack){
   [47.45,"長死宣解除",v+" 踩 4 號，解除 10 秒死宣","兩個白圈都處理完了，全員回 4 號。"],
   [49,"巴哈姆特之爪","一仇 MT 受擊，沒有讀條","奈爾連打五下。冰爪開始點剩餘四人，逐一抵銷一火。"],
   [52,"第二次火連線",s.fire2+" 帶線去 A 點單吃","其他七人留在 4 號附近。記住二火連線者，三火他要留在外面。"],
-  [55,"第二次雙雷",c+" 和 "+d+" 中雷","第八顆冰已落下。先看火線，消失後兩人再分左右。"],
-  [57,"二火 · A 點",s.fire2+" 單吃二火，火線消失",c+" 與 "+d+" 現在向兩側離隊。避開隊友，也別互相波及。"],
-  [60,"雙雷收尾","兩道雷在外側結算","接下來是台詞二。這次練習到這裡，記住 "+s.fire2+" 吃過二火。"]
+  [55,"第二次雙雷",both?s.fire2+" 二火兼雷，留在 A":c+" 和 "+d+" 中雷，立即離隊",
+    both?solo+" 看到雷就去空位。"+s.fire2+" 不用再移動，在 A 先吃火再放雷。":"兩人看到雷就分開，避開彼此與人群。左右可自行協調，不用等火線消失。"],
+  [57,"二火 · A 點",s.fire2+" 在 A 單吃二火",both?s.fire2+" 繼續留在 A 放雷。"+solo+" 在外側等雷結算。":c+" 與 "+d+" 已在外側，等雷炸完再回來。"],
+  [60,"雙雷收尾",both?"A 點與外側各放一道雷":"兩道雷在外側結算","準備台詞二。記住 "+s.fire2+" 吃過二火，三火留在外面。"]
  ]
 }
 
@@ -118,20 +126,77 @@ function arena(){
  <path d="M-9 -303 0 -316 9 -303Z" fill="#d5bd86"/>
  <text y="-320" fill="#e9d6af" font-size="16">N</text>
  </g>
- <g class="na-marks">${waymarks.map(([k,x,y,c])=>`<g transform="translate(${x} ${y})" fill="${c}"><path d="M-17 -17H17V17H-17Z" fill="#191614" stroke="${c}" stroke-width="1.6" opacity=".84"/><text y="9" font-size="26">${k}</text></g>`).join("")}</g>
+ <g class="na-marks">${waymarks.map(([k,x,y,c])=>`<g data-mark="${k}" transform="translate(${x} ${y})" fill="${c}"><path d="M-17 -17H17V17H-17Z" fill="#191614" stroke="${c}" stroke-width="1.6" opacity=".84"/><text y="9" font-size="26">${k}</text></g>`).join("")}</g>
  <g class="na-rays"></g><g class="na-line"></g>
  <g class="na-units">${roles.map(k=>`<g data-unit="${k}"><circle class="na-ring" r="22" fill="none" stroke="#ffe179" stroke-width="3"/><circle r="18.5" fill="${colors[k[0]]}" stroke="#0a0e0f" stroke-width="3"/><circle r="17" fill="none" stroke="#fff" opacity=".72"/><text y="5.3" fill="white" font-size="15">${k}</text></g>`).join("")}</g>
+ <g class="na-pack" style="display:none" role="button" tabindex="0" aria-label="展開人群">
+  <circle class="na-ring" r="25" fill="none" stroke="#ffe179" stroke-width="3"/>
+  <circle r="19" fill="#173e3a" stroke="#0d1113" stroke-width="3"/>
+  <circle r="17.5" fill="none" stroke="#a6ebce" stroke-width="2"/>
+  <text fill="#fffceb" y="6" font-size="19">群</text>
+  <circle cx="16" cy="14" r="10" fill="#ffe2a6" stroke="#1a2421" stroke-width="2"/>
+  <text class="na-total" fill="#242e29" x="16" y="19" font-size="14"></text>
+ </g>
  <g class="na-icons">${roles.map(k=>`<g data-ico="${k}"></g>`).join("")}</g>
  <g class="na-impacts"></g>
  </svg>`
 }
+// 只更動 SVG 顯示。判定、目標、移動路徑及小隊狀態一律使用原始座標。
+export function projectGroup(pos,expanded){
+ const piles=new Map(),shown={};
+ for(const k of roles){
+   const key=pos[k].map(x=>Math.round(x*1000)).join(",");
+   if(!piles.has(key))piles.set(key,[]);
+   piles.get(key).push(k)
+ }
+ const members=[...piles.values()].sort((a,b)=>b.length-a.length)[0];
+ const center=pos[members[0]];
+ if(members.length<2)return {members:[],center,shown:pos};
+ // 保留每個人的方向。離開群時，隨距離遞減顯示偏移，避免換位跳動。
+ roles.forEach((k,i)=>{
+   const [x,y]=pos[k],a=2*Math.PI*(i+.5)/8;
+   const r=expanded?Math.max(0,58-Math.hypot(x-center[0],y-center[1])):0;
+   shown[k]=[x+r*Math.sin(a),y-r*Math.cos(a)]
+ });
+ return {members,center,shown}
+}
+function groupView(svg){
+ const pack=svg.querySelector(".na-pack"),count=pack.querySelector(".na-total");
+ const tokens=roles.map(k=>[k,svg.querySelector(`[data-unit="${k}"]`),svg.querySelector(`[data-ico="${k}"]`)]);
+ const pins=waymarks.map(([k,x,y])=>[svg.querySelector(`[data-mark="${k}"]`),x,y]);
+ let last="";
+ return (positions,expanded,selected)=>{
+   const {members,center,shown}=projectGroup(positions,expanded);
+   const signature=members.join(" ")+"/"+expanded+"/"+selected;
+   if(signature!==last){
+     last=signature;
+     pack.style.display=expanded||!members.length?"none":"";
+     pack.dataset.members=members.join(" ");
+     pack.classList.toggle("tracked",members.includes(selected));
+     count.textContent=String(members.length);
+     pack.setAttribute("aria-label","展開人群，"+members.join("、"));
+     for(const [k,unit,icon] of tokens){
+       const together=members.includes(k);
+       unit.style.display=icon.style.display=together&&!expanded?"none":"";
+     }
+   }
+   for(const [k,unit,icon] of tokens){
+     const transform="translate("+shown[k].join(" ")+")";
+     unit.setAttribute("transform",transform);icon.setAttribute("transform",transform);
+     unit.dataset.world=positions[k].join(",")
+   }
+   pack.setAttribute("transform","translate("+center.join(" ")+")");
+   for(const [el,x,y] of pins){
+     const blocked=!expanded&&roles.some(k=>Math.hypot(positions[k][0]-x,positions[k][1]-y)<32);
+     el.firstElementChild.style.opacity=blocked?".24":"";
+     el.lastElementChild.setAttribute("x",blocked?"-38":"0")
+   }
+   return shown
+ }
+}
 function renderClock(svg,model){
- const tokens=new Map(roles.map(r=>[r,[svg.querySelector(`[data-unit="${r}"]`),svg.querySelector(`[data-ico="${r}"]`)]]));
  const pos={},box=[-346,-346,692,692];
- const place=(k,xy)=>{
-   pos[k]=xy;
-   for(const g of tokens.get(k))g.setAttribute("transform","translate("+xy.join(" ")+")")
- };
+ const place=(k,xy)=>{pos[k]=xy};
  let active,draw;
  return t=>{
    const i=Math.max(0,Math.min(model.moves.length-2,model.moves.findLastIndex(([at])=>at<=t)));
@@ -157,7 +222,7 @@ function highlights(svg,s,t,pos){
  if(tether){
    const [x,y]=pos[tether];
    const d=`M287 -177L${x} ${y}`;
-   line.innerHTML=`<path d="${d}" stroke="#ff6835" stroke-width="7" opacity=".8"/><path d="${d}" stroke="#ffedab" stroke-width="3" stroke-dasharray="13 7" stroke-dashoffset="${-t*60}"/><circle cx="287" cy="-177" r="11" fill="#ff923f" stroke="#fffaab" stroke-width="3"/><text x="285" y="-200" fill="#ffd298" font-size="18">火角</text><circle cx="${x}" cy="${y}" r="23" stroke="#ffb35e" stroke-width="3" fill="none"/>`
+   line.innerHTML=`<path d="${d}" stroke="#ff6835" stroke-width="7" opacity=".8"/><path d="${d}" stroke="#ffedab" stroke-width="3" stroke-dasharray="13 7" stroke-dashoffset="${-t*60}"/><circle cx="287" cy="-177" r="11" fill="#ff923f" stroke="#fffaab" stroke-width="3"/><text x="270" y="-200" fill="#ffd298" font-size="18">火角 · ${tether}</text><circle cx="${x}" cy="${y}" r="23" stroke="#ffb35e" stroke-width="3" fill="none"/>`
  }else if(line.firstChild)line.replaceChildren();
  let light="",sparks="";
  for(const [a,y] of [[39,144],[43,0]]){
@@ -198,13 +263,15 @@ function layout(close){
    <div><small>絕巴哈姆特　 /　P2 奈爾　 ·　 三補校對版</small><h2>台詞一到第二次火球</h2></div>
    <div class="na-options">
     <div class="na-segment"><button data-route="stack">月環 → 分攤</button><button data-route="iron">月環 → 鋼鐵</button></div>
-    <button class="na-shuffle">重新抽點名</button>
+    <div class="na-draw"><select class="na-scenario" aria-label="二火與雷的點名組合" title="切換後從 00:52 試走">
+      <option value="random">隨機組合</option><option value="separate">一般雙雷</option><option value="both">二火兼雷</option>
+     </select><button class="na-shuffle">重新抽點名</button></div>
    </div>${close?'<button class="na-exit" aria-label="關閉演練">×</button>':""}
   </div>
   <div class="na-grid">
    <div class="na-timeline"><div class="na-eyebrow">機制時間軸</div><div class="na-stops"></div></div>
    <div class="na-center">
-    <div class="na-board">${arena()}<div class="na-phase"></div><button class="na-mini" aria-label="收合小隊" aria-expanded="true"></button></div>
+    <div class="na-board">${arena()}<div class="na-phase"></div><button class="na-expand" aria-pressed="false">展開人群</button><button class="na-mini" aria-label="收合小隊" aria-expanded="true"></button></div>
     <div class="na-control">
      <button class="na-play" aria-label="播放">${playIcon}</button>
      <button class="na-reset" title="從頭開始" aria-label="從頭開始">↺</button>
@@ -223,20 +290,23 @@ function layout(close){
     <div class="na-key"><div class="na-eyebrow">狀態判讀</div>
      <div class="na-legend">${Object.keys(icons).map(k=>`<div><img alt="" src="${src(icons[k])}">${k} </div>`).join("")}</div>
      <div class="na-ice"></div>
-     <p>雷翼依固定順位，前者左上、後者右上。二火後兩雷分開即可。</p>
+     <p>首輪按順位分左右。二火時中雷就離隊，兼火者留在 A。只有自己也要跟團吃火時，才需先等火球判定。</p>
      <div class="na-priority">MT ‹ ST ‹ H1 ‹ H2 ‹ H3 ‹ D1 ‹ D2 ‹ D3</div>
     </div>
    </div>
   </div>
-  <div class="na-foot">點時間跳到判定，點隊員追蹤走位。點名、距離與爆炸半徑為示意。<span>FINAL FANTASY XIV © SQUARE ENIX CO., LTD.</span></div>
+  <div class="na-foot">點「群」看成員。展開只方便辨認，實際站位仍在同一點。距離與範圍為示意。<span>FINAL FANTASY XIV © SQUARE ENIX CO., LTD.</span></div>
  </div>`
 }
-export function mountNael(root,{time=30,close=null}={}){
+export function mountNael(root,{time=30,close=null,scenario="random"}={}){
  root.classList.add("na-app");
  root.innerHTML=layout(!!close);
  const $=s=>root.querySelector(s),all=s=>Array.from(root.querySelectorAll(s));
  const svg=$(".na-board svg"),range=$(".na-seek"),play=$(".na-play"),stops=$(".na-stops");
- let s=targeting(),stack=true,model,draw,chapter,active=-1,selected="",sorting=false,order=roles.slice(),cached="";
+ const displayGroup=groupView(svg),expandButton=$(".na-expand");
+ let expanded=false;
+ const scenarioMenu=$(".na-scenario");scenarioMenu.value=scenario;
+ let s=targeting(false,scenario),stack=true,model,draw,chapter,active=-1,selected="",sorting=false,order=roles.slice(),cached="";
  let t=time,playing=false,stamp=0,raf=0,speed=1;
  try{
    const pref=JSON.parse(localStorage.getItem("nael-party-order"));
@@ -300,7 +370,8 @@ export function mountNael(root,{time=30,close=null}={}){
      counter.innerHTML=`<div>寒冰球　${ice} / 8　${ice?s.ice[ice-1]:""}</div><div>${seq(8,j=>`<i class="${j<ice?"lit":""}"></i>`)}</div>`;
    }
    const xy=draw(t);
-   highlights(svg,s,t,xy);
+   const shown=displayGroup(xy,expanded,selected);
+   highlights(svg,s,t,shown);
    badges()
  }
  function prepare(){
@@ -327,6 +398,18 @@ export function mountNael(root,{time=30,close=null}={}){
  function jump(to){
    seek(to);pause()
  }
+ function toggleGroup(){
+   expanded=!expanded;
+   expandButton.textContent=expanded?"收合人群":"展開人群";
+   expandButton.setAttribute("aria-pressed",String(expanded));
+   seek(t)
+ }
+ expandButton.onclick=toggleGroup;
+ const pack=$(".na-pack");
+ pack.onclick=()=>{toggleGroup();expandButton.focus({preventScroll:true})};
+ pack.onkeydown=e=>{
+   if(e.key===" "||e.key==="Enter"){e.preventDefault();e.stopPropagation();pack.onclick()}
+ };
  play.onclick=toggle;
  $(".na-reset").onclick=()=>jump(30);
  range.oninput=()=>jump(+range.value);
@@ -340,7 +423,14 @@ export function mountNael(root,{time=30,close=null}={}){
  };
  $(".na-show").onchange=e=>{$(".na-icons").style.display=e.target.checked?"":"none"};
  $(".na-ways").onchange=e=>{$(".na-marks").style.display=e.target.checked?"":"none"};
- $(".na-shuffle").onclick=()=>{pause();t=30;s=targeting(true);prepare()};
+ scenarioMenu.onchange=()=>{
+   s.last=secondPair(s,scenarioMenu.value,s.drawOrder);
+   t=52;pause();prepare()
+ };
+ $(".na-shuffle").onclick=()=>{
+   t=scenarioMenu.value==="random"?30:52;
+   pause();s=targeting(true,scenarioMenu.value);prepare()
+ };
  $(".na-sort").onclick=()=>{sorting=!sorting;party();badges()};
  if(close)$(".na-exit").onclick=close;
  root.onclick=e=>{
@@ -348,7 +438,7 @@ export function mountNael(root,{time=30,close=null}={}){
    const {route,stop,role,order:delta}=btn.dataset;
    if(route){stack=route==="stack";prepare()}
    if(stop!=null)jump(chapter[+stop][0]);
-   if(role){selected=selected===role?"":role;party();badges()}
+   if(role){selected=selected===role?"":role;party();seek(t)}
    if(delta){
      const i=order.indexOf(btn.closest(".na-row").dataset.member),j=i+Number(delta);
      if(j<0||j>7)return;

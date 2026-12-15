@@ -118,3 +118,24 @@ body:has(dialog.na-app[open]){overflow:hidden}
  .na-mini[aria-expanded=false]::after{content:"小隊 ＋";font-size:11px}
  .na-phase{right:3%;left:auto}
 }
+
+/* 同點人群與二火分支 */
+.na-app .na-expand,.na-app .na-expand:hover{position:absolute;right:2%;bottom:2%;border:1px solid #567062;background:#142521e8;color:#e1f5e8;font-size:13px;padding:5px 10px;min-height:34px}
+.na-app .na-expand[aria-pressed=true]{border-color:#ddc087;color:#ffe2a6}
+.na-app .na-expand:hover,.na-app .na-expand:focus-visible{background:#35584e}
+.na-pack{cursor:pointer;touch-action:manipulation}
+.na-pack:hover .na-ring,.na-pack:focus-visible .na-ring{display:block}
+.na-icons,.na-impacts{pointer-events:none}
+.na-marks text{paint-order:stroke;stroke:#161812;stroke-width:4px}
+.na-app .na-draw{display:flex;align-items:center;gap:7px}
+.na-app .na-scenario{padding-inline:7px}
+@media(max-width:1000px){
+ .na-title .na-options{flex-wrap:wrap}
+ .na-title .na-draw{margin-left:auto}
+}
+@media(max-width:740px){
+ .na-title .na-options{display:grid;grid-template-columns:1fr;gap:5px}
+ .na-options .na-segment,.na-options .na-draw{margin:0;width:100%}
+ .na-options .na-segment button,.na-options .na-draw>*{flex:1;min-width:0}
+ .na-app .na-expand{font-size:12px;padding:4px 8px;min-height:32px}
+}
