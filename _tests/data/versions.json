@@ -88,8 +88,8 @@
   "sha": "d47253ddd2ab36ab"
  },
  "arena-nael.js": {
-  "v": 2,
-  "sha": "2fbc8bc339aa7d5e"
+  "v": 3,
+  "sha": "3299434db03e1253"
  },
  "nael-icons.js": {
   "v": 1,
@@ -106,5 +106,9 @@
  "arena-editor.js": {
   "v": 1,
   "sha": "84b0f22da9f654fa"
+ },
+ "arena-drill.js": {
+  "v": 1,
+  "sha": "d37e33771a9a73d9"
  }
 }
