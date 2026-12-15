@@ -44,8 +44,8 @@
   "sha": "b0520284756fc6f5"
  },
  "guide-desk.js": {
-  "v": 2,
-  "sha": "f99f68eee6920bc5"
+  "v": 3,
+  "sha": "1c4591eaa6d48104"
  },
  "guide-copy.js": {
   "v": 1,
@@ -60,16 +60,16 @@
   "sha": "9034157b3b97a8b7"
  },
  "arena-player.js": {
-  "v": 4,
-  "sha": "da31693d1c80627b"
+  "v": 5,
+  "sha": "23294d5b10a60d35"
  },
  "arena-core.js": {
   "v": 1,
   "sha": "7b067d0aaaa2a5a6"
  },
  "arena-tools.js": {
-  "v": 3,
-  "sha": "a4e3063c6f20f031"
+  "v": 4,
+  "sha": "24d4f77615462ed2"
  },
  "arena-studio.js": {
   "v": 1,
@@ -80,8 +80,8 @@
   "sha": "5c1f9770f462bb65"
  },
  "arena-branches.js": {
-  "v": 1,
-  "sha": "fe789e7c78140534"
+  "v": 2,
+  "sha": "12500b37da4ec840"
  },
  "arena-nael.css": {
   "v": 2,
@@ -94,5 +94,17 @@
  "nael-icons.js": {
   "v": 1,
   "sha": "f1e4c8eab9ad1634"
+ },
+ "lazy-action.js": {
+  "v": 1,
+  "sha": "8e7a9bc2fd9afe7b"
+ },
+ "guide-files.js": {
+  "v": 1,
+  "sha": "6f79a2aafbe668f5"
+ },
+ "arena-editor.js": {
+  "v": 1,
+  "sha": "8fa15bec4fe23318"
  }
 }

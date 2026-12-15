@@ -209,12 +209,13 @@ a.btn{text-decoration:none;color:inherit}
 <header class="sitebar" id="sitebar"></header>
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=2";
+import { lazyAction } from "./lazy-action.js?v=1";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=3";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
 import { validArena, encodeArena, blankArena } from "./arena-data.js?v=2";
-import { mountArena } from "./arena-player.js?v=4";
+import { loadArenaEditor, mountArena } from "./arena-player.js?v=5";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
 import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=3";
@@ -432,21 +433,7 @@ function fillImgs(id) {
     else if (v === "") el.textContent = "圖片讀取失敗";
   });
 }
-function compress(f) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(img.src); let scale = Math.min(1, 1800 / Math.max(img.width, img.height)), q = .84, out = "";
-      for (let i = 0; i < 8; i++) {
-        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
-        const x = c.getContext("2d"); x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-        out = c.toDataURL("image/webp", q); if (!out.startsWith("data:image/webp")) out = c.toDataURL("image/jpeg", q); if (out.length <= 880000) break; if (q > .55) q -= .12; else scale *= .8;
-      }
-      out.length <= 880000 ? res(out) : rej(new Error("too big"));
-    };
-    img.onerror = () => rej(new Error("decode")); img.src = URL.createObjectURL(f);
-  });
-}
+
 
 /* ===== 畫面 ===== */
 const runParams=new URLSearchParams(location.search);
@@ -877,43 +864,14 @@ function insertAround(id, before, after, ph) {
   ta.value = v.slice(0, s) + before + mid + after + v.slice(e); ta.focus(); ta.setSelectionRange(s + before.length, s + before.length + mid.length);
   ta.dispatchEvent(new Event("input", { bubbles: true }));
 }
-/* 新文章用的空白站位圖：圓形場地、八個場地標記、王在中間、八個人站內圈 */
-/* ===== 匯入文章 =====
-   檔案格式：{type:"guide-article", v:1, title, stage:"階段名稱或 id（可省略）", blocks:[…], images:{名稱: "data:image/…;base64,…"}}
-   區塊格式同文章；圖片區塊寫 {t:"img", file:"名稱", cap} → 匯入時先把圖片上傳，再換成圖片 id
-   減傷軸站位圖寫 {t:"xpref", at:"0:56", mech:"暴風破", v:版本} → 換成那一列的 id
-   同名文章已存在時，可以選「取代那篇」（要有權限改它）或「另存新文章」 */
-function parseImport(txt) {
-  let o; try { o = JSON.parse(txt); } catch (e) { throw new Error("檔案不是正確的格式"); }
-  if (!o || o.type !== "guide-article" || !Array.isArray(o.blocks)) throw new Error("這不是攻略文章的匯入檔");
-  const imgs = o.images && typeof o.images === "object" ? o.images : {};
-  const need = o.blocks.filter(b => b && b.t === "img" && b.file).map(b => String(b.file));
-  need.forEach(k => { if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(String(imgs[k] || ""))) throw new Error("找不到圖片「" + k + "」或格式不對"); });
-  if (o.blocks.length > LIM.blocks) throw new Error("區塊太多（最多 " + LIM.blocks + " 個）");
-  /* 減傷軸站位圖可以用時間＋機制名稱指定：{t:"xpref", at:"0:56", mech:"暴風破", v} → 換成那一列的 id，和減傷軸連動 */
-  const allRows = ((dutyDoc[did] || {}).stages || []).flatMap(s => (s.rows || []).filter(r => r.kind !== "head"));
-  o.blocks = o.blocks.map(b => {
-    if (!b || b.t !== "xpref" || b.row) return b;
-    const r = allRows.find(r => String(r.t || "") === String(b.at || "") && String(r.mech || "") === String(b.mech || ""));
-    if (!r) throw new Error("減傷軸找不到「" + String(b.at || "") + " " + String(b.mech || "") + "」");
-    const { at, mech, ...rest } = b; return { ...rest, row: r.id };
-  });
-  const sg = String(o.stage || ""), stg = stagesOf(did).find(x => x.id === sg || x.name === sg);
-  return { title: String(o.title || "未命名").trim().slice(0, LIM.title) || "未命名", stage: stg ? stg.id : "", blocks: o.blocks, imgs, need: [...new Set(need)] };
-}
-/* 圖片太大時重新壓縮（data URL → Blob → 壓縮） */
-async function fitImg(data) {
-  if (data.length <= 880000) return data;
-  const blob = await (await fetch(data)).blob();
-  return compress(blob);
-}
+const loadFiles = lazyAction("攻略檔案工具", retry => import("./guide-files.js?v=1" + retry));
 async function doImport(mode) {
-  const im = modal.imp, ex = modal.dup;
+  const { imp: im, dup: ex, tools } = modal;
   if (mode === "replace" && !canEdit(ex)) { toast("沒有權限改那篇文章"); return; }
   modal.busy = true; renderModal();
   try {
     const gidNew = mode === "replace" ? ex.id : uid() + uid(), map = {};
-    for (const k of im.need) { const data = await fitImg(im.imgs[k]), id = uid() + uid(); await setDoc(imgRef(id), { gid: gidNew, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; map[k] = id; }
+    for (const k of im.need) { const data = await tools.fitImg(im.imgs[k]), id = uid() + uid(); await setDoc(imgRef(id), { gid: gidNew, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; map[k] = id; }
     const blocks = cleanBlocks(im.blocks.map(b => b && b.t === "img" && b.file ? { ...b, img: map[String(b.file)] } : b));
     const now = Date.now(), list = myGuides();
     const data = mode === "replace" ? { did: ex.did, stage: im.stage || ex.stage || "", title: im.title, order: +ex.order || 0, blocks, by: ex.by, createdAt: ex.createdAt || now, updatedAt: now, updatedBy: me.uid }
@@ -924,10 +882,12 @@ async function doImport(mode) {
     toast("已匯入「" + im.title + "」" + (im.need.length ? "（含 " + im.need.length + " 張圖片）" : ""));
   } catch (er) { console.error(er); modal.busy = false; renderModal(); toast("匯入失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.message === "too big" ? "有圖片太大" : er.code || er.message)); }
 }
-async function readImport(txt) {
+function readImport(txt) {
+  if (modal?.k !== "imp") return;
   try {
-    const im = parseImport(txt), dup = myGuides().find(g => String(g.title || "").trim() === im.title) || null;
-    modal = { k: "imp2", imp: im, dup }; renderModal();
+    const { tools } = modal;
+    const im = tools.parseImport(txt, LIM, stagesOf(did), dutyDoc[did]?.stages || []), dup = myGuides().find(g => String(g.title || "").trim() === im.title) || null;
+    modal = { k: "imp2", imp: im, dup, tools }; renderModal();
   } catch (er) { toast(er.message); }
 }
 
@@ -988,7 +948,12 @@ async function onClick(e) {
     return;
   }
   if (a === "newg") newGuide();
-  else if (a === "imp") { if (!canOwn()) return; modal = { k: "imp" }; renderModal(); }
+  else if (a === "imp") {
+    if (!canOwn()) return;
+    const tools = await loadFiles(b, toast);
+    if (!tools || !canOwn() || editing || modal) return;
+    modal = { k: "imp", tools }; renderModal();
+  }
   else if (a === "dnew") { if (!isOwner || editing) return; modal = { k: "dnew" }; renderModal(); }
   else if (a === "dnewgo") { if (!isOwner || modal.busy) return; const name = $("#dnn").value.trim(), id = $("#dni").value.trim();
     if (!name) { toast("請輸入副本名稱"); return; } if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) { toast("代號只能用英數字（2～40 字）"); return; } if (duties.some(d => d.id === id)) { toast("代號已經有人用了"); return; }
@@ -1032,7 +997,11 @@ async function onClick(e) {
     const nb = { id: uid(), t: Object.hasOwn(templates,t) ? "p" : t, text: Object.hasOwn(templates,t) ? templates[t] : "", items: [], cap: "" }; insBlock(nb); touch(); render();
     const el = document.querySelector('[data-b="' + nb.id + '"][data-bf]'); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
   }
-  else if (a === "xped") openXpEditor(b.dataset.b);
+  else if (a === "xped") {
+    const current = draft, id = b.dataset.b;
+    if (!await loadArenaEditor(b, toast)) return;
+    if (editing && current === draft && !modal && canEdit(curGuide())) openXpEditor(id);
+  }
   else if (a === "zoom") { const v = imgCache[b.dataset.id]; if (v) { modal = { k: "img", src: v }; renderModal(); } }
   else if (a === "copylink") { e.preventDefault(); const u = location.origin + location.pathname + "?team=" + encodeURIComponent(tid) + "&duty=" + encodeURIComponent(did) + "&g=" + encodeURIComponent(gid) + "#b-" + b.dataset.b; history.replaceState(null, "", "#b-" + b.dataset.b); document.getElementById("b-" + b.dataset.b)?.scrollIntoView({ block: "start" }); try { await navigator.clipboard.writeText(u); toast("已複製這一段的連結"); } catch (er) { } }
   else if (a === "vplay") { const src = b.dataset.src; if (!/^https:\/\/(www\.youtube-nocookie\.com\/embed\/|player\.bilibili\.com\/player\.html\?)/.test(src)) return; const f = document.createElement("iframe"); f.src = src.replace("autoplay=0", "autoplay=1") + (src.includes("youtube") ? "&autoplay=1" : ""); f.title = b.dataset.title; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.referrerPolicy = "strict-origin-when-cross-origin"; b.replaceWith(f); }
@@ -1041,7 +1010,16 @@ async function onClick(e) {
   else if (a === "lpick") { insertAround(modal.b, "[", "](" + b.dataset.v + ")", b.dataset.l); closeModal(); }
   else if (a === "lurl") { const u = ($("#lu").value || "").trim(), l = ($("#ll").value || "").trim() || u; if (!/^https:\/\/\S+$/i.test(u)) { toast("請貼 https:// 開頭的網址"); return; } insertAround(modal.b, "[", "](" + u + ")", l.replace(/[\[\]]/g, "")); closeModal(); }
   else if (a === "vadd") { const v = parseVideo($("#vu").value); if (!v) { toast("請貼 YouTube 或 Bilibili 的影片網址"); return; } const t = ($("#vt").value || "").trim(); if (t) v.s = parseT(t); const te = ($("#ve").value || "").trim(); v.e = te ? parseT(te) : 0; if (v.e && v.e <= v.s) { toast("結束時間要比開始時間晚"); return; } insBlock({ id: uid(), t: "video", ...v, cap: ($("#vc").value || "").trim().slice(0, LIM.cap) }); touch(); closeModal(); render(); }
-  else if (a === "xpblank") { try { const url = await encodeArena(blankArena(deskRoles())); const nb = { id: uid(), t: "xp", url, cap: "" }; if(modal?.k==="xpnew"&&editing)openXpEditor(nb.id,nb); } catch (er) { console.error(er); toast("建立失敗"); } }
+  else if (a === "xpblank") {
+    const source = modal;
+    if (!await loadArenaEditor(b, toast)) return;
+    try {
+      const url = await encodeArena(blankArena(deskRoles()));
+      if (source !== modal || modal?.k !== "xpnew" || !editing || !canEdit(curGuide())) return;
+      const nb = { id: uid(), t: "xp", url, cap: "" };
+      openXpEditor(nb.id,nb);
+    } catch (er) { console.error(er); toast("建立失敗"); }
+  }
   else if (a === "xpref") { insBlock({ id: uid(), t: "xpref", row: b.dataset.r, v: +b.dataset.v || 0, cap: "" }); touch(); closeModal(); render(); }
 }
 function onInput(e) {
@@ -1062,9 +1040,13 @@ function onInput(e) {
   }
 }
 async function onUpload(files) {
-  const g = curGuide(); if (!g || !files || !files.length) return;
+  const g = curGuide(), current = draft;
+  if (!g || !files || !files.length) return;
+  const button = document.querySelector(`[data-a="add"][data-t="img"][data-at="${insAt ?? ""}"]`);
+  const tools = await loadFiles(button, toast);
+  if (!tools || current !== draft || !editing || !canEdit(curGuide())) return;
   for (const f of files) {
-    try { const data = await compress(f), id = uid() + uid(); await setDoc(imgRef(id), { gid: g.id, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; insBlock({ id: uid(), t: "img", img: id, cap: "" }); touch(); }
+    try { const data = await tools.compress(f), id = uid() + uid(); await setDoc(imgRef(id), { gid: g.id, data, by: me.uid, createdAt: Date.now() }); imgCache[id] = data; insBlock({ id: uid(), t: "img", img: id, cap: "" }); touch(); }
     catch (er) { console.error(er); toast(er.message === "too big" ? "這張圖太大，壓縮後還是超過上限" : er.message === "decode" ? "讀不到這張圖片" : "上傳失敗：" + (er.code === "permission-denied" ? "沒有權限" : er.code || er.message)); }
   }
   render(); toast("已上傳");
@@ -1182,7 +1164,8 @@ function switchDuty(d) { if (editing) return; did = d; try { if (d) localStorage
 const dutyWatched = {};
 function watchDuty(d) { if (!d || dutyWatched[d]) return; dutyWatched[d] = 1; onSnapshot(doc(db, "mitDuties", d), s => { dutyDoc[d] = s.exists() ? s.data() : {}; render(); }, e => console.error(e)); }
 function start() {
-  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固團）" }; render(); }, e => console.error(e));
+  // 團隊設定與成員可能以任意順序抵達。兩邊都檢查權限，由 subGuides 避免重複訂閱。
+  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固團）" }; render(); subGuides(); }, e => console.error(e));
   onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); render(); subGuides(); }, e => console.error(e));
   onSnapshot(collection(db, "mitDuties"), s => { duties = s.docs.map(d => ({ id: d.id, name: d.data().name || d.id, guideOnly: !!d.data().guideOnly })).sort((a, b) => a.name.localeCompare(b.name, "zh-Hant")); ready.duties = true; if (!did && pickDuty()) return; render(); }, e => console.error(e));
   if (did) { watchDuty(did); watchPlan(did); }

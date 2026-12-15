@@ -1,5 +1,3 @@
-import {routes} from "./arena-routes.js?v=1";
-import {studio,adjustTime,followArrival,palette} from "./arena-studio.js?v=1";
 // V22 站位編輯。不在這裡持有團隊、文章或資料庫權限。
 const esc=s=>String(s??"").replace(/[<>&"']/g,x=>"&#"+x.charCodeAt(0)+";");
 const names={circle:"圓形",donut:"月環",cone:"扇形",rect:"直條",buster:"死刑",stack:"圓形分攤",ray:"直線分攤",burst:"分散",line:"連線",arrow:"擊退",tower:"踩塔",tag:"頭標",pips:"麻將",foe:"敵人身位"};
@@ -24,7 +22,7 @@ function preset(t,r,roles){
  if(type==="foe")o.positional=true;
  return o;
 }
-export function tools22(el,st,roles,api){
+export function tools22(el,st,roles,api,{routes,studio,adjustTime,followArrival,palette}){
  const {snap,redraw}=api;
  const host=el.querySelector(".a-tools"),step=st.sc.steps[st.i],layers=step.layers;
  if(!roles.includes(st.who))st.who=roles[0]||"";

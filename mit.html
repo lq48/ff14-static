@@ -339,7 +339,7 @@ import { JOBS as JOBS_ALL, jobIcon, safeUrl } from "./common.js?v=5";
 import { hpCheck, hpCfg, aoeOf, parseDmg, fmtN, AOE, ROLE_N, HP_DEF, CHAIN_DEF, TANK_MIT_DEF } from "./mit-hp.js?v=3";
 import { undoToast } from "./ui.js?v=1";
 import { validArena, encodeArena, blankArena } from "./arena-data.js?v=2";
-import { mountArena, arenaThumb } from "./arena-player.js?v=4";
+import { loadArenaEditor, mountArena, arenaThumb } from "./arena-player.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -466,7 +466,11 @@ const xpOpts=me=>({me,job:s=>{const j=compOf(s);return j&&JOB[j]?j:"";},jobImg:j
 function mountXp(root,rowId){const el=root.querySelector(".xpmount");if(!el)return;const xs=xpOf(prow(rowId));if(!xs.length)return;
   if(xpSt.row!==rowId){xpSt.row=rowId;xpSt.v=0;xpSt.i=0;xpSt.branch=0;}
   mountArena(el,xs,{...xpOpts(viewSlot()),v:xpSt.v,i:xpSt.i,branch:xpSt.branch,onBranch:n=>{xpSt.branch=n},mine:xpSt.mine,onVersion:v=>{xpSt.v=v;},onStep:i=>{xpSt.i=i;},onMine:m=>{xpSt.mine=m;},
-    onEdit:canAll()?(({v,i,branch})=>{modal={k:"xped",r:rowId,v,i,branch};renderModal();}):null});}
+    onEdit:canAll()?(async ({v,i,branch},button)=>{
+      if(!await loadArenaEditor(button,toast))return;
+      if(!el.isConnected||!canAll()||modal||xpOf(prow(rowId))[v]?.url!==xs[v].url)return;
+      modal={k:"xped",r:rowId,v,i,branch};renderModal();
+    }):null});}
 /* 手機清單：小縮圖（第一步、只看自己），點了開完整播放器 */
 function xpThumbBtn(p,rowId,slot){const xs=xpOf(p);if(!xs.length)return"";
   return'<button type="button" class="xpthb" data-a="xpopen" data-r="'+esc(rowId)+'"><span class="xpthi" data-xpt="'+esc(rowId)+'" data-s="'+esc(slot||"")+'"></span><span><b>站位圖</b><small>'+xs.map(x=>esc(x.label||"站位圖")).join("／")+'・點開看每一步</small></span></button>';}
@@ -862,7 +866,7 @@ async function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;cons
   else if(a==="xpopen"){const xs=xpOf(prow(b.dataset.r));if(!xs.length)return;modal={k:"xp",r:b.dataset.r,s:b.querySelector("[data-s]")?b.querySelector("[data-s]").dataset.s:""};renderModal();}
   else if(a==="xpadd"&&canAll()){
     const rid=sel,label=($("#xpL").value||"").trim().slice(0,20)||"動態站位";
-    if(xpOf(prow(rid)).length>=8)return;
+    if(xpOf(prow(rid)).length>=8||!await loadArenaEditor(b,toast))return;
     try{
       const url=await encodeArena(blankArena(dSlots().includes("H3")?["MT","ST","H1","H2","H3","D1","D2","D3"]:undefined));
       if(rid!==sel||!canAll()||modal)return;
