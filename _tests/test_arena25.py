@@ -26,12 +26,12 @@ async def main():
    ok(await p.locator('.g-mast').evaluate('e=>getComputedStyle(e,"::before").content')=='none',"目錄只留漸層")
    ok(await p.locator('.na-row').count()==8,"八人直排")
    ok(await p.evaluate("""async()=>{
-    const {targeting,conditions}=await import("./arena-nael.js?v=1");
+    const {targeting,conditions}=await import("./arena-nael.js?v=2");
     for(let i=0;i<150;i++){
       const s=targeting(true);
       const tags=(t,k)=>Object.values(conditions(s,t)).flat().filter(([name])=>name===k).length;
       if(new Set(s.ice).size!==8||s.doom[0]===s.doom[1]||s.first.length!==2||s.last.length!==2||
-        s.last.includes(s.fire2)||tags(39,"冰")!==4||tags(43,"冰")||tags(43,"火")!==4||
+        new Set(s.last).size!==2||tags(39,"冰")!==4||tags(43,"冰")||tags(43,"火")!==4||
         tags(55,"火")||tags(55,"冰")||tags(57,"火")!==1||tags(60,"雷"))return false;
     }return true
    }"""),"150 輪點名與冰火抵銷")
@@ -51,7 +51,32 @@ async def main():
    ok((await at(41))['doom']==2 and (await at(43))['fire']==4 and (await at(43))['ice']==0,"同時放圈與吃火")
    ok((await at(44.5))['doom']==1 and (await at(47.5))['doom']==0,"短、長死宣依序解除")
    ok([(await at(t))["fire"] for t in [49,51,53,55]]==[3,2,1,0],"後四顆冰逐一消火")
-   ok((await at(56.99))['line'] and not (await at(57))['line'] and (await at(57))['bolt']==2,"火線消失才分雷")
+   pack=p.locator('.na-pack')
+   async def members():return (await pack.get_attribute("data-members")).split()
+   async def xy(k):
+    return [float(x) for x in (await p.locator('[data-unit='+k+']').get_attribute("data-world")).split(",")]
+   await at(41)
+   ok(len(await members())==8 and await pack.is_visible(),"八人共用一個群")
+   await pack.click()
+   ok(await p.locator("[data-unit]:visible").count()==8 and await xy("MT")==[0,0] and
+      await p.locator('.na-time').inner_text()=="00:41","展開不移動判定位置、不改時間")
+   await p.click(".na-expand")
+   ok(await pack.is_visible() and (await at(41))['doom']==2,"收合仍可從小隊分辨死宣")
+   await at(35)
+   ok(len(await members())==6 and "D1" not in await members(),"第一次雙雷與人群分開")
+   await at(55)
+   ok(len(await members())==7 and await xy("H2")==[0,-114],"二火先到 A")
+   before=await at(56)
+   ok(before['line'] and (await xy("ST"))[0]<0 and (await xy("D3"))[0]>0 and len(await members())==5,"一般雙雷在火線消失前離隊")
+   await p.select_option(".na-scenario","both")
+   ok(await p.inner_text(".na-time")=="00:52","可直接試二火兼雷")
+   await at(56)
+   ok(len(await members())==6 and await xy("H2")==[0,-114] and (await xy("ST"))[0]<0,"二火兼雷留在 A，另一人離隊")
+   now=await at(57)
+   ok(not now['line'] and now['bolt']==2 and await p.locator('[data-member=H2] .na-debuffs img').count()==2,"火雷同時保留")
+   await at(60)
+   ok(await xy("H2")==[0,-114] and "A 點" in await p.inner_text(".na-call"),"A 點放雷")
+   await p.select_option(".na-scenario","random")
    await p.click(".na-shuffle")
    ok(await p.inner_text(".na-time")=="00:30","重抽後重播")
    await p.click(".na-sort")
