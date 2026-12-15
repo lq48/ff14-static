@@ -12,12 +12,18 @@ import {validateDrill, drawAssignment, resolveDrill, statusAt} from "./arena-dri
 const source = readFileSync("arena-nael.js", "utf8")
   .replaceAll('from "./', 'from "' + pathToFileURL(process.cwd() + "/").href);
 const legacy = await import("data:text/javascript;base64," +
-  Buffer.from(source + "\nexport {commentary};").toString("base64"));
+  Buffer.from(source + "\nexport {commentary, waymarks, boss};").toString("base64"));
 const raw = readFileSync("data/drills/ucob-p2-nael1.json", "utf8");
 const data = JSON.parse(raw);
 const compact = JSON.stringify(data);
 assert.deepStrictEqual(validateDrill(data), []);
 console.log("PASS 演練資料通過驗證，原檔", raw.length, "字元，序列化", compact.length, "字元");
+// 原演練的場標是 SVG 座標（向下為正），王與跑位是場地座標（向北為正）。
+const svgMarks = data.waymarks.map(({name, position: [x, y], color}) => [name, x, y === 0 ? 0 : -y, color]);
+assert.deepStrictEqual(svgMarks, legacy.waymarks);
+assert.deepStrictEqual(data.boss, legacy.boss);
+assert.ok(!Object.hasOwn(data, "anchors"));
+console.log("PASS 七個場標轉為 SVG 後與原演練相同，王與站位共用場地座標");
 
 function reject(name, change, reason) {
   const copy = structuredClone(data);
@@ -33,21 +39,84 @@ reject("缺少頂層欄位", d => delete d.draws, /缺少欄位 draws/);
 reject("缺少判定時間", d => delete d.effects[0].time, /缺少欄位 time/);
 reject("時間運算式", d => d.moves[1].time = "33+2i", /數字秒數/);
 reject("座標運算式", d => d.moves[1].group = "@A+[0,33+2i]", /座標/);
-reject("文字夾帶程式", d => d.text[1].lines[1] = "<script>alert(1)</script>", /純文字/);
+reject("超過每行 200 字", d => d.text[1].lines[1] = "雷".repeat(201), /200/);
+reject("缺右括號", d => d.text[0].lines[1] = "{火2", /佔位符/);
+reject("空佔位符", d => d.text[0].lines[1] = "{}", /佔位符/);
+reject("巢狀佔位符", d => d.text[0].lines[1] = "{{火2}}", /佔位符/);
 reject("函式", d => d.effects[0].at = () => 1, /純 JSON/);
 reject("未知欄位", d => d.effects[0].onclick = "run()", /未知欄位/);
 reject("存取器", d => Object.defineProperty(d, "text", {
   get() { throw new Error("不可呼叫 getter"); }
 }), /存取器/);
-reject("無法回溯的影格", d => d.effects[0].at.frame = 32, /參照影格/);
+reject("時間數值作為影格參照", d => d.effects[0].at.frame = 33.55, /參照影格/);
+reject("不存在的影格", d => d.effects[0].at.frame = "未定義", /參照影格/);
+reject("重複影格 id", d => d.moves[0].id = d.moves[2].id, /重複的影格/);
+reject("重複場標", d => d.waymarks[1].name = d.waymarks[0].name, /場標重複/);
+reject("未定義場標", d => d.waymarks.shift(), /參照點/);
+reject("未知 rest 來源", d => d.draws.at(-1).from[0] = "未宣告", /未知身分/);
+reject("rest 引用自身", d => d.draws.at(-1).minus = "雷2單", /未知身分/);
+reject("未知 in 身分", d => d.text.at(-1).variants[0].in[0] = "未知", /未知身分/);
+reject("未知 in 候選", d => d.text.at(-1).variants[0].in[1][0] = "未知", /未知身分/);
+reject("混用文字條件", d => d.text.at(-1).variants[0].stack = true, /一種條件/);
 reject("重複點名", d => d.draws[0].fixed[0] = d.draws[0].fixed[1], /不可重複/);
 const limit = structuredClone(data);
-limit.text[0].lines[0] += "字".repeat(60000 - compact.length);
+// 分行填滿，避免單行上限掩蓋序列化大小的邊界。
+while (JSON.stringify(limit).length < 59400) {
+  limit.text.push({time: limit.text.length + 100, lines: ["字".repeat(200), "", ""]});
+}
+for (const row of limit.text) {
+  const left = 60000 - JSON.stringify(limit).length;
+  if (!left) break;
+  row.lines[0] += "字".repeat(Math.min(200 - row.lines[0].length, left));
+}
 assert.equal(JSON.stringify(limit).length, 60000);
 assert.deepStrictEqual(validateDrill(limit), []);
-limit.text[0].lines[0] += "字";
+limit.text.at(-1).lines[1] += "字";
 assert.match(validateDrill(limit).join(""), /60000/);
 console.log("PASS 60000 字元可用，60001 字元拒絕");
+
+const fixed = drawAssignment(data, {fixed: true});
+const moved = structuredClone(data);
+moved.moves[2].time = 33.75;
+assert.deepStrictEqual(validateDrill(moved), []);
+assert.deepStrictEqual(resolveDrill(moved, fixed).effects, resolveDrill(data, fixed).effects);
+moved.waymarks.find(m => m.name === "A").position = [11, 116];
+const shifted = resolveDrill(moved, fixed);
+assert.deepStrictEqual(shifted.moves.at(-1)[1][fixed.ids["火2"]], [11, 116]);
+const fire = shifted.effects.find(e => e.time === 57).layer;
+assert.deepStrictEqual([fire.x, fire.y], [11, 116]);
+console.log("PASS 改影格時間仍能引用，改動場標同步反映在跑位和判定");
+
+const sample = structuredClone(data);
+const literal = "0:55 → A / B (+20%) & <標記>！";
+sample.text[0].lines = [literal, "⚡".repeat(200), "{火2}"];
+delete sample.text[0].variants;
+assert.deepStrictEqual(validateDrill(sample), []);
+assert.deepStrictEqual(resolveDrill(sample, fixed).text[0], [30, literal, "⚡".repeat(200), fixed.ids["火2"]]);
+console.log("PASS 放寬標點，保留原始文字與 200 個 Unicode 字元，只替換身分");
+
+const optional = structuredClone(data);
+optional.priority.unshift("雷2單");
+optional.moves[0].positions = {"雷2單": [9, 10]};
+optional.text[0].variants = [
+  {stack: true, lines: ["單雷", "{雷2單}", ""]},
+  {same: ["雷2單", "雷2單"], lines: ["未成立不能相等", "", ""]},
+  {same: ["火2", "火2"], lines: ["原有 same", "", ""]}
+];
+assert.deepStrictEqual(validateDrill(optional), []);
+const absent = drawAssignment(optional, {fixed: true, mode: "separate"});
+assert.ok(!Object.hasOwn(absent.ids, "雷2單"));
+const skipped = resolveDrill(optional, absent);
+assert.deepStrictEqual(skipped.moves[0], resolveDrill(data, fixed).moves[0]);
+assert.equal(skipped.text[0][1], "原有 same");
+const present = drawAssignment(optional, {fixed: true, mode: "both"});
+assert.equal(present.ids["雷2單"], present.ids["雷2a"]);
+const selected = resolveDrill(optional, present);
+assert.deepStrictEqual(selected.moves[0][1][present.ids["雷2單"]], [9, 10]);
+assert.equal(selected.text[0][2], present.ids["雷2單"]);
+optional.draws.at(-1).from.push("雷L");
+assert.ok(!Object.hasOwn(drawAssignment(optional, {fixed: true, mode: "both"}).ids, "雷2單"));
+console.log("PASS rest 僅在剩一人時成立，缺少身分時跳過跑位與文字分支，保留 same");
 
 // 同一亂數串流各播放一次。原函式內部使用 Math.random，只在同步抽選期間代換。
 function generator(seed) {
@@ -72,7 +141,8 @@ function identities(s) {
     "雷L": s.first[0], "雷R": s.first[1],
     ...Object.fromEntries(s.ice.map((k, i) => ["冰#" + (i + 1), k])),
     "短死": s.doom[0], "長死": s.doom[1],
-    "火1": s.fire1, "火2": s.fire2, "雷2a": s.last[0], "雷2b": s.last[1]
+    "火1": s.fire1, "火2": s.fire2, "雷2a": s.last[0], "雷2b": s.last[1],
+    ...(s.last.includes(s.fire2) ? {"雷2單": s.last.find(k => k !== s.fire2)} : {})
   };
 }
 const modes = ["random", "both", "separate"];
@@ -88,7 +158,7 @@ for (const seed of [null, ...Array.from({length: 200}, (_, i) => 0xC0FFEE + i)])
     assert.deepStrictEqual(drawn.ids, identities(s), key + " 點名");
     for (const stack of [true, false]) {
       const label = key + " stack=" + stack;
-      const assignment = {ids: identities(s), stack};
+      const assignment = {...drawn, stack};
       assert.deepStrictEqual(drawAssignment(data, {fixed: assignment, mode}), assignment, label + " 重播");
       const actual = resolveDrill(data, assignment);
       const expected = legacy.sequence(s, stack);

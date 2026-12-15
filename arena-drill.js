@@ -1,8 +1,10 @@
 // 連續演練資料。載入時先 validateDrill 一次，播放與拖曳只讀取已驗證的資料。
+// 文字是未跳脫的純文字，輸出一律由畫面端跳脫或使用 textContent。
+// 場標、王、跑位、判定共用場地座標：原點在中央，向右為 +x，向北為 +y。轉 SVG 時才反轉 y。
 const own = (obj, key) => Object.hasOwn(obj, key);
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const namePattern = /^[\p{L}\p{N}_#-]+$/u;
-const anchorPattern = /^(boss|@[\p{L}\p{N}_-]+)$/u;
+const markPattern = /^[\p{L}\p{N}_-]+$/u;
 const pointPattern = /^(boss|@[\p{L}\p{N}_-]+)(?:\+\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\])?$/u;
 
 function check(ok, message) {
@@ -49,12 +51,26 @@ function pair(xy, path) {
   return xy.slice();
 }
 
+function anchorsOf({boss, waymarks}) {
+  const anchors = new Map([["boss", pair(boss, "boss")]]);
+  list(waymarks, "waymarks", 0).forEach((mark, i) => {
+    const p = "waymarks[" + i + "]";
+    fields(mark, p, ["name", "position", "color"]);
+    check(typeof mark.name === "string" && markPattern.test(mark.name), p + " 場標名稱不合法");
+    check(typeof mark.color === "string" && /^#[\da-f]{6}$/i.test(mark.color), p + " 場標顏色不合法");
+    const key = "@" + mark.name;
+    check(!anchors.has(key), p + " 場標重複 " + key);
+    anchors.set(key, pair(mark.position, p + ".position"));
+  });
+  return anchors;
+}
+
 // 字串只接受場標、王或其加上一組數字位移。無運算式求值。
-function point(data, value, path) {
+function point(anchors, value, path) {
   if (Array.isArray(value)) return pair(value, path);
   const m = typeof value === "string" && pointPattern.exec(value);
-  check(m && own(data.anchors, m[1]), path + " 座標或參照點不合法");
-  const [x, y] = data.anchors[m[1]];
+  check(m && anchors.has(m[1]), path + " 座標或參照點不合法");
+  const [x, y] = anchors.get(m[1]);
   return pair([x + Number(m[2] ?? 0), y + Number(m[3] ?? 0)], path);
 }
 function time(t, path) {
@@ -63,19 +79,27 @@ function time(t, path) {
 function verify(data) {
   checkJSON(data, "演練");
   check(JSON.stringify(data).length <= 60000, "演練序列化後不可超過 60000 字元");
-  fields(data, "演練", ["roles", "anchors", "draws", "priority", "moves", "effects", "statuses", "text"]);
+  fields(data, "演練", ["roles", "boss", "waymarks", "draws", "priority", "moves", "effects", "statuses", "text"]);
   names(data.roles, "roles");
-  check(record(data.anchors), "anchors 必須是物件");
-  for (const [name, xy] of Object.entries(data.anchors)) {
-    check(anchorPattern.test(name), "未知參照點 " + name);
-    pair(xy, name);
-  }
+  const anchors = anchorsOf(data);
   const known = new Set();
   function identity(id, path) {
     check(known.has(id), path + " 未知身分 " + String(id));
   }
   list(data.draws, "draws").forEach((draw, i) => {
     const p = "draws[" + i + "]";
+    if (draw?.kind === "rest") {
+      fields(draw, p, ["kind", "ids", "from", "minus"]);
+      names(draw.ids, p + ".ids");
+      check(draw.ids.length === 1, p + " rest 只能衍生一個身分");
+      names(draw.from, p + ".from");
+      draw.from.forEach(id => identity(id, p + ".from"));
+      identity(draw.minus, p + ".minus");
+      const [id] = draw.ids;
+      check(!known.has(id), p + " 重複宣告身分 " + id);
+      known.add(id);
+      return;
+    }
     fields(draw, p, ["kind", "ids", "fixed"], ["rosterOrder", "modes"]);
     names(draw.ids, p + ".ids");
     names(draw.fixed, p + ".fixed");
@@ -104,17 +128,21 @@ function verify(data) {
   const frames = new Set();
   list(data.moves, "moves").forEach((move, i) => {
     const p = "moves[" + i + "]";
-    fields(move, p, ["time", "group"], ["positions"]);
+    fields(move, p, ["time", "group"], ["positions", "id"]);
     time(move.time, p + ".time");
     check(!i || move.time > data.moves[i - 1].time, p + " 關鍵影格時間必須遞增");
-    frames.add(move.time);
-    point(data, move.group, p + ".group");
+    if (own(move, "id")) {
+      check(typeof move.id === "string" && namePattern.test(move.id), p + " 影格 id 不合法");
+      check(!frames.has(move.id), p + " 重複的影格 id " + move.id);
+      frames.add(move.id);
+    }
+    point(anchors, move.group, p + ".group");
     if (!own(move, "positions")) return;
     check(record(move.positions), p + " 位置必須是物件");
     for (const [id, pos] of Object.entries(move.positions)) {
       identity(id, p);
       check(data.priority.includes(id), p + " 身分未列入 priority：" + id);
-      point(data, pos, p + "." + id);
+      point(anchors, pos, p + "." + id);
     }
   });
   list(data.effects, "effects", 0).forEach((e, i) => {
@@ -130,8 +158,8 @@ function verify(data) {
     if (record(e.at)) {
       fields(e.at, p + ".at", ["frame", "who"]);
       identity(e.at.who, p);
-      check(frames.has(e.at.frame), p + " 找不到參照影格");
-    } else point(data, e.at, p + ".at");
+      check(frames.has(e.at.frame), p + " 找不到參照影格 id " + e.at.frame);
+    } else point(anchors, e.at, p + ".at");
   });
   list(data.statuses, "statuses", 0).forEach((s, i) => {
     const p = "statuses[" + i + "]";
@@ -145,8 +173,9 @@ function verify(data) {
     check(Array.isArray(values) && values.length === 3, p + " 需要標題、提示及說明");
     for (const value of values) {
       check(typeof value === "string", p + " 需要文字");
+      check([...value].length <= 200, p + " 每行文字不可超過 200 字");
       const literal = value.replace(/\{([^{}]+)\}/g, (_, id) => { identity(id, p); return ""; });
-      check(/^[\p{L}\p{N} ·，。！、：「」？（）]*$/u.test(literal), p + " 只能使用純文字與身分佔位符");
+      check(!/[{}]/.test(literal), p + " 身分佔位符格式錯誤");
     }
   }
   list(data.text, "text", 0).forEach((row, i) => {
@@ -156,12 +185,17 @@ function verify(data) {
     lines(row.lines, p);
     if (!own(row, "variants")) return;
     for (const v of list(row.variants, p + ".variants")) {
-      fields(v, p, ["lines"], ["stack", "same"]);
-      check(own(v, "stack") !== own(v, "same"), p + " 每個文字分支需指定一種條件");
+      const conditions = ["stack", "same", "in"];
+      fields(v, p, ["lines"], conditions);
+      check(conditions.filter(k => own(v, k)).length === 1, p + " 每個文字分支需指定一種條件");
       if (own(v, "stack")) check(typeof v.stack === "boolean", p + " stack 必須是布林值");
-      else {
+      else if (own(v, "same")) {
         check(Array.isArray(v.same) && v.same.length === 2, p + " 兼任條件需要兩個身分");
         v.same.forEach(id => identity(id, p));
+      } else {
+        check(Array.isArray(v.in) && v.in.length === 2, p + " in 需要身分與候選身分陣列");
+        identity(v.in[0], p + ".in");
+        list(v.in[1], p + ".in").forEach(id => identity(id, p + ".in"));
       }
       lines(v.lines, p);
     }
@@ -199,6 +233,16 @@ export function drawAssignment(data, {rng, fixed = rng === undefined, mode = "ra
   if (!fixed) check(typeof rng === "function", "隨機點名需要提供亂數函式");
   const entries = new Map();
   for (const draw of data.draws) {
+    if (draw.kind === "rest") {
+      // 固定重播也從來源重算。沒有兼任或剩餘人選不唯一時，不建立該身分。
+      const minus = entries.get(draw.minus);
+      const source = draw.from.map(id => entries.get(id));
+      if (minus !== undefined && !source.includes(undefined) && source.includes(minus)) {
+        const rest = source.filter(role => role !== minus);
+        if (rest.length === 1) entries.set(draw.ids[0], rest[0]);
+      }
+      continue;
+    }
     const rule = draw.modes?.[mode];
     const target = rule && entries.get(rule.include ?? rule.exclude);
     let picked;
@@ -219,34 +263,54 @@ export function drawAssignment(data, {rng, fixed = rng === undefined, mode = "ra
   return {ids: Object.fromEntries(entries), stack};
 }
 
+function matches(variant, ids, stack) {
+  if (own(variant, "stack")) return variant.stack === stack;
+  const [subject, options] = variant.in ?? [variant.same[0], [variant.same[1]]];
+  return own(ids, subject) && options.every(id => own(ids, id)) &&
+    options.some(id => ids[id] === ids[subject]);
+}
+
+function available(lines, ids) {
+  return lines.every(line => {
+    for (const [, id] of line.matchAll(/\{([^{}]+)\}/g)) if (!own(ids, id)) return false;
+    return true;
+  });
+}
+
 export function resolveDrill(data, {ids, stack}) {
-  const moves = data.moves.map(({time, group, positions = {}}) => {
-    const players = Object.fromEntries(data.roles.map(role => [role, point(data, group, "群")]));
+  const anchors = anchorsOf(data);
+  const frames = new Map();
+  const moves = data.moves.map(({id: frameId, time, group, positions = {}}) => {
+    const players = Object.fromEntries(data.roles.map(role => [role, point(anchors, group, "群")]));
     const placed = new Set();
     for (const id of data.priority) {
+      if (!own(positions, id) || !own(ids, id)) continue;
       const role = ids[id];
-      if (!own(positions, id) || placed.has(role)) continue;
-      players[role] = point(data, positions[id], id);
+      if (placed.has(role)) continue;
+      players[role] = point(anchors, positions[id], id);
       placed.add(role);
     }
+    if (frameId !== undefined) frames.set(frameId, players);
     return [time, players];
   });
-  const frames = new Map(moves);
   // 保留宣告順序（包含同時命中的圖層）。先決定兼任時的站位，再取該玩家的判定座標。
   const effects = [];
   for (const e of data.effects) {
     if (own(e, "stack") && e.stack !== stack) continue;
-    const [x, y] = record(e.at) ? frames.get(e.at.frame)[ids[e.at.who]] : point(data, e.at, "判定");
+    if (record(e.at) && !own(ids, e.at.who)) continue;
+    const [x, y] = record(e.at) ? frames.get(e.at.frame)[ids[e.at.who]] : point(anchors, e.at, "判定");
     const layer = {type: e.type, size: e.size, x, y, color: e.color, alpha: e.alpha, mode: "always", strike15: 0};
     if (own(e, "inside")) layer.inside = e.inside;
     if (own(e, "hollow")) layer.hollow = e.hollow;
     effects.push({time: e.time, duration: e.duration, layer});
   }
-  const text = data.text.map(row => {
-    const variant = row.variants?.find(v => v.same ? ids[v.same[0]] === ids[v.same[1]] : v.stack === stack);
+  const text = [];
+  for (const row of data.text) {
+    const variant = row.variants?.find(v => matches(v, ids, stack) && available(v.lines, ids));
+    if (!variant && !available(row.lines, ids)) continue;
     const lines = (variant ?? row).lines.map(line => line.replace(/\{([^{}]+)\}/g, (_, id) => ids[id]));
-    return [row.time, ...lines];
-  });
+    text.push([row.time, ...lines]);
+  }
   return {moves, effects, text};
 }
 
@@ -254,6 +318,7 @@ export function resolveDrill(data, {ids, stack}) {
 export function statusAt(data, {ids}, t) {
   const players = Object.fromEntries(data.roles.map(k => [k, []]));
   for (const s of data.statuses) {
+    if (!own(ids, s.who)) continue;
     if (t < (s.from ?? -Infinity) || t >= (s.until ?? Infinity)) continue;
     players[ids[s.who]].push([s.label, s.due === undefined ? "" : Math.ceil(s.due - t)]);
   }
