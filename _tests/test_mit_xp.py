@@ -50,7 +50,8 @@ async def m():
     ok("0:17" in await p.inner_text("#dr .xpv-cap") and await tok("MT").get_attribute("data-pos")!=t0,"切到 0:17：說明換了、自己移動了")
     ok(await p.locator("#dr .trl.me").count()==1 and await p.locator("#dr .trl:not(.me)").count()==0 and await p.locator("#dr .xa").count()==0,"只看我：只剩自己的細虛線軌跡，不畫箭頭")
     await p.screenshot(path=OUT+"/XP-drawer-owner-1440.png")
-    # 自動播放
+    # 固定從第 2 步的 60% 繼續播放。截圖耗時若超過剩餘秒數，按播放會從頭重播這一步。
+    await p.locator("#dr [data-clock]").evaluate("el=>{el.value=600;el.dispatchEvent(new Event('input',{bubbles:true}))}")
     await p.click('#dr [data-xp]');await p.wait_for_timeout(1600)
     ok("0:19" in await p.inner_text("#dr .xpv-cap") and await p.get_attribute('#dr [data-xp]',"aria-pressed")=="true","按播放：自動跑到下一步")
     await p.click('#dr [data-xp]');await p.wait_for_timeout(2200)
@@ -113,7 +114,7 @@ async def m():
     await row(p,"全體 AOE A").locator(".mb .n").click();await p.wait_for_timeout(800)
     await p.click('#dr [data-a="drtab"][data-k="s"]');await p.wait_for_timeout(800)
     ok(await p.locator("#dr .xpv-err").count()==1 and await p.locator("#dr .xpv-err a").count()==0,"讀不出來的站位圖：顯示提示，不連外")
-    th=await p.evaluate("""async(u)=>{const m=await import('./arena-player.js?v=4');return await m.arenaThumb(u,{me:'',job:()=>''});}""",FIRE)
+    th=await p.evaluate("""async(u)=>{const m=await import('./arena-player.js?v=5');return await m.arenaThumb(u,{me:'',job:()=>''});}""",FIRE)
     ok(">MT<" in th and "data:image/webp" in th and "icons/jobs/" not in th,"沒設定職業時用位置文字")
     ok(errs==[],"沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()
     # ---- 手機清單 ----

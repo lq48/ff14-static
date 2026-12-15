@@ -1,8 +1,19 @@
-import {branchEditor,branchReader} from "./arena-branches.js?v=1";
-// 站位圖的網站介面。共用 V20 時鐘、角色動線及機制繪圖，保留飛地的職業圖示、地板和拖曳控制。
-import {decodeArena,encodeArena,slotOf,arrowOwners} from "./arena-data.js?v=2";
+import {branchReader} from "./arena-branches.js?v=2";
+import {decodeArena,slotOf,arrowOwners} from "./arena-data.js?v=2";
 import {clockFrame,statuses} from "./arena-core.js?v=1";
-import {tools22} from "./arena-tools.js?v=3";
+import {lazyAction} from "./lazy-action.js?v=1";
+
+// 各模組平行載入，任一失敗均可由原按鈕重試（包含巢狀工具）。
+export const loadArenaEditor = lazyAction("站位編輯器", async retry => {
+  const [{createEditor}, {tools22}, studio, {routes}] = await Promise.all([
+    import("./arena-editor.js?v=1" + retry),
+    import("./arena-tools.js?v=4" + retry),
+    import("./arena-studio.js?v=1" + retry),
+    import("./arena-routes.js?v=1" + retry)
+  ]);
+  const tools = {tools22, routes, ...studio};
+  return player => createEditor(player, editorView, tools);
+});
 const NS = "http://www.w3.org/2000/svg";
 const ROLE_OF = { MT: "t", ST: "t", H1: "h", H2: "h", H3: "h", D1: "d", D2: "d", D3: "d", D4: "d" };
 const NAME_ROLE = { DPS: "d", "坦克": "t", "補師": "h", TANK: "t", HEALER: "h" };
@@ -255,28 +266,12 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-foot{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted,#666);flex-wrap:wrap}
 .xpv-foot .xpv-edbtn{border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:999px;min-height:32px;padding:0 12px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink,#222)}
 .xpv-foot a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-.xpv-edit{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;align-items:start}
-.xpv-edit .xpv-stage svg{touch-action:none}
 .xpv .ring{pointer-events:none}
-.xpv-edit .tok,.xpv-edit .xm{cursor:grab}.xpv-edit .tok:focus-visible{outline:none}.xpv-edit .tok:focus-visible .ring{display:inline!important;stroke:#7cc4ff}
-.xpv-edit .dragging{cursor:grabbing}
-.xpv-side{display:grid;gap:12px;font-size:14px}
-.xpv-side .row{display:flex;gap:6px;flex-wrap:wrap}
-.xpv-side button{min-height:38px;padding:0 12px;border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:10px;font:inherit;font-weight:700;cursor:pointer;color:var(--ink,#222)}
-.xpv-side button.pri{background:var(--accent,#b44);border-color:var(--accent,#b44);color:#fff}
-.xpv-side button:disabled{opacity:.45;cursor:default}
-.xpv-side label{display:grid;gap:4px;font-weight:700;font-size:13px;color:var(--muted,#666)}
-.xpv-side input{min-height:38px;border:1px solid var(--line,#ddd);border-radius:10px;padding:0 10px;font:inherit;background:var(--surface,#fff);color:var(--ink,#222)}
-.xpv-side .hint{margin:0;color:var(--muted,#666);font-size:13px;line-height:1.6}
-.xpv .att{cursor:pointer}.xpv .att text{font:700 15px system-ui,sans-serif;fill:#1d1d1d}
 .xpv-err{padding:14px;border-radius:12px;background:var(--surface2,#eee);color:var(--muted,#666);font-size:14px}`;
 let cssDone = false;
 function css() { if (cssDone) return; cssDone = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); }
 
-/* ===== 站位編輯 =====
-   - 拖曳隊員：這一步裡以他為中心的圈（分攤、點名）會跟著走；兩人共用的圈要兩個人都移開才跟
-   - 拖曳場地標記：所有步驟一起移
-   - 角色動線由時間軸重建 */
+// 舊站位圖中依附隊員的範圍，播放與編輯共用。
 const ATT_TYPES = new Set(["circle", "donut"]);
 const near = (a, b, d) => Math.hypot(num(a.x) - num(b.x), num(a.y) - num(b.y)) < d;
 function attachments(step) {
@@ -288,17 +283,6 @@ function attachments(step) {
   });
   return out;
 }
-function maxId(sc) { let m = num(sc.nextId, 1); sc.steps.forEach(s => (s.objects || []).forEach(o => { if (o && num(o.id) >= m) m = num(o.id) + 1; })); return m; }
-function setCaption(sc, step, which, text) {
-  const { w, h, circle, R } = arenaInfo(sc), caps = (step.objects || []).filter(o => o && isCap(o, sc)).sort((a, b) => num(b.y) - num(a.y));
-  const o = caps[which], t = String(text || "").slice(0, 60);
-  if (!t.trim()) { if (o) step.objects = step.objects.filter(x => x !== o); return; }
-  if (o) { o.text = t; return; }
-  const y = (which === 0 ? 1 : -1) * (circle ? R : h / 2) * .94;
-  step.objects.push({ type: "text", id: maxId(sc), text: t, x: 0, y: Math.round(y), rotation: 0, style: "outline", stroke: "#000000", fontSize: which === 0 ? 22 : 17, align: "center", color: which === 0 ? "#ffffff" : "#ffe9a8", opacity: 100 });
-  sc.nextId = maxId(sc);
-}
-
 /* 掛上播放器。回傳 {destroy} */
 /* 版本標籤都寫成「A・B」且第一段至少兩種、每一種都有兩個以上 → 分兩層按鈕 */
 function levels(entries) {
@@ -328,7 +312,11 @@ function sceneLayers(step,follow,sources=null){
   return base;
 }
 
+const editorView={NS,ME_RING,VB,viewBox,floorSVG,arenaInfo,num,isCap,captions,stepLabel,stepHTML,
+  partyOf,spread,followZones,sceneLayers,attachments,near};
+
 export function mountArena(el, entries, opts = {}) {
+  let editor;
   css();el.dataset.engine='v20';
   const st = { v: Math.min(opts.v || 0, entries.length - 1), i: opts.i || 0, mine: opts.mine !== false, sc: null, owners: null, gen: 0 };
   el.classList.add("xpv");
@@ -339,9 +327,11 @@ export function mountArena(el, entries, opts = {}) {
       const sc = await decodeArena(e.url);
       if (g !== st.gen) return;
       st.book=[sc,...(sc.branches||[])];delete sc.branches;
-      if(opts.edit)for(const scene of st.book){
-        const owned=arrowOwners(scene);
-        for(const step of scene.steps)step.objects=step.objects.filter(o=>!owned.has(o))
+      if(opts.edit){
+        const init=await loadArenaEditor();
+        if(g!==st.gen)return;
+        editor=init({el,st,entries,opts,stop,draw,activate,mountClock,tickAt,timeline,
+          now:()=>q,resetClock(){activeKey="";stop()}});
       }
       st.quiz=null;
       activate(st.branch??opts.branch??0,st.i);
@@ -370,53 +360,8 @@ export function mountArena(el, entries, opts = {}) {
       if(animate&&!reduced())play();
     }
   };
-  let studio=null;
-  function buildEdit() {
-    const scroll=el.querySelector(".xpv-side")?.scrollTop||0;
-    studio=null;
-    st.adjusting=false;
-    VB.delete(st.sc);
-    const sc = st.sc, vb = viewBox(sc), n = sc.steps.length, caps = captions(sc, sc.steps[st.i]);
-    let h = '<div class="xpv-edit"><div class="v22-work"><div class="v22-bar"><b>STEP　' + String(st.i+1).padStart(2,"0")+' / '+String(n).padStart(2,"0")+'</b><span class="v22-note"></span><button type="button" data-route-mode aria-pressed="false"><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M5 15h9a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h7"/><circle cx="3" cy="15" r="2"/><circle cx="15" cy="3" r="2"/></svg><span>畫動線</span></button><button type="button" data-guides aria-pressed="'+(st.guides!==false)+'">操作點</button></div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" tabindex="0" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="v22-controls"></g><g class="v23-ink"></g><g class="pty"></g><g class="atts"></g><g class="v22-knobs"></g><g class="v23-path"></g></svg></div>';
-    h+=timeline(true)+'<div class="v22-time"></div>';
-    if(n>1)h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div>';
-    h += '</div><div class="xpv-side"><p class="hint"><b>' + esc(entries[st.v].label || "站位圖") + '・第 ' + (st.i + 1) + ' 步</b><br>拖曳角色調整終點，按住 Shift 取消對齊。旋轉時按住 Shift 可對齊 15°。</p>';
-    h += '<label>這一步的標題<input data-xcap="0" maxlength="60" value="' + esc(caps[0] || "") + '" placeholder="例：0:17 第 2 下"></label>';
-    h += '<label>補充說明<input data-xcap="1" maxlength="60" value="' + esc(caps[1] || "") + '"></label>';
-    h += '<div class="row"><button type="button" data-xe="undo"' + (st.undo.length ? "" : " disabled") + '>復原</button><button type="button" data-xe="add">複製成新的一步</button><button type="button" data-xe="del"' + (n > 1 ? "" : " disabled") + '>' + (st.armDel ? "再按一次刪除" : "刪除這一步") + '</button></div>';
-    h+='<section class="v24-editor"></section><section class="v23-panel"></section><section class="a-tools"></section>';
-    h += '<div class="row"><button type="button" data-xe="cancel">取消</button><button type="button" class="pri" data-xe="save"' + (st.saving ? " disabled" : "") + '>' + (st.saving ? "儲存中…" : "儲存") + '</button></div></div></div>';
-    el.innerHTML = h; el.classList.remove("nomk"); st.tok = new Map(); st.pos = new Map(); st.me = "";
-    activeKey="";stop();
-    const step=sc.steps[st.i],svg=el.querySelector(".xpv-stage svg");
-    const redraw=(time=q)=>{
-      // 拖曳過程固定視窗比例與滑鼠座標，只刷新時間軸和 Canvas。
-      if(st.adjusting){
-        const xy=spread(partyOf(step),st.i?partyOf(sc.steps[st.i-1]):null);
-        mountClock(svg,step,xy,true,followZones(sc,st.i),time);
-      }else draw(true,time);
-    };
-    draw(true);
-    const original=()=>{
-      const sources=[];
-      sceneLayers(step,followZones(sc,st.i),sources);
-      return sources;
-    };
-    const ends=k=>{
-      const prev=st.i?partyOf(sc.steps[st.i-1]):new Map();
-      const to=spread(partyOf(step),prev).get(k);
-      const from=spread(prev,st.i>1?partyOf(sc.steps[st.i-2]):null).get(k);
-      return {to,from:from||to,linked:!!from};
-    };
-    studio=tools22(el,st,[...partyOf(step).keys()].filter(k=>!k.startsWith("#")),{snap,redraw,original,ends,moveParty,constrain,pause:stop,seek:tickAt,point:svgPt,now:()=>q});
-    studio.render();
-    branchEditor(el,st,{select(index,i){activate(index,i);el.querySelector(".xpv-side").scrollTop=0},snap});
-    el.querySelector(".xpv-side").scrollTop=scroll;
-    const current=el.querySelector("[data-xi][aria-current]");
-    if(current)current.parentNode.scrollLeft=current.offsetLeft-current.parentNode.offsetLeft-current.parentNode.clientWidth/2;
-  }
   function build() {
-    if (opts.edit) return buildEdit();
+    if (opts.edit) return editor.build();
     const sc = st.sc, vb = viewBox(sc), n = sc.steps.length;
     const slots = new Set(); sc.steps.forEach(s => partyOf(s).forEach((o, k) => { if (!k.startsWith("#")) slots.add(k); }));
     const me = opts.me && slots.has(opts.me) ? opts.me : "";
@@ -451,7 +396,7 @@ export function mountArena(el, entries, opts = {}) {
   let running=false, frameId=0, q=1, speed=1, paint=()=>{}, lastStamp=0, activeKey="";
   function tickAt(value){
     q=Math.max(0,Math.min(1,value)); paint(q);
-    studio?.sync(q,running);
+    editor?.sync(q,running);
     const slider=el.querySelector("[data-clock]"), out=el.querySelector(".a-time");
     if(slider)slider.value=Math.round(q*1000);
     const step=st.sc.steps[st.i],now=(q*step.secs).toFixed(1)+" / "+step.secs.toFixed(1)+" s";
@@ -475,7 +420,7 @@ export function mountArena(el, entries, opts = {}) {
   }
   function setRunning(flag){
     running=flag;
-    if(!flag&&studio)studio.sync(q,false);
+    if(!flag&&editor)editor.sync(q,false);
     const toggle=el.querySelector("button[data-xp]");
     if(toggle){toggle.setAttribute("aria-pressed",String(flag));toggle.setAttribute("aria-label",flag?"暫停":"自動播放");toggle.innerHTML=flag?PAUSE:PLAY}
   }
@@ -559,130 +504,26 @@ export function mountArena(el, entries, opts = {}) {
     let tg = svg.querySelector(".teth"); if (!tg) { tg = document.createElementNS(NS, "g"); tg.setAttribute("class", "teth"); pty.before(tg); }
     tg.innerHTML = tethersOf(step).map(t => { const p = st.pos.get(t.k) || XY.get(t.k); return p ? tetherSVG(t.o, t.k, p) : ""; }).join("");
     mountClock(svg,step,XY,first,FZ,time);
-    if (opts.edit) drawAtts(svg, step);
+    if (opts.edit) editor.drawAtts(svg, step);
     const c = captions(sc, step), cap = el.querySelector(".xpv-cap");
     if (cap) cap.innerHTML = c.length ? esc(c[0]) + (c[1] ? "<small>" + esc(c[1]) + "</small>" : "") : (sc.steps.length > 1 ? esc(stepLabel(sc, st.i)) : "");
     el.querySelectorAll("[data-xi]").forEach(b => { if (+b.dataset.xi === st.i) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
     const a = el.querySelectorAll("[data-xs]"); if (a.length) { a[0].disabled = st.i === 0; a[1].disabled = st.i === sc.steps.length - 1; }
   }
-  /* ----- 編輯 ----- */
-  st.undo = []; st.detached = new Set();
-  const snap = (all=false) => { st.undo.push({all:all===true,branch:st.branch,scene:JSON.stringify(all===true?st.book:st.sc),i:st.i,who:st.who,layer:st.layer}); if (st.undo.length > 40) st.undo.shift(); };
-  function drawAtts(svg, step) {
-    const g = svg.querySelector(".atts"); let h = "";
-    attachments(step).forEach(({ o, who }) => {
-      const off = st.detached.has(o.id), t = off ? "不跟" : "跟著 " + who.join("＋"), w = t.length * 15 + 16, x = num(o.x), y = -num(o.y) - num(o.radius) - 14;
-      h += `<g class="att" data-att="${esc(o.id)}" role="button" tabindex="0" aria-label="${esc(t)}，點一下切換"><rect x="${x - w / 2}" y="${y - 12}" width="${w}" height="24" rx="12" fill="${off ? "#bdbdbd" : ME_RING}" stroke="#0d1220" stroke-width="1.5"/><text x="${x}" y="${y + 5.2}" text-anchor="middle">${esc(t)}</text></g>`;
-    });
-    g.innerHTML = h;
-  }
-  function svgPt(svg, e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; }
-  function snapPos(k, x, y, free) {
-    if (free) return [x, y];
-    const cand = [], step = st.sc.steps[st.i];
-    partyOf(step).forEach((o, j) => { if (j !== k) cand.push([num(o.x), -num(o.y)]); });
-    [st.i - 1, st.i + 1].forEach(i => { const s = st.sc.steps[i]; if (s) { const o = partyOf(s).get(k); if (o) cand.push([num(o.x), -num(o.y)]); } });
-    let best = null, bd = 18; cand.forEach(c => { const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; best = c; } });
-    return best ? best.slice() : [Math.round(x), Math.round(y)];
-  }
-  function constrain(nx,ny){
-    const {R,w,h,circle}=arenaInfo(st.sc);
-    if(circle){const d=Math.hypot(nx,ny);if(d>R){nx*=R/d;ny*=R/d}}
-    else{nx=Math.min(w/2,Math.max(-w/2,nx));ny=Math.min(h/2,Math.max(-h/2,ny))}
-    return [nx,ny];
-  }
-  function moveParty(k, nx, ny) {
-    const step = st.sc.steps[st.i], o = partyOf(step).get(k); if (!o) return;
-    [nx,ny]=constrain(nx,ny);
-    const old = { x: num(o.x), y: num(o.y) }, att = attachments(step).filter(a => a.who.includes(k) && !st.detached.has(a.o.id));
-    o.x = Math.round(nx * 10) / 10; o.y = Math.round(-ny * 10) / 10;
-    /* 原地還有其他人（共用的分攤圈）就不跟；最後一個人離開時才跟著走 */
-    const stay = [...partyOf(step).entries()].some(([j, p]) => j !== k && near(p, old, 10));
-    if (!stay) att.forEach(({ o: a }) => { a.x = o.x + (num(a.x) - old.x); a.y = o.y + (num(a.y) - old.y); });
-  }
-  function moveMarker(oid, nx, ny) {
-    const step = st.sc.steps[st.i], m = (step.objects || []).find(o => o && String(o.id) === String(oid)); if (!m) return;
-    const old = { x: num(m.x), y: num(m.y) }, X = Math.round(nx), Y = Math.round(-ny);
-    st.sc.steps.forEach(s => (s.objects || []).forEach(o => { if (o && o.type === "marker" && o.name === m.name && near(o, old, 2)) { o.x = X; o.y = Y; } }));
-  }
-  let drag = null;
-  function onDown(e) {
-    if (!opts.edit || st.routeMode || st.saving || e.button !== 0 || !e.isPrimary) return;
-    const svg = el.querySelector(".xpv-stage svg"), at = e.target.closest(".att");
-    if (at) { const id = isNaN(+at.dataset.att) ? at.dataset.att : +at.dataset.att; if (st.detached.has(id)) st.detached.delete(id); else st.detached.add(id); draw(true); e.preventDefault(); return; }
-    const t = e.target.closest(".tok[data-k],.xm[data-oid]"); if (!t || !svg.contains(t)) return;stop();tickAt(1);
-    const [px, py] = svgPt(svg, e), tr = (t.getAttribute("transform") || "").match(/translate\(([-\d.]+)[ ,]+([-\d.]+)/), cx = tr ? +tr[1] : 0, cy = tr ? +tr[2] : 0;
-    drag = { t, svg, dx: px - cx, dy: py - cy, x0: cx, y0: cy, moved: false, id: e.pointerId };
-    t.setPointerCapture && t.setPointerCapture(e.pointerId); t.classList.add("dragging"); if (t.focus) t.focus({ preventScroll: true }); e.preventDefault();
-  }
-  function onMove(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    const [px, py] = svgPt(drag.svg, e); let x = px - drag.dx, y = py - drag.dy;
-    if (Math.hypot(x - drag.x0, y - drag.y0) > 2) drag.moved = true;
-    if (drag.t.dataset.k) [x, y] = constrain(...snapPos(drag.t.dataset.k, x, y, e.shiftKey));
-    drag.x = x; drag.y = y; drag.t.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-  }
-  function onUp(e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    const d = drag; drag = null; d.t.classList.remove("dragging");
-    if (!d.moved) {
-      const select=el.querySelector('[data-prop="who"]');
-      if(select&&slotOf(d.t.dataset.k)){select.value=d.t.dataset.k;select.dispatchEvent(new Event("change",{bubbles:true}))}
-      draw(true); return;
-    }
-    snap();
-    if (d.t.dataset.k) {if(slotOf(d.t.dataset.k))st.who=d.t.dataset.k; moveParty(d.t.dataset.k, d.x, d.y);} else moveMarker(d.t.dataset.oid, d.x, d.y);
-    const k = d.t.dataset.k; buildEdit(); if (k) { const g = el.querySelector('.tok[data-k="' + k + '"]'); if (g) g.focus({ preventScroll: true }); }
-  }
-  function editKey(e) {
-    const g = e.target.closest && e.target.closest(".tok[data-k]");
-    if (g && /^Arrow/.test(e.key)) {
-      const o = partyOf(st.sc.steps[st.i]).get(g.dataset.k); if (!o) return;
-      const d = e.shiftKey ? 1 : 5, dx = e.key === "ArrowLeft" ? -d : e.key === "ArrowRight" ? d : 0, dy = e.key === "ArrowUp" ? -d : e.key === "ArrowDown" ? d : 0;
-      snap(); moveParty(g.dataset.k, num(o.x) + dx, -num(o.y) + dy); const k = g.dataset.k; buildEdit(); const n = el.querySelector('.tok[data-k="' + k + '"]'); if (n) n.focus();
-      e.preventDefault(); return true;
-    }
-    if (e.target.closest && e.target.closest(".att") && (e.key === "Enter" || e.key === " ")) { const at = e.target.closest(".att"), id = isNaN(+at.dataset.att) ? at.dataset.att : +at.dataset.att; if (st.detached.has(id)) st.detached.delete(id); else st.detached.add(id); draw(true); e.preventDefault(); return true; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { editAct("undo"); e.preventDefault(); return true; }
-    return false;
-  }
-  async function editAct(a) {
-    const sc = st.sc;
-    if (a === "undo") { if (!st.undo.length) return; const prior=st.undo.pop();if(prior.all)st.book=JSON.parse(prior.scene);else st.book[prior.branch]=JSON.parse(prior.scene);
-      st.who=prior.who;st.layer=prior.layer;activate(prior.branch,prior.i); }
-    else if (a === "add") { snap(); const cp = JSON.parse(JSON.stringify(sc.steps[st.i])); cp.status=[];delete cp.start;delete cp.paths;delete cp.motion; let id = maxId(sc); cp.objects = cp.objects.filter(o => o && !(o.type === "arrow" && st.ownedIds.has(o.id))); cp.objects.forEach(o => { o.id = id++; }); sc.nextId = id; sc.steps.splice(st.i + 1, 0, cp); st.i++; buildEdit(); }
-    else if (a === "del") { if (sc.steps.length < 2) return; if (!st.armDel) { st.armDel = true; buildEdit(); setTimeout(() => { if (st.armDel) { st.armDel = false; if (el.isConnected && opts.edit) buildEdit(); } }, 3000); return; } st.armDel = false; snap(); sc.steps.splice(st.i, 1); st.i = Math.max(0, st.i - 1); buildEdit(); }
-    else if (a === "cancel") { opts.onClose && opts.onClose(); }
-    else if (a === "save") {
-      st.saving = true; buildEdit();
-      try { const [main,...branches]=st.book;
-        const url=await encodeArena({...main,branches});
-        await opts.onSave(url,st.v,st.branch,st.i);
-      }
-      catch (err) { console.warn("儲存站位", err); st.saving = false; buildEdit(); opts.onError && opts.onError(err); }
-    }
-  }
-  function onInput(e) {
-    const t = e.target; if (!opts.edit || t.dataset.xcap == null) return;
-    if (!t.dataset.snapped) { snap(); t.dataset.snapped = "1"; }
-    setCaption(st.sc, st.sc.steps[st.i], +t.dataset.xcap, t.value);
-    const b = el.querySelectorAll("[data-xi]")[st.i]; if (b) b.innerHTML = stepHTML(st.sc, st.i);
-    const u = el.querySelector('[data-xe="undo"]'); if (u) u.disabled = !st.undo.length;
-  }
   /* 直接跳轉至指定步驟 */
-  const go = i => { if (st.quiz?.asking||!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; buildEdit(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
+  const go = i => { if (st.quiz?.asking||!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; editor.build(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
   function onClick(e) {
     const b = e.target.closest("button,input"); if (!b || !el.contains(b)) return;
     if(st.quiz?.asking||b.closest(".v24-reader,.v24-editor"))return;
     if(b.closest(".a-tools,.v22-time,.v23-panel,[data-route-mode]"))return;
     if(b.hasAttribute("data-guides")){
-      st.guides=st.guides===false;b.setAttribute("aria-pressed",String(st.guides));studio?.sync(q,running);return;
+      st.guides=st.guides===false;b.setAttribute("aria-pressed",String(st.guides));editor?.sync(q,running);return;
     }
     if(b.hasAttribute("data-restart")){ stop();if(opts.edit)setRunning(true);startAt(0);return }
     if(b.dataset.xe||b.dataset.xi!=null)stop();
-    if (b.dataset.xe) { editAct(b.dataset.xe); return; }
-    if (b.hasAttribute("data-xedit")) { stop(); opts.onEdit({ v: st.v, i: st.i, branch:st.branch }); return; }
-    if (opts.edit && b.dataset.xi != null) { st.i = +b.dataset.xi; st.armDel = false; buildEdit(); return; }
+    if (b.dataset.xe) { editor?.editAct(b.dataset.xe); return; }
+    if (b.hasAttribute("data-xedit")) { stop(); opts.onEdit({ v: st.v, i: st.i, branch:st.branch }, b); return; }
+    if (opts.edit && b.dataset.xi != null) { st.i = +b.dataset.xi; st.armDel = false; editor.build(); return; }
     if (b.hasAttribute("data-xp")) { if (running) stop(); else play(); return; }
     stop();
     if (b.dataset.xv != null) { const v = +b.dataset.xv; if (v !== st.v) { st.v = v; st.branch=0;st.quiz=null;opts.onBranch?.(0); opts.onVersion && opts.onVersion(v); load(); } }
@@ -691,14 +532,13 @@ export function mountArena(el, entries, opts = {}) {
     else if (b.hasAttribute("data-xmk")) { try { localStorage.setItem("xpMarks", b.checked ? "1" : "0"); } catch (_) {} el.classList.toggle("nomk", !b.checked); }
     else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); const at=q;draw(true);tickAt(at); }
   }
-  function onKey(e) { if (st.quiz?.asking||e.target.closest("input,textarea,select,.v24-reader,.v24-editor")) return; if(e.target.closest(".v22-time,.v23-panel"))return; if (opts.edit && editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
+  function onKey(e) { if (st.quiz?.asking||e.target.closest("input,textarea,select,.v24-reader,.v24-editor")) return; if(e.target.closest(".v22-time,.v23-panel"))return; if (editor?.editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
   let sx = null;
   const td = e => { sx=opts.edit||e.target.closest("input,button,select")?null:e.touches[0].clientX; }, te = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { stop(); go(st.i + (dx < 0 ? 1 : -1)); } };
   el.addEventListener("click", onClick); el.addEventListener("keydown", onKey);
-  if (opts.edit) { el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onMove); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp); el.addEventListener("input", onInput); }
   el.addEventListener("touchstart", td, { passive: true }); el.addEventListener("touchend", te);
   load();
-  return { dirty: () => !!(opts.edit && st.undo.length), destroy() { stop();el.removeEventListener("input",onTime); st.gen++; el.removeEventListener("click", onClick); el.removeEventListener("keydown", onKey); el.removeEventListener("touchstart", td); el.removeEventListener("touchend", te); } };
+  return { dirty: () => !!(editor && st.undo.length), destroy() { stop();editor?.destroy();el.removeEventListener("input",onTime); st.gen++; el.removeEventListener("click", onClick); el.removeEventListener("keydown", onKey); el.removeEventListener("touchstart", td); el.removeEventListener("touchend", te); } };
 }
 
 /* 清單用的小縮圖（第一步、只看自己），點了再開完整播放器 */

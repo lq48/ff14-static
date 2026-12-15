@@ -1,5 +1,6 @@
 // 閱讀進度、對照原文與草稿工具只存在瀏覽器。資料寫入沿用 guide.html 的權限檢查與儲存流程。
-import { openCopyDesk } from "./guide-copy.js?v=1";
+import {lazyAction} from "./lazy-action.js?v=1";
+const loadCopyDesk=lazyAction("草稿工具", retry=>import("./guide-copy.js?v=1"+retry));
 const one=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>[...p.querySelectorAll(s)];
 const nn=n=>String(n).padStart(2,"0");
 const isMap=b=>["xp","xpref"].includes(b.t);
@@ -253,7 +254,7 @@ export function createDesk(api){
     touch();render();
     toast("已套用至草稿，儲存後團員才會看到");
   }
-  function onDesk(e){
+  async function onDesk(e){
     const el=e.target.closest("[data-desk]");if(!el)return;
     const a=el.dataset.desk,c=ctx(),n=+el.dataset.n;
     if(!c.g)return;
@@ -308,7 +309,9 @@ export function createDesk(api){
       if(JSON.stringify(c.draft)!==saved.after)return toast("草稿已繼續修改，為了保留新內容，無法整批復原");
       Object.assign(c.draft,saved.before);saved=null;touch();render();
     }else if(["draft","send","review","status"].includes(a)){
-      openCopyDesk(api,a,c,apply,el.dataset.id);
+      const tools=await loadCopyDesk(el,toast), current=ctx();
+      if(tools&&el.isConnected&&current.draft===c.draft&&current.canWrite&&current.editing&&!preview)
+        tools.openCopyDesk(api,a,current,apply,el.dataset.id);
     }
   }
   document.addEventListener("click",e=>{
