@@ -99,7 +99,7 @@ async def m():
       ctx,p,errs,calls=await open_page(b,URL.format("owner"),w,800);await p.wait_for_timeout(700)
       await p.evaluate(W,{"path":["statics","s1","guides","gz"],"data":{"did":"d1","stage":"","title":"手機測試","order":1,"blocks":[{"id":"h","t":"h","text":"暴風破"},{"id":"p","t":"p","text":"很長很長的一段文字"*10},{"id":"v","t":"video","src":"yt","vid":"dQw4w9WgXcQ","s":30},{"id":"x","t":"xp","url":FIRE}],"by":"u2","createdAt":1,"updatedAt":1}})
       await p.wait_for_timeout(1200)
-      ok(await p.locator(".tocm").is_visible() and not await p.locator("nav.toc").is_visible(),f"[{w}] 手機：目錄收成一顆按鈕")
+      ok(await p.locator(".tocm>summary").is_visible() and not await p.locator("nav.toc").is_visible(),f"[{w}] 手機：目錄收成一顆按鈕")
       ok(await p.evaluate("document.documentElement.scrollWidth-innerWidth")<=0,f"[{w}] 無水平溢位")
       await p.screenshot(path=OUT+f"/GD-view-{w}.png",full_page=True)
       ok(errs==[],f"[{w}] 沒有 JS 錯誤 "+str(errs[:1]));await ctx.close()

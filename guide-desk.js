@@ -45,7 +45,7 @@ function sections(bs) {
 export function createDesk(api){
   const {esc,ctx,touch,render,toast}=api;
   let key="",preview=false,mode="full",index=0,parts=[],tab="outline",prevY=0,observer,chosen="",saved=null;
-  let closed=new Set(),role="",partyMode="auto",showMarks=true,navY=0,railY=0;
+  let closed=new Set(),role="",partyMode="auto",showMarks=true,navY=0,railY=0,mapOnly=false;
   const button=(a,t,c="",more="")=>`<button type="button" class="gd ${c}" data-desk="${a}" ${more}>${t}</button>`;
   const full=()=>{mode="full";index=0};
   function beforeRender(){
@@ -53,7 +53,7 @@ export function createDesk(api){
     observer?.disconnect();
     scrollWatch?.disconnect();
     navY=one(".toc")?.scrollTop||0;railY=one(".g-links")?.scrollTop||0;
-    if(key!==c.key||!c.g){key=c.key;full();preview=false;tab="outline";chosen="";closed.clear();saved=null;role="";navY=railY=0}
+    if(key!==c.key||!c.g){key=c.key;full();preview=false;tab="outline";chosen="";closed.clear();saved=null;role="";navY=railY=0;mapOnly=false}
     if(!c.editing){preview=false;saved=null;lastDraft=null}
     if(!c.editing||!c.canWrite)one("dialog.g-dialog")?.close();
   }
@@ -91,56 +91,62 @@ export function createDesk(api){
     };
     nav.scrollTop=navY;
   }
+  // 閱讀版面固定：左欄目錄、中間文章，不因模式切換改變欄寬。
+  // 「逐步閱讀」在同一欄裡一次顯示一節；「只看圖」收起文字，只留標題、站位圖與演練。
   function reader(art,mark,bs,c){
     const has=parts.some(x=>x.map),step=parts[index],show=!!step&&mode!=="full";
     if(!show)mode="full";
-    const menu=button("full","全文",mode==="full"?"sel":"")+ (parts.length?button("study","逐步預習",mode==="study"?"sel":""):"")+(has?button("practice","站位演練",mode==="practice"?"sel":""):"");
-    art.insertAdjacentHTML("afterbegin",`<div class="g-head">${mark}<div class="g-tabs">${menu}</div></div>`);
+    const opts=c.roles.map(x=>`<option>${x}</option>`).join("");
+    const picker=has?`<div class="g-picker"><label>視角 <select class="g-role" aria-label="站位視角"><option value="">依團隊設定</option><option value="all">全隊</option>${opts}</select></label>${button("party","小隊 · "+({auto:"自動",on:"顯示",off:"隱藏"})[partyMode])}</div>`:"";
+    const tools=(parts.length?(show?button("full","✕ 結束逐步閱讀","sel"):button("study","逐步閱讀","",'title="從目前讀到的段落開始，一次一節（← → 切換、Esc 結束）"')):"")
+      +(!show&&bs.some(b=>hasStage(b)||b.t==="drill")?button("maponly",mapOnly?"顯示全文":"只看圖",mapOnly?"sel":"",'aria-pressed="'+mapOnly+'"'):"");
+    art.insertAdjacentHTML("afterbegin",`<div class="g-head">${mark}<div class="g-tools">${tools}${picker}</div></div>`);
     if(preview)art.insertAdjacentHTML("afterbegin",`<div class="g-preview">團員預覽 · 尚未發布${button("back","返回編輯","solid")}</div>`);
     if(!parts.length)return;
-    const shell=document.createElement("div");shell.className="g-shell"+(art.classList.contains("wide")?" g-wide":"");
+    const shell=document.createElement("div");shell.className="g-shell g-read"+(art.classList.contains("wide")?" g-wide":"");
     art.before(shell);shell.append(art);
-    const opts=c.roles.map(x=>`<option>${x}</option>`).join("");
-    const picker=has?`<div class="g-picker"><label>視角 <select class="g-role" aria-label="站位視角"><option value="">依團隊設定</option><option value="all">全隊</option>${opts}</select></label>${button("party","小隊 · "+({auto:"自動",on:"顯示",off:"隱藏"}[partyMode]))}</div>`:"";
-    const links=parts.map((s,i)=>button("part",`<small>${nn(i+1)}</small><span>${esc(s.title||"未命名")}</span>${s.map?'<em>站位</em>':""}`,(s.sub?"sub ":"")+(show&&i===index?"active":""),`data-n="${i}"`)).join("");
-    const list=`<div class="g-links">${links}</div>`;
-    const rail=`<aside class="g-rail"><div class="g-rt">本篇預習 <small>${parts.length} 節</small></div>${list}${picker}${button("start","開始逐步預習　→","solid")}</aside>`;
-    art.insertAdjacentHTML("afterend",rail);
     if(!show){
-      (one(".meta + .bl",art)||one(".meta",art)).insertAdjacentHTML("afterend",`<details class="g-compact"><summary>本篇預習 · ${parts.length} 節</summary>${list}${picker}</details>`);
-      const toPart=new Map(parts.flatMap((p,i)=>p.items.map(b=>[b.id,i])));
-      const vis=new Map();
-      const io=new IntersectionObserver(entries=>{
-        for(const e of entries)if(e.isIntersecting)vis.set(e.target,toPart.get(e.target.dataset.vb));else vis.delete(e.target);
-        if(!vis.size||mode!=="full"||!shell.isConnected)return;
-        index=Math.min(...vis.values());
-        all(".g-links [data-n]",shell).forEach(x=>x.classList.toggle("active",+x.dataset.n===index));
-      },{rootMargin:"0px 0px -55% 0px"});
-      all(".vb",art).forEach(el=>io.observe(el));scrollWatch?.disconnect();scrollWatch=io;
+      const kinds=new Map(bs.map(b=>[b.id,b.t]));
+      all(".vb",art).forEach(el=>el.classList.toggle("g-txt",["p","ul"].includes(kinds.get(el.dataset.vb))));
+      art.classList.toggle("g-maponly",mapOnly);
+      // 捲動時記住讀到哪一節（標題已捲過視窗上方三成的最後一節），左欄目錄同步標示；「逐步閱讀」從這一節開始。
+      const heads=parts.map(p=>one('[data-vb="'+p.id+'"]',art));
+      let raf=0;
+      const spy=()=>{raf=0;if(mode!=="full"||!shell.isConnected)return;
+        const line=innerHeight*.3;let i=0;
+        heads.forEach((el,j)=>{if(el&&el.getBoundingClientRect().top<=line)i=j});
+        if(i!==index){index=i;markToc()}};
+      const onScroll=()=>{if(!raf)raf=requestAnimationFrame(spy)};
+      addEventListener("scroll",onScroll,{passive:true});
+      scrollWatch?.disconnect();scrollWatch={disconnect(){removeEventListener("scroll",onScroll);cancelAnimationFrame(raf)}};
+      spy();
+      markToc();
       return;
     }
     shell.classList.add("g-study");
     const entries=parts.map((s,i)=>`<option value="${i}" ${i===index?"selected":""}>${nn(i+1)}　${esc(s.title||"未命名")}${s.map?"　· 站位":""}</option>`).join("");
-    const practicing=mode==="practice",prev=practicing?parts.slice(0,index).some(p=>p.map):index>0;
-    const next=practicing?parts.slice(index+1).some(p=>p.map):index+1<parts.length;
-    const move=`<div class="g-move">${button("prev","‹ 上一節","",prev?"":"disabled")}<select aria-label="預習段落" class="g-jump">${entries}</select>${next?button("next","下一節 ›","solid"):button("full","回全文","solid")}</div>`;
+    const move=`<div class="g-move">${button("prev","‹ 上一節","",index>0?"":"disabled")}<select aria-label="閱讀段落" class="g-jump">${entries}</select>${index+1<parts.length?button("next","下一節 ›","solid"):button("full","回全文","solid")}</div>`;
     const blocks=new Map(all(".vb",art).map(el=>[el.dataset.vb,el]));
     const page=document.createElement("section");page.className="g-lesson";
-    page.innerHTML=`<div class="g-in">${move}<div class="g-count">${nn(index+1)} / ${nn(parts.length)}　${mode==="practice"?"站位演練":"逐步預習"}</div><div class="g-prose"></div></div>`;
+    page.innerHTML=`<div class="g-in">${move}<div class="g-count">${nn(index+1)} / ${nn(parts.length)}　逐步閱讀</div><div class="g-prose"></div></div>`;
     const text=one(".g-prose",page);
     if(!step.heading)text.innerHTML=`<h3>${esc(step.title)}</h3>`;
     for (const b of step.items)if(b!==step.map&&blocks.has(b.id))text.append(blocks.get(b.id));
     if(step.map&&blocks.has(step.map.id)){
       const side=document.createElement("aside"); side.className="g-arena";
-      side.innerHTML=picker;side.append(blocks.get(step.map.id));page.append(side);
+      side.append(blocks.get(step.map.id));page.append(side);
       page.classList.add("with-map");
-      if(mode==="practice")page.classList.add("practice");
     }
     // 章節切換時只掛載當前段落，減少同時解碼的站位圖。
     for(const n of [...art.children])if(!n.matches(".g-preview,.g-head,h2,.meta"))n.remove();
     art.append(page);
     if(!step.map)shell.classList.add("text-only");
-    else all(".g-rail",shell).forEach(x=>x.remove());
+    markToc();
+  }
+  // 左欄目錄（含手機抽屜）標出目前這一節。
+  function markToc(){
+    const id=parts[index]?.heading?parts[index].id:parts.slice(0,index+1).findLast(p=>p.heading)?.id;
+    all(".toc a.sub,.tocm a.sub").forEach(a=>a.classList.toggle("cur",!!id&&a.hash==="#b-"+id));
   }
   let scrollWatch,lastDraft;
 
@@ -231,7 +237,6 @@ export function createDesk(api){
   }
   function jump(n,what="study"){
     index=Math.min(parts.length-1,Math.max(0,n));mode=what;
-    if(what==="practice"&&!parts[index]?.map)index=Math.max(0,parts.findIndex(p=>p.map));
     render();scrollTo(0,0);
     one(".g-jump")?.focus({preventScroll:true});
     one(innerWidth>860?".g-lesson":".g-head")?.scrollIntoView({block:"start"});
@@ -258,7 +263,6 @@ export function createDesk(api){
     const el=e.target.closest("[data-desk]");if(!el)return;
     const a=el.dataset.desk,c=ctx(),n=+el.dataset.n;
     if(!c.g)return;
-    const studyMode=mode==="practice"?"practice":"study";
     if(a==="full"){
       const target=parts[index]?.id,was=mode;
       full();render();
@@ -266,12 +270,12 @@ export function createDesk(api){
       if(was!=="full"&&el)el.scrollIntoView({block:"start"});else scrollTo(0,0);
       return;
     }
-    if(a==="part"||a==="start"||a==="study"||a==="practice")return jump(a==="part"?n:a==="start"?0:index,a==="practice"?"practice":"study");
-    if(a==="prev"||a==="next"){
-      const dir=a==="next"?1:-1;let dest=index+dir;
-      if(studyMode==="practice")while(parts[dest]&&!parts[dest].map)dest+=dir;
-      if(!parts[dest]){full();render();scrollTo(0,0);return}
-      return jump(dest,studyMode);
+    if(a==="part"||a==="start"||a==="study")return jump(a==="part"?n:a==="start"?0:index);
+    if(a==="prev"||a==="next")return step(a==="next"?1:-1);
+    if(a==="maponly"){
+      mapOnly=!mapOnly;const target=parts[index]?.id;render();
+      const el=target&&one('[data-vb="'+target+'"]');if(el)el.scrollIntoView({block:"start"});
+      return;
     }
     if(a==="path"){
       const list=all("button[data-desk=path]",el.closest(".g-paths"));
@@ -314,7 +318,25 @@ export function createDesk(api){
         tools.openCopyDesk(api,a,current,apply,el.dataset.id);
     }
   }
+  function step(dir){
+    const dest=index+dir;
+    if(!parts[dest]){if(dir>0)exitStudy();return}
+    jump(dest);
+  }
+  function exitStudy(){
+    const target=parts[index]?.id;full();index=Math.max(0,parts.findIndex(p=>p.id===target));mode="full";render();
+    const el=target&&one('[data-vb="'+target+'"]');if(el)el.scrollIntoView({block:"start"});else scrollTo(0,0);
+  }
+  // 逐步閱讀的快捷鍵：← → 上／下一節，Esc 結束。輸入框、選單、站位圖與演練視窗保留自己的按鍵。
+  document.addEventListener("keydown",e=>{
+    if(mode==="full"||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const c=ctx();if(!c.g||(c.editing&&!preview))return;
+    if(e.target.closest?.("input,select:not(.g-jump),textarea,dialog,[data-xp],[data-xpr],.xpv,.g-drill")||one("dialog[open]"))return;
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowRight"?1:-1)}
+    else if(e.key==="Escape"){e.preventDefault();exitStudy()}
+  });
   document.addEventListener("click",e=>{
+    if(e.target.closest(".tocm a"))e.target.closest(".tocm").open=false;
     if(e.target.closest("#app"))onDesk(e);
     const link=e.target.closest('.toc a.sub,.tocm a.sub');
     if(link&&mode!=="full"&&!e.ctrlKey&&!e.metaKey){

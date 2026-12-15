@@ -28,6 +28,14 @@
 #app .toc a.sub:hover{color:var(--accent)}
 .g-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(242px,20vw,335px);align-items:start;gap:clamp(15px,1.6vw,30px);max-width:1340px;margin:auto}
 .g-shell.g-wide,.g-shell.g-study{max-width:none}
+/* 閱讀版面：只有文章一欄（左欄目錄在外層），全文與逐步閱讀同寬，切換時不跳動 */
+.g-shell.g-read,.g-shell.g-read.g-study{grid-template-columns:minmax(0,1fr);max-width:1100px}
+.g-shell.g-read.g-wide{max-width:none}
+.g-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.g-tools>.gd{min-height:34px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:700}
+.g-tools>.gd.sel{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.g-tools .g-picker{border:0;padding:0;display:flex;gap:8px;align-items:center}
+.g-maponly .g-txt{display:none}
 .g-shell>.art{margin:0;width:100%;max-width:none;min-width:0;background:var(--surface);padding:clamp(18px,2.1vw,40px);border:1px solid var(--line);border-radius:18px;box-shadow:var(--lift);overflow-wrap:anywhere}
 .g-shell>.art>h2{font-size:clamp(26px,2.1vw,38px);color:var(--ink);line-height:1.42}
 .g-head,.g-actions,.g-preview,.g-picker,.g-row,.g-dialog header,.g-dialog footer,.g-rt,.g-move{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -73,7 +81,6 @@
 .g-study .meta{padding-bottom:9px;margin-bottom:16px}
 .g-lesson{scroll-margin-top:10px;display:grid;gap:25px;align-items:start}
 .g-lesson.with-map{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
-.g-lesson.practice{grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr)}
 .g-lesson .g-in,.g-arena{min-width:0}
 .g-move{position:sticky;top:var(--sb-h,0px);z-index:4;background:var(--surface);padding:8px 0;flex-wrap:nowrap}
 .g-move .gd{padding-inline:10px;flex:none}

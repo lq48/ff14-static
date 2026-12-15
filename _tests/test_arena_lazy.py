@@ -59,12 +59,11 @@ async def reader(b):
     await chart.locator('[data-answer]').first.click()
     await chart.locator(".arena-branch-result").wait_for()
     await chart.locator('[data-case=close]').click()
-    for mode in ("study","practice"):
-        await p.locator(f'[data-desk="{mode}"]:visible').first.click()
-        await p.locator(".g-count",has_text="逐步預習" if mode=="study" else "站位演練").wait_for()
-    await p.wait_for_selector(".practice .xpv-stage")
+    await p.locator('[data-desk="study"]:visible').first.click()
+    await p.locator(".g-count",has_text="逐步閱讀").wait_for()
+    await p.wait_for_selector(".g-lesson .xpv-stage")
     await p.wait_for_load_state("networkidle")
-    ok(not DEFERRED.intersection(req),"播放、選讀、隨機預習、逐步預習和演練不下載編輯模組")
+    ok(not DEFERRED.intersection(req),"播放、選讀、隨機預習、逐步閱讀不下載編輯模組")
     ok(not errors,"閱讀無 JS 錯誤 "+str(errors))
     await p.context.close()
 
