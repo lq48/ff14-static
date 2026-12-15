@@ -1,9 +1,10 @@
 """以模擬 Firestore 測試演練區塊的編輯、閱讀權限與延後載入。"""
 import asyncio
 import json
+from pathlib import Path
 from urllib.parse import urlsplit
 
-from lib import FIX, async_playwright, browser, route
+from lib import FIX, OUT, REPO, async_playwright, browser, route
 
 SRC = "ucob-p2-nael1"
 LEGACY = [
@@ -162,10 +163,165 @@ async def retry(browser, asset):
     await p.context.close()
 
 
+TEMPLATE = json.loads((Path(REPO) / f"data/drills/{SRC}.json").read_text(encoding="utf-8"))
+
+
+async def export_file(p, row):
+    async with p.expect_download() as pending:
+        await row.locator('[data-action="export"]').click()
+    download = await pending.value
+    assert download.suggested_filename == SRC + ".json"
+    raw = (await download.path()).read_text(encoding="utf-8")
+    assert "\n  " in raw
+    return json.loads(raw)
+
+
+async def check_player(p, custom, preview=False):
+    await p.wait_for_selector("dialog.na-app[open] .na-seek")
+    if preview:
+        assert await p.get_attribute(".na-play", "aria-label") == "播放"
+    else:
+        await p.wait_for_selector('.na-play[aria-label="暫停"]')
+    await p.locator(".na-seek").evaluate("""el=>{
+        el.value=35; el.dispatchEvent(new Event('input'));
+    }""")
+    assert await p.inner_text(".na-phase") == ("雙雷判定 · 左側微調" if custom else "雙雷判定")
+    assert await p.get_attribute("[data-unit=H3]", "data-world") == ("-90,-115" if custom else "-75,-115")
+    if preview:
+        await p.screenshot(path=OUT + "/drill-preview.png")
+    await p.click(".na-exit")
+    await p.wait_for_selector("dialog.na-app", state="detached")
+
+
+async def roundtrip(browser):
+    first = dict(id="custom", t="drill", src=SRC, start=35, cap="雙雷站位練習")
+    second = dict(id="standard", t="drill", src=SRC, cap="原始範本")
+    p, requests, errors = await article(browser, LEGACY[:2] + [first, second])
+    await p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    await p.click('[data-a="edit"]')
+    row = p.locator('[data-bid="custom"]')
+    assert await export_file(p, row) == TEMPLATE
+    await row.locator('[data-action="copy"]').click()
+    await p.wait_for_function("document.querySelector('#toast')?.textContent.includes('已複製')")
+    assert json.loads(await p.evaluate("navigator.clipboard.readText()")) == TEMPLATE
+    print("PASS 範本下載與剪貼簿 JSON 均可還原為原始資料")
+    await row.locator('[data-action="import"]').click()
+    dialog = p.locator(".drill-import[open]")
+    text = dialog.locator("textarea")
+    apply = dialog.locator("[data-apply]")
+    await text.wait_for()
+    await p.screenshot(path=OUT + "/drill-import.png")
+    await text.fill('{"roles":')
+    await dialog.locator("li").first.wait_for()
+    assert await apply.is_disabled() and "JSON 語法" in await dialog.inner_text()
+    wrong = json.loads(json.dumps(TEMPLATE))
+    for effect in wrong["effects"][:12]:
+        effect["time"] = "33+2"
+    await text.fill(json.dumps(wrong, ensure_ascii=False, indent=2))
+    await dialog.locator("li").nth(11).wait_for()
+    messages = await dialog.inner_text()
+    assert all(f"effects[{i}].time" in messages for i in range(12))
+    assert await apply.is_disabled() and await dialog.locator("[data-preview]").is_disabled()
+    await p.screenshot(path=OUT + "/drill-errors.png")
+    await p.keyboard.press("Control+s")
+    assert not await writes(p)
+    print("PASS 貼上語法錯誤與 12 筆錯誤欄位皆被擋下，不能套用或透過快捷鍵寫入")
+
+    changed = json.loads(json.dumps(TEMPLATE))
+    changed["text"][2]["lines"][0] = "雙雷判定 · 左側微調"
+    for move in changed["moves"][2:4]:
+        move["positions"]["雷L"] = "boss+[-90,58]"
+    raw = json.dumps(changed, ensure_ascii=False, indent=2)
+    await text.fill(raw)
+    await dialog.locator("dl").wait_for()
+    assert await apply.is_enabled()
+    await text.fill("not JSON")
+    assert await apply.is_disabled()
+    await dialog.locator("input[type=file]").set_input_files(
+        {"name": "nael.json", "mimeType": "application/json", "buffer": raw.encode()})
+    await dialog.locator("dl").wait_for()
+    stats = await dialog.locator("dd").all_text_contents()
+    assert len(stats) == 5 and "00:30" in stats[0] and "01:00.65" in stats[0]
+    assert list(map(int, stats[1:4])) == [
+        sum(len(d["ids"]) for d in changed["draws"]), len(changed["moves"]), len(changed["text"])]
+    await p.screenshot(path=OUT + "/drill-summary.png")
+    await dialog.locator("[data-preview]").click()
+    await check_player(p, True, preview=True)
+    assert not await writes(p) and not await row.locator('[data-action="reset"]').count()
+    await apply.click()
+    assert "自訂資料" in await row.inner_text()
+    assert await export_file(p, row) == changed and not await writes(p)
+    await p.click('[data-a="done"]')
+    await p.locator(".g-drill").first.wait_for()
+    blocks = (await writes(p))[-1]
+    stored = blocks[2]["data"]
+    assert isinstance(stored, str) and len(stored) <= 60000 and json.loads(stored) == changed
+    assert blocks[3] == second
+    print("PASS 檔案匯入摘要、預覽文字和座標、確認後才更新草稿，儲存為 JSON 字串")
+    for key, custom in [("custom", True), ("standard", False), ("custom", True)]:
+        await p.locator(f'[data-vb="{key}"] .g-drill button').click()
+        await check_player(p, custom)
+    assert not errors, errors
+    print("PASS 同頁自訂與範本交替播放，文字與座標互不覆蓋")
+    await p.click('[data-a="edit"]')
+    reset = row.locator('[data-action="reset"]')
+    p.once("dialog", lambda d: d.dismiss())
+    await reset.click()
+    assert await reset.is_visible()
+    p.once("dialog", lambda d: d.accept())
+    await reset.click()
+    assert not await reset.count()
+    await p.click('[data-a="done"]')
+    await p.locator('[data-vb="custom"] .g-drill button').click()
+    await check_player(p, False)
+    assert (await writes(p))[-1][2] == first and not errors, errors
+    print("PASS 取消還原保留資料，確認還原移除 data 並播放原範本")
+    await p.context.close()
+
+    p, requests, errors = await article(browser, [blocks[2]], member=True)
+    assert not await p.locator('[data-a="drill-json"]').count()
+    await p.locator(".g-drill button").click()
+    await check_player(p, True)
+    assert not {SRC + ".json", "guide-drill-editor.js"}.intersection(requests)
+    assert not errors and not await writes(p)
+    print("PASS 一般成員只能播放自訂資料，不載入範本或匯入匯出工具")
+    await p.context.close()
+
+
+async def invalid_json(browser):
+    bad = ["{", "{}", "", None, TEMPLATE, " " * 60000 + "{}"]
+    blocks = [dict(id=f"bad{i}", t="drill", src=SRC, data=value) for i, value in enumerate(bad)]
+    p, requests, errors = await article(browser, LEGACY + blocks)
+    await p.wait_for_function("""n=>[...document.querySelectorAll('.g-drill [role=status]')]
+        .filter(x=>x.textContent==='演練資料有誤，請聯絡攻略作者').length===n""", arg=len(bad))
+    assert not await p.locator(".g-drill button,.g-nael").count()
+    assert "再看火球" in await p.inner_text(".art")
+    assert SRC + ".json" not in requests and "arena-nael.js" not in requests
+    await p.click('[data-a="edit"]')
+    await p.click('[data-a="save"]')
+    await p.locator("#toast", has_text="演練資料有誤").wait_for()
+    assert not await writes(p) and not errors, errors
+    print("PASS 損壞、非字串、空白、過長資料不退回範本，不儲存且文章仍可讀")
+    await p.context.close()
+
+    # 文章本身少於 900K 個字元，但中文字的 UTF-8 位元組超過上限。
+    blocks = [dict(id=f"p{i}", t="p", text="雷" * 4000) for i in range(78)]
+    p, requests, errors = await article(browser, blocks)
+    await p.click('[data-a="edit"]')
+    await p.click('[data-a="save"]')
+    await p.locator("#toast", has_text="900 KB").wait_for()
+    assert not await writes(p) and not errors, errors
+    print("PASS 全篇按 UTF-8 位元組估算，超過 900 KB 不送出")
+    await p.context.close()
+
+
+
 async def main():
     async with async_playwright() as pw:
         b = await browser(pw)
         try:
+            await roundtrip(b)
+            await invalid_json(b)
             blocks = await author(b)
             await reader(b, blocks)
             await invalid(b)

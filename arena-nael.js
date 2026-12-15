@@ -2,7 +2,7 @@
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt} from "./arena-drill.js?v=1";
+import {validateDrill,drawAssignment,resolveDrill,statusAt} from "./arena-drill.js?v=2";
 
 const icons={雷:215597,冰:215596,死宣:215503,火:215595};
 const src=id=>statusArt[id];
@@ -10,31 +10,44 @@ const clock=t=>String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%
 const esc=value=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
  .replaceAll('"',"&quot;").replaceAll("'","&#39;");
 
-let drill,roles,boss,waymarks,start,end,iceOrder;
-export async function loadDrill(url="./data/drills/ucob-p2-nael1.json?v=1"){
- if(drill)return;
- const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw new Error("HTTP "+response.status);
- const data=await response.json();
- const errors=validateDrill(data);
+// 只快取預設範本。載入自訂資料不更動預設值，播放中的視窗持有自己的場地與時鐘。
+const templateUrl="./data/drills/ucob-p2-nael1.json?v=1";
+let template,defaultScene,boss,waymarks;
+function scene(drill){
+ const errors=validateDrill(drill);
  if(errors.length)throw new Error(errors.join("、"));
-
  // 首四顆冰看取得時間，後四顆冰看抵銷火的時間。
- iceOrder=data.draws.find(d=>d.kind==="permutation").ids.map(id=>{
-   const status=data.statuses.find(s=>s.who===id);
+ const iceOrder=drill.draws.find(d=>d.kind==="permutation").ids.map(id=>{
+   const status=drill.statuses.find(s=>s.who===id);
    return {id,time:status.label==="冰"?status.from:status.until}
  });
- roles=data.roles;
- boss=data.boss;
- // 場地向北為正，SVG 向下為正。
- waymarks=data.waymarks.map(({name,position:[x,y],color})=>[name,x,y===0?0:-y,color]);
- start=data.moves[0].time;
- end=data.moves.at(-1).time;
- drill=data
+ return {
+   drill,roles:drill.roles,boss:drill.boss,iceOrder,
+   // 場地向北為正，SVG 向下為正。
+   waymarks:drill.waymarks.map(({name,position:[x,y],color})=>[name,x,y===0?0:-y,color]),
+   start:drill.moves[0].time,end:drill.moves.at(-1).time
+ }
+}
+export async function loadDrill(source={}){
+ if(Object.hasOwn(source,"data"))return scene(source.data);
+ // 保留原有字串網址呼叫方式，物件形式的獨立來源不覆蓋預設演練。
+ const legacy=typeof source==="string";
+ const url=legacy?source:source.url??templateUrl;
+ if(url===templateUrl&&template)return template;
+ const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw new Error("HTTP "+response.status);
+ const result=scene(await response.json());
+ if(url===templateUrl)template=result;
+ if(url===templateUrl||legacy){
+   defaultScene=result;
+   ({boss,waymarks}=result)
+ }
+ return result
 }
 
 // 切換二火模式時重播同一串亂數，保留所有候選順序，只有「重新抽點名」會再抽。
-export function targeting(random=false,mode="random",rolls=[]){
+export function targeting(random=false,mode="random",rolls=[],session=defaultScene){
+ const {drill,iceOrder}=session;
  let i=0;
  const rng=()=>{
    if(i===rolls.length)rolls.push(Math.random());
@@ -46,10 +59,10 @@ export function targeting(random=false,mode="random",rolls=[]){
    ice:iceOrder.map(({id})=>ids[id]),doom:[ids.短死,ids.長死],fire1:ids.火1,fire2:ids.火2
  }
 }
-export function conditions(s,t){
+export function conditions(s,t,{drill}=defaultScene){
  return statusAt(drill,s,t)
 }
-export function sequence(s,stack){
+export function sequence(s,stack,{drill}=defaultScene){
  return resolveDrill(drill,{ids:s.ids,stack})
 }
 function commentary(s,stack){
@@ -58,7 +71,7 @@ function commentary(s,stack){
 
 const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("");
 const colors={M:"#345db3",S:"#345db3",H:"#268255",D:"#b64338"};
-function arena(){
+function arena({roles,waymarks}){
  return `<svg viewBox="-346 -346 692 692" role="img" aria-label="北方在上，奈爾位於 A 和 4 號之間">
  <defs>
   <radialGradient id="na-ground"><stop stop-color="#493f37"/><stop offset=".75" stop-color="#332e2a"/><stop offset="1" stop-color="#211f1d"/></radialGradient>
@@ -92,7 +105,7 @@ function arena(){
  </svg>`
 }
 // 只更動 SVG 顯示。判定、目標、移動路徑及小隊狀態一律使用原始座標。
-export function projectGroup(pos,expanded){
+export function projectGroup(pos,expanded,roles=defaultScene.roles){
  const piles=new Map(),shown={};
  for(const k of roles){
    const key=pos[k].map(x=>Math.round(x*1000)).join(",");
@@ -110,13 +123,13 @@ export function projectGroup(pos,expanded){
  });
  return {members,center,shown}
 }
-function groupView(svg){
+function groupView(svg,{roles,waymarks}){
  const pack=svg.querySelector(".na-pack"),count=pack.querySelector(".na-total");
  const tokens=roles.map(k=>[k,svg.querySelector(`[data-unit="${k}"]`),svg.querySelector(`[data-ico="${k}"]`)]);
  const pins=waymarks.map(([k,x,y])=>[svg.querySelector(`[data-mark="${k}"]`),x,y]);
  let last="";
  return (positions,expanded,selected)=>{
-   const {members,center,shown}=projectGroup(positions,expanded);
+   const {members,center,shown}=projectGroup(positions,expanded,roles);
    const signature=members.join(" ")+"/"+expanded+"/"+selected;
    if(signature!==last){
      last=signature;
@@ -144,7 +157,7 @@ function groupView(svg){
    return shown
  }
 }
-function renderClock(svg,model){
+function renderClock(svg,model,{boss,roles}){
  const pos={},box=[-346,-346,692,692];
  const place=(k,xy)=>{pos[k]=xy};
  let active,draw;
@@ -166,7 +179,7 @@ function renderClock(svg,model){
    return pos
  }
 }
-function highlights(svg,s,t,pos){
+function highlights(svg,s,t,pos,waymarks){
  const tether=t>=37&&t<43?s.fire1:t>=52&&t<57?s.fire2:"";
  const line=svg.querySelector(".na-line");
  if(tether){
@@ -209,7 +222,8 @@ function highlights(svg,s,t,pos){
 
 const playIcon='<svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1 15 8 3 15Z"/></svg>';
 const pauseIcon='<svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1H7V15H3ZM10 1H14V15H10Z"/></svg>';
-function layout(close){
+function layout(close,session){
+ const {roles,start,end}=session;
  return `<div class="na-wrap">
   <div class="na-title">
    <div><small>絕巴哈姆特　 /　P2 奈爾　 ·　 三補校對版</small><h2>台詞一到第二次火球</h2></div>
@@ -223,7 +237,7 @@ function layout(close){
   <div class="na-grid">
    <div class="na-timeline"><div class="na-eyebrow">機制時間軸</div><div class="na-stops"></div></div>
    <div class="na-center">
-    <div class="na-board">${arena()}<div class="na-phase"></div><button class="na-expand" aria-pressed="false">展開人群</button><button class="na-mini" aria-label="收合小隊" aria-expanded="true"></button></div>
+    <div class="na-board">${arena(session)}<div class="na-phase"></div><button class="na-expand" aria-pressed="false">展開人群</button><button class="na-mini" aria-label="收合小隊" aria-expanded="true"></button></div>
     <div class="na-control">
      <button class="na-play" aria-label="播放">${playIcon}</button>
      <button class="na-reset" title="從頭開始" aria-label="從頭開始">↺</button>
@@ -250,15 +264,18 @@ function layout(close){
   <div class="na-foot">點「群」看成員。展開只方便辨認，實際站位仍在同一點。距離與範圍為示意。<span>FINAL FANTASY XIV © SQUARE ENIX CO., LTD.</span></div>
  </div>`
 }
-export function mountNael(root,{time=start,close=null,scenario="random"}={}){
+export function mountNael(root,options={},session=defaultScene){
+ const {start,end,roles,iceOrder,waymarks}=session;
+ const {time=start,close=null,scenario="random"}=options;
+ const drawTargets=(random,mode,rolls)=>targeting(random,mode,rolls,session);
  root.classList.add("na-app");
- root.innerHTML=layout(!!close);
+ root.innerHTML=layout(!!close,session);
  const $=s=>root.querySelector(s),all=s=>Array.from(root.querySelectorAll(s));
  const svg=$(".na-board svg"),range=$(".na-seek"),play=$(".na-play"),stops=$(".na-stops");
- const displayGroup=groupView(svg),expandButton=$(".na-expand");
+ const displayGroup=groupView(svg,session),expandButton=$(".na-expand");
  let expanded=false;
  const scenarioMenu=$(".na-scenario");scenarioMenu.value=scenario;
- let s=targeting(false,scenario),stack=true,model,draw,chapter,active=-1,selected="",sorting=false,order=roles.slice(),cached="";
+ let s=drawTargets(false,scenario),stack=true,model,draw,chapter,active=-1,selected="",sorting=false,order=roles.slice(),cached="";
  let t=time,playing=false,stamp=0,raf=0,speed=1;
  try{
    const pref=JSON.parse(localStorage.getItem("nael-party-order"));
@@ -274,7 +291,7 @@ export function mountNael(root,{time=start,close=null,scenario="random"}={}){
    cached=""
  }
  function badges(){
-   const list=conditions(s,t),sig=JSON.stringify(list);
+   const list=conditions(s,t,session),sig=JSON.stringify(list);
    if(cached===sig)return;
    cached=sig;
    for(const k of roles){
@@ -323,11 +340,11 @@ export function mountNael(root,{time=start,close=null,scenario="random"}={}){
    }
    const xy=draw(t);
    const shown=displayGroup(xy,expanded,selected);
-   highlights(svg,s,t,shown);
+   highlights(svg,s,t,shown,waymarks);
    badges()
  }
  function prepare(){
-   model=sequence(s,stack);draw=renderClock(svg,model);chapter=model.text;
+   model=sequence(s,stack,session);draw=renderClock(svg,model,session);chapter=model.text;
    stops.innerHTML=chapter.map(([at,event],i)=>`<button data-stop="${i}"><time>${clock(at)}</time><span>${esc(event)}</span></button>`).join("");
    all("[data-route]").forEach(el=>el.setAttribute("aria-pressed",stack===(el.dataset.route==="stack")));
    active=-1;seek(t)
@@ -376,12 +393,12 @@ export function mountNael(root,{time=start,close=null,scenario="random"}={}){
  $(".na-show").onchange=e=>{$(".na-icons").style.display=e.target.checked?"":"none"};
  $(".na-ways").onchange=e=>{$(".na-marks").style.display=e.target.checked?"":"none"};
  scenarioMenu.onchange=()=>{
-   s=targeting(s.rolls.length>0,scenarioMenu.value,s.rolls);
+   s=drawTargets(s.rolls.length>0,scenarioMenu.value,s.rolls);
    t=52;pause();prepare()
  };
  $(".na-shuffle").onclick=()=>{
    t=scenarioMenu.value==="random"?start:52;
-   pause();s=targeting(true,scenarioMenu.value);prepare()
+   pause();s=drawTargets(true,scenarioMenu.value);prepare()
  };
  $(".na-sort").onclick=()=>{sorting=!sorting;party();badges()};
  if(close)$(".na-exit").onclick=close;
@@ -405,7 +422,7 @@ export function mountNael(root,{time=start,close=null,scenario="random"}={}){
    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();jump(t+(e.key==="ArrowLeft"?-.5:.5))}
  };
  party();prepare();
- return {pause}
+ return {pause,play(){if(!playing&&t<end)toggle()}}
 }
 export async function openNael(opts={}){
  if(document.querySelector("dialog.na-app"))return;
@@ -416,8 +433,8 @@ export async function openNael(opts={}){
  let player;
  el.onclose=()=>{player?.pause();el.remove()};
  try{
-   await loadDrill();
-   player=mountNael(el,{...opts,close:()=>el.close()})
+   const session=opts.session??await loadDrill(opts);
+   player=mountNael(el,{...opts,close:()=>el.close()},session)
  }catch(err){
    console.warn("奈爾演練資料載入失敗",err);
    el.innerHTML='<div class="na-wrap"><div class="na-title"><b role="alert"></b><button class="na-exit" aria-label="關閉演練">×</button></div></div>';
@@ -425,5 +442,6 @@ export async function openNael(opts={}){
    el.querySelector(".na-exit").onclick=()=>el.close()
  }
  el.showModal();
- el.querySelector(player?".na-play":".na-exit").focus({preventScroll:true})
+ el.querySelector(player?".na-play":".na-exit").focus({preventScroll:true});
+ if(opts.autoplay)player?.play()
 }

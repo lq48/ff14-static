@@ -153,6 +153,8 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .g-drill>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .g-drill strong{color:var(--accent)}
 .g-drill [role=status]:not(:empty){margin-top:4px;color:var(--warn)}
+.drill-actions{border-top:1px solid var(--line);padding-top:10px}
+.drill-actions strong{font-size:13px;color:var(--accent);margin-right:auto}
 .drill-fields{display:flex;flex-wrap:wrap;gap:10px}
 .drill-fields label{flex:1 1 125px;min-width:0}
 .drill-fields label:first-child{flex-basis:235px}
@@ -210,7 +212,7 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
-<link rel="stylesheet" href="./guide-desk.css?v=2">
+<link rel="stylesheet" href="./guide-desk.css?v=3">
 <link rel="stylesheet" href="./arena-nael.css?v=2">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
@@ -398,20 +400,13 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=3" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=4" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
     load: lazyAction("演練", async retry => {
       const { loadDrill, openNael } = await naelModule(retry);
-      await loadDrill();
-      return async options => {
-        if ($("dialog.na-app")) return;
-        await openNael(options);
-        // 僅新卡片的「開始演練」自動播放，舊校對入口仍停在起始畫面。
-        const range = $("dialog.na-app[open] .na-seek");
-        if (range && range.valueAsNumber < Number(range.max)) $("dialog.na-app[open] .na-play").click();
-      };
+      return {load:loadDrill, open:openNael};
     })
   }]
 ]);
@@ -438,15 +433,47 @@ function drillTime(value) {
   // 保留未完成的輸入，避免重繪或儲存時被轉成 0。
   return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
 }
+const invalidDrill = "演練資料有誤，請聯絡攻略作者";
+const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=2" + retry));
+const loadDrillEditor = lazyAction("演練資料工具", retry => import("./guide-drill-editor.js?v=1" + retry));
+const isCustom = b => Object.hasOwn(b, "data");
+async function inspectDrill(raw, stored = true) {
+  if (typeof raw !== "string" || (stored && raw.length > 60000)) {
+    return {errors: ["data 必須是 60000 字元以內的 JSON 字串"]};
+  }
+  let data;
+  try { data = JSON.parse(raw); }
+  catch (e) { return {errors: ["JSON 語法錯誤 · " + e.message]}; }
+  const {validateDrill} = await loadValidator();
+  return {data, errors: validateDrill(data)};
+}
+
 function drillView(b) {
   const entry = drills.get(b.src);
   const error = drillError(b) || (!entry && "找不到這個演練，請聯絡攻略作者。");
   const name = entry?.name || "動態演練";
   return `<div class="g-drill">
-    <div><strong>${esc(name)}</strong>${b.cap ? `<div>${esc(b.cap)}</div>` : ""}
+    <div><strong>${esc(name)}</strong> <span class="hint">${isCustom(b) ? "自訂資料" : "範本"}</span>
+      ${b.cap ? `<div>${esc(b.cap)}</div>` : ""}
       <div class="hint" role="status">${esc(error || "")}</div></div>
-    ${error ? "" : `<button type="button" class="btn primary" data-a="drill" data-b="${esc(b.id)}">開始演練</button>`}
+    ${error ? "" : `<button type="button" class="btn primary" data-a="drill" data-b="${esc(b.id)}" ${isCustom(b) ? "data-custom disabled" : ""}>開始演練</button>`}
   </div>`;
+}
+
+// 僅檢查目前顯示的自訂卡片。無效資料不能退回範本，也不需載入播放器。
+const checkedDrills = new WeakMap();
+async function checkCard(button, block) {
+  const status = button.closest(".g-drill").querySelector("[role=status]");
+  try {
+    const {data, errors} = await inspectDrill(block.data);
+    if (!button.isConnected) return;
+    if (errors.length) { status.textContent = invalidDrill; button.remove(); return; }
+    checkedDrills.set(button, data);
+  } catch {
+    status.textContent = "無法驗證演練資料，請重試。";
+    button.textContent = "重新驗證";
+  }
+  button.disabled = false;
 }
 async function playDrill(button) {
   const g = curGuide();
@@ -456,11 +483,61 @@ async function playDrill(button) {
   if (!entry || drillError(b)) return;
   const status = button.closest(".g-drill").querySelector("[role=status]");
   status.textContent = "";
-  const open = await entry.load(button, message => { status.textContent = message; });
-  if (open && button.isConnected && canView() && curGuide()?.id === g.id) {
-    await open({ time: b.start, scenario: b.scenario });
+  button.disabled = true;
+  button.textContent = "載入中…";
+  try {
+    if (isCustom(b) && !checkedDrills.has(button)) {
+      await checkCard(button, b);
+      if (!checkedDrills.has(button)) return;
+    }
+    const player = await entry.load();
+    const session = await player.load(isCustom(b) ? {data: checkedDrills.get(button)} : {});
+    if (button.isConnected && canView() && curGuide()?.id === g.id) {
+      await player.open({session, time:b.start, scenario:b.scenario, autoplay:true});
+    }
+  } catch {
+    status.textContent = "演練載入失敗，請再試一次";
+  } finally {
+    button.disabled = false;
+    button.textContent = "開始演練";
   }
 }
+
+async function editDrill(button) {
+  const current = draft, g = curGuide();
+  const writable = () => editing && !desk.preview && !saving && draft === current &&
+    curGuide()?.id === g?.id && canEdit(curGuide());
+  if (!writable()) return;
+  const b = dB(button.dataset.b);
+  if (b?.t !== "drill") return;
+  const entry = drills.get(b.src);
+  const apply = raw => {
+    if (!writable() || dB(b.id) !== b) return;
+    if (raw === undefined) delete b.data; else b.data = raw;
+    touch(); keepView(viewAnchor(), render);
+  };
+  if (button.dataset.action === "reset") {
+    if (confirm("還原為範本？這個區塊的自訂資料將從草稿移除。")) apply();
+    return;
+  }
+  if (!entry) { toast("請先選擇演練"); return; }
+  const tools = await loadDrillEditor(button, toast);
+  if (!tools || !writable()) return;
+  const preview = async data => {
+    const player = await entry.load();
+    if (writable()) await player.open({data, time:b.start, scenario:b.scenario});
+  };
+  if (button.dataset.action === "import") {
+    tools.importDialog(entry.name, raw => inspectDrill(raw, false), preview, apply);
+    return;
+  }
+  try {
+    const result = isCustom(b) ? await inspectDrill(b.data) : {data:(await (await entry.load()).load()).drill};
+    if (result.errors?.length) { toast("自訂資料有誤，請重新匯入或還原範本"); return; }
+    if (writable()) await tools.exportJSON(b.src, result.data, button.dataset.action, toast);
+  } catch { toast("無法取得或複製演練資料，請重試或改用下載"); }
+}
+
 
 function cleanBlocks(bs) {
   return (Array.isArray(bs) ? bs : []).slice(0, LIM.blocks).filter(b => b && typeof b === "object" && typeof b.t === "string").map(b => {
@@ -471,6 +548,7 @@ function cleanBlocks(bs) {
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
     if (b.t === "drill") {
       const block = { id, t: "drill", src: b.src };
+      if (isCustom(b)) block.data = b.data;
       if (b.start !== undefined) block.start = b.start;
       if (b.scenario !== undefined) block.scenario = b.scenario;
       if (cap) block.cap = cap;
@@ -553,6 +631,10 @@ function render() {
   h += '<footer class="cr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.<br>本站為非官方的玩家網站，遊戲圖示依 FF14 素材使用授權非商業使用。</footer></main></div>';
   app.innerHTML = h;
   if (g) desk.install();
+  for (const button of app.querySelectorAll(".g-drill [data-custom]")) {
+    const block = (editing ? draft : g).blocks.find(b => b?.t === "drill" && b.id === button.dataset.b);
+    if (block) checkCard(button, block);
+  }
   // 校對入口只在原文與逐步預習出現，文章和減傷軸資料不變。
   if(g && !editing && canEdit(g) && did==="ucob" && deskRoles().includes("H3")
       && !g.blocks?.some(b => b?.t === "drill")){
@@ -864,6 +946,7 @@ function drillFields(b) {
   const id = esc(b.id);
   const attrs = key => `class="f" data-b="${id}" data-bf="${key}"`;
   const option = (key, text, selected) => `<option value="${esc(key)}"${selected ? " selected" : ""}>${esc(text)}</option>`;
+  const action = (key, label) => `<button type="button" class="btn" data-a="drill-json" data-action="${key}" data-b="${id}">${label}</button>`;
   const scenario = b.scenario === undefined ? "random" : b.scenario;
   const time = Number.isInteger(b.start) && b.start >= 0 ? fmtT(b.start).padStart(5, "0") : b.start;
   return `<div class="drill-fields">
@@ -879,7 +962,11 @@ function drillFields(b) {
       ${[...scenarios].map(([key, text]) => option(key, text, key === scenario)).join("")}
     </select></label>
     <label>說明<input ${attrs("cap")} value="${esc(b.cap)}" maxlength="${LIM.cap}" placeholder="可不填"></label>
-  </div>`;
+  </div>${canEdit(curGuide()) ? `<div class="row drill-actions">
+    <strong>${isCustom(b) ? "自訂資料" : "範本"}</strong>
+    ${action("export", "匯出 JSON")}${action("copy", "複製到剪貼簿")}${action("import", "匯入 JSON")}
+    ${isCustom(b) ? action("reset", "還原為範本") : ""}
+  </div>` : ""}`;
 }
 
 const TYPE_N = { drill: "動態演練", h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具", burn: "燃燒擊踩塔小工具", lc: "生命計數法小工具" };
@@ -940,6 +1027,16 @@ function keepView(a, fn) {
 }
 function stopEdit() { const a = viewAnchor(); keepView(a, () => { insAt = null; editing = false; draft = null; dirty = false; render(); }); }
 /* 儲存：留在編輯畫面、停在原本的位置；done＝儲存後回到閱讀畫面，停在同一個區塊 */
+async function writeGuide(id, article) {
+  // 用整份文件序列化後的 UTF-8 位元組估算，包含內嵌 JSON 字串的跳脫字元。
+  if (new TextEncoder().encode(JSON.stringify(article)).length > 900 * 1024)
+    throw new Error("整篇攻略估計超過 900 KB，請減少自訂資料或拆成多篇");
+  for (const [i, b] of article.blocks.entries()) {
+    if (b.t === "drill" && isCustom(b) && (await inspectDrill(b.data)).errors.length)
+      throw new Error(`第 ${i + 1} 個區塊的演練資料有誤，請重新匯入或還原範本`);
+  }
+  await setDoc(gRef(id), article);
+}
 async function save(done) {
   if (desk.preview || document.querySelector("dialog.g-dialog[open]")) return;
   const g = curGuide(); if (!g || !canEdit(g) || saving) return;
@@ -948,7 +1045,7 @@ async function save(done) {
   const blocks = cleanBlocks(draft.blocks);
   saving = true; document.querySelectorAll('.savebar [data-a="save"],.savebar [data-a="done"]').forEach(b => { b.disabled = true; if (b.dataset.a === "save") b.textContent = "儲存中…"; });
   try {
-    await setDoc(gRef(g.id), { did: g.did, stage: draft.stage || "", title: (draft.title || "").trim().slice(0, LIM.title) || "未命名", order: +g.order || 0, blocks, by: g.by, createdAt: g.createdAt || Date.now(), updatedAt: Date.now(), updatedBy: me.uid });
+    await writeGuide(g.id, { did: g.did, stage: draft.stage || "", title: (draft.title || "").trim().slice(0, LIM.title) || "未命名", order: +g.order || 0, blocks, by: g.by, createdAt: g.createdAt || Date.now(), updatedAt: Date.now(), updatedBy: me.uid });
     saving = false; dirty = false;
     if (done) stopEdit(); else keepView(viewAnchor(), render);
     toast("已儲存");
@@ -984,7 +1081,7 @@ async function doImport(mode) {
     const now = Date.now(), list = myGuides();
     const data = mode === "replace" ? { did: ex.did, stage: im.stage || ex.stage || "", title: im.title, order: +ex.order || 0, blocks, by: ex.by, createdAt: ex.createdAt || now, updatedAt: now, updatedBy: me.uid }
       : { did, stage: im.stage, title: im.title, order: orderFor(im.stage, im.title), blocks, by: me.uid, createdAt: now, updatedAt: now, updatedBy: me.uid };
-    await setDoc(gRef(gidNew), data);
+    await writeGuide(gidNew, data);
     guides = guides.filter(x => x.id !== gidNew).concat([{ id: gidNew, ...data }]);
     gid = gidNew; history.replaceState(null, "", gHref(gid)); closeModal(); render(); scrollTo(0, 0);
     toast("已匯入「" + im.title + "」" + (im.need.length ? "（含 " + im.need.length + " 張圖片）" : ""));
@@ -1005,6 +1102,7 @@ async function onClick(e) {
   if (b.dataset.g != null && !b.dataset.a) { if (editing) { e.preventDefault(); toast("先儲存或取消編輯"); return; } e.preventDefault(); gid = b.dataset.g; history.replaceState(null, "", gHref(gid)); render(); const d = b.closest("details"); if (d) d.open = false; scrollTo(0, 0); return; }
   const a = b.dataset.a;
   if (a === "drill") return playDrill(b);
+  if (a === "drill-json") return editDrill(b);
   if (a === "stepgo") {
     if (desk.follow(b)) return;
     /* 跳到站位圖的第 n 步：同一組並排的那張；沒有的話用下面最近的一張，再沒有就用上面的 */

@@ -30,37 +30,58 @@ function checkJSON(value, path, depth = 0) {
   }
 }
 
-function fields(obj, path, required, optional = []) {
-  check(record(obj), path + " 必須是物件");
-  for (const k of required) check(own(obj, k), path + " 缺少欄位 " + k);
-  for (const k of Object.keys(obj)) {
-    check(required.includes(k) || optional.includes(k), path + " 未知欄位 " + k);
-  }
-}
-function list(xs, path, min = 1) {
-  check(Array.isArray(xs) && xs.length >= min, path + " 必須是至少有 " + min + " 項的陣列");
-  return xs;
-}
-function names(xs, path) {
-  list(xs, path);
-  check(xs.every(x => typeof x === "string" && namePattern.test(x)), path + " 名稱不合法");
-  check(new Set(xs).size === xs.length, path + " 不可重複");
-}
 function pair(xy, path) {
   check(Array.isArray(xy) && xy.length === 2 && xy.every(Number.isFinite), path + " 必須是兩個有限數字的座標");
   return xy.slice();
 }
 
-function anchorsOf({boss, waymarks}) {
-  const anchors = new Map([["boss", pair(boss, "boss")]]);
+// 同一套欄位檢查。匯入時累積各欄錯誤，解析場標時維持遇錯即停。
+function checks(errors) {
+  function check(ok, message) {
+    if (!ok) {
+      if (!errors) throw new Error(message);
+      errors.push(message);
+    }
+    return ok;
+  }
+  function position(value, path) {
+    try { return pair(value, path); }
+    catch (e) { check(false, e.message); return [0, 0]; }
+  }
+  function fields(obj, path, required, optional = []) {
+    if (!check(record(obj), path + " 必須是物件")) return false;
+    for (const k of required) check(own(obj, k), path + " 缺少欄位 " + k);
+    for (const k of Object.keys(obj)) {
+      check(required.includes(k) || optional.includes(k), path + " 未知欄位 " + k);
+    }
+    return true;
+  }
+  function list(xs, path, min = 1) {
+    if (!check(Array.isArray(xs) && xs.length >= min, path + " 必須是至少有 " + min + " 項的陣列")) return [];
+    return xs;
+  }
+  function names(xs, path) {
+    xs = list(xs, path);
+    check(xs.every(x => typeof x === "string" && namePattern.test(x)), path + " 名稱不合法");
+    check(new Set(xs).size === xs.length, path + " 不可重複");
+    return xs;
+  }
+  function time(t, path) {
+    check(Number.isFinite(t), path + " 必須是數字秒數");
+  }
+  return {check, fields, list, names, time, position};
+}
+
+function anchorsOf({boss, waymarks}, {check, fields, list, position} = checks()) {
+  const anchors = new Map([["boss", position(boss, "boss")]]);
   list(waymarks, "waymarks", 0).forEach((mark, i) => {
     const p = "waymarks[" + i + "]";
-    fields(mark, p, ["name", "position", "color"]);
+    if (!fields(mark, p, ["name", "position", "color"])) return;
     check(typeof mark.name === "string" && markPattern.test(mark.name), p + " 場標名稱不合法");
-    check(typeof mark.color === "string" && /^#[\da-f]{6}$/i.test(mark.color), p + " 場標顏色不合法");
+    check(typeof mark.color === "string" && /^#[\da-f]{6}$/i.test(mark.color), p + ".color 場標顏色不合法");
     const key = "@" + mark.name;
     check(!anchors.has(key), p + " 場標重複 " + key);
-    anchors.set(key, pair(mark.position, p + ".position"));
+    anchors.set(key, position(mark.position, p + ".position"));
   });
   return anchors;
 }
@@ -73,15 +94,19 @@ function point(anchors, value, path) {
   const [x, y] = anchors.get(m[1]);
   return pair([x + Number(m[2] ?? 0), y + Number(m[3] ?? 0)], path);
 }
-function time(t, path) {
-  check(Number.isFinite(t), path + " 必須是數字秒數");
-}
-function verify(data) {
+// 結構與資料大小先檢查，通過後才走訪欄位。收集診斷不改變原本的判定條件。
+function verify(data, errors) {
   checkJSON(data, "演練");
-  check(JSON.stringify(data).length <= 60000, "演練序列化後不可超過 60000 字元");
-  fields(data, "演練", ["roles", "boss", "waymarks", "draws", "priority", "moves", "effects", "statuses", "text"]);
-  names(data.roles, "roles");
-  const anchors = anchorsOf(data);
+  if (JSON.stringify(data).length > 60000) throw new Error("演練序列化後不可超過 60000 字元");
+  const rules = checks(errors);
+  const {check, fields, list, names, time} = rules;
+  function location(value, path) {
+    try { point(anchors, value, path); }
+    catch (e) { errors.push(e.message); }
+  }
+  if (!fields(data, "演練", ["roles", "boss", "waymarks", "draws", "priority", "moves", "effects", "statuses", "text"])) return;
+  const roles = names(data.roles, "roles");
+  const anchors = anchorsOf(data, rules);
   const known = new Set();
   function identity(id, path) {
     check(known.has(id), path + " 未知身分 " + String(id));
@@ -89,90 +114,91 @@ function verify(data) {
   list(data.draws, "draws").forEach((draw, i) => {
     const p = "draws[" + i + "]";
     if (draw?.kind === "rest") {
-      fields(draw, p, ["kind", "ids", "from", "minus"]);
-      names(draw.ids, p + ".ids");
-      check(draw.ids.length === 1, p + " rest 只能衍生一個身分");
-      names(draw.from, p + ".from");
-      draw.from.forEach(id => identity(id, p + ".from"));
+      if (!fields(draw, p, ["kind", "ids", "from", "minus"])) return;
+      const ids = names(draw.ids, p + ".ids");
+      check(ids.length === 1, p + " rest 只能衍生一個身分");
+      const from = names(draw.from, p + ".from");
+      from.forEach(id => identity(id, p + ".from"));
       identity(draw.minus, p + ".minus");
-      const [id] = draw.ids;
+      const [id] = ids;
       check(!known.has(id), p + " 重複宣告身分 " + id);
       known.add(id);
       return;
     }
-    fields(draw, p, ["kind", "ids", "fixed"], ["rosterOrder", "modes"]);
-    names(draw.ids, p + ".ids");
-    names(draw.fixed, p + ".fixed");
-    const n = draw.ids.length;
+    if (!fields(draw, p, ["kind", "ids", "fixed"], ["rosterOrder", "modes"])) return;
+    const ids = names(draw.ids, p + ".ids");
+    const fixed = names(draw.fixed, p + ".fixed");
+    const n = ids.length;
     check(["unique", "one", "permutation"].includes(draw.kind), p + " 未知抽選題型");
     if (draw.kind === "one") check(n === 1, p + " 單抽只能指定一個身分");
-    if (draw.kind === "permutation") check(n === data.roles.length, p + " 完整排列必須包含所有隊員");
-    check(draw.fixed.length >= n && draw.fixed.every(k => data.roles.includes(k)), p + " 固定名單人數不足或隊員不存在");
+    if (draw.kind === "permutation") check(n === roles.length, p + " 完整排列必須包含所有隊員");
+    check(fixed.length >= n && fixed.every(k => roles.includes(k)), p + " 固定名單人數不足或隊員不存在");
     if (own(draw, "rosterOrder")) check(typeof draw.rosterOrder === "boolean", p + " 排序設定必須是布林值");
     if (draw.modes) {
-      check(draw.kind === "unique" && draw.fixed.length === data.roles.length, p + " 條件抽選需提供完整候選順序");
-      fields(draw.modes, p + ".modes", ["both", "separate"]);
-      fields(draw.modes.both, p + ".both", ["include"]);
-      fields(draw.modes.separate, p + ".separate", ["exclude"]);
+      check(draw.kind === "unique" && fixed.length === roles.length, p + " 條件抽選需提供完整候選順序");
+      if (!fields(draw.modes, p + ".modes", ["both", "separate"])) return;
+      if (!fields(draw.modes.both, p + ".both", ["include"])) return;
+      if (!fields(draw.modes.separate, p + ".separate", ["exclude"])) return;
       identity(draw.modes.both.include, p + ".both");
       identity(draw.modes.separate.exclude, p + ".separate");
-      check(n < data.roles.length, p + " 排除指定身分後人數不足");
+      check(n < roles.length, p + " 排除指定身分後人數不足");
     } else check(!own(draw, "modes"), p + " 模式設定不合法");
-    for (const id of draw.ids) {
+    for (const id of ids) {
       check(!known.has(id), p + " 重複宣告身分 " + id);
       known.add(id);
     }
   });
-  names(data.priority, "priority");
-  data.priority.forEach(id => identity(id, "priority"));
+  const priority = names(data.priority, "priority");
+  priority.forEach((id, i) => identity(id, "priority[" + i + "]"));
   const frames = new Set();
   list(data.moves, "moves").forEach((move, i) => {
     const p = "moves[" + i + "]";
-    fields(move, p, ["time", "group"], ["positions", "id"]);
+    if (!fields(move, p, ["time", "group"], ["positions", "id"])) return;
     time(move.time, p + ".time");
-    check(!i || move.time > data.moves[i - 1].time, p + " 關鍵影格時間必須遞增");
+    check(!i || move.time > data.moves[i - 1]?.time, p + " 關鍵影格時間必須遞增");
     if (own(move, "id")) {
       check(typeof move.id === "string" && namePattern.test(move.id), p + " 影格 id 不合法");
       check(!frames.has(move.id), p + " 重複的影格 id " + move.id);
       frames.add(move.id);
     }
-    point(anchors, move.group, p + ".group");
+    location(move.group, p + ".group");
     if (!own(move, "positions")) return;
-    check(record(move.positions), p + " 位置必須是物件");
+    if (!check(record(move.positions), p + " 位置必須是物件")) return;
     for (const [id, pos] of Object.entries(move.positions)) {
-      identity(id, p);
-      check(data.priority.includes(id), p + " 身分未列入 priority：" + id);
-      point(anchors, pos, p + "." + id);
+      identity(id, p + ".positions." + id);
+      check(priority.includes(id), p + " 身分未列入 priority：" + id);
+      location(pos, p + ".positions." + id);
     }
   });
   list(data.effects, "effects", 0).forEach((e, i) => {
     const p = "effects[" + i + "]";
-    fields(e, p, ["time", "duration", "at", "type", "size", "color", "alpha"], ["stack", "inside", "hollow"]);
+    if (!fields(e, p, ["time", "duration", "at", "type", "size", "color", "alpha"], ["stack", "inside", "hollow"])) return;
     time(e.time, p + ".time");
-    check(Number.isFinite(e.duration) && e.duration > 0 && Number.isFinite(e.size) && e.size > 0, p + " 持續時間和大小必須是正數");
-    check(["circle", "donut"].includes(e.type), p + " 形狀不合法");
+    check(Number.isFinite(e.duration) && e.duration > 0 && Number.isFinite(e.size) && e.size > 0, p + ".duration / " + p + ".size 持續時間和大小必須是正數");
+    check(["circle", "donut"].includes(e.type), p + ".type 形狀不合法");
     check(e.type === "donut" ? Number.isFinite(e.inside) && e.inside >= 0 && e.inside < e.size : !own(e, "inside"), p + " 內圈半徑不合法");
-    check(typeof e.color === "string" && /^#[\da-f]{6}$/i.test(e.color), p + " 顏色不合法");
-    check(Number.isFinite(e.alpha) && e.alpha >= 0 && e.alpha <= 100, p + " 透明度不合法");
+    check(typeof e.color === "string" && /^#[\da-f]{6}$/i.test(e.color), p + ".color 顏色不合法");
+    check(Number.isFinite(e.alpha) && e.alpha >= 0 && e.alpha <= 100, p + ".alpha 透明度不合法");
     for (const k of ["stack", "hollow"]) if (own(e, k)) check(typeof e[k] === "boolean", p + "." + k + " 必須是布林值");
     if (record(e.at)) {
-      fields(e.at, p + ".at", ["frame", "who"]);
-      identity(e.at.who, p);
-      check(frames.has(e.at.frame), p + " 找不到參照影格 id " + e.at.frame);
-    } else point(anchors, e.at, p + ".at");
+      if (!fields(e.at, p + ".at", ["frame", "who"])) return;
+      identity(e.at.who, p + ".at.who");
+      check(frames.has(e.at.frame), p + ".at.frame 找不到參照影格 id " + e.at.frame);
+    } else location(e.at, p + ".at");
   });
   list(data.statuses, "statuses", 0).forEach((s, i) => {
     const p = "statuses[" + i + "]";
-    fields(s, p, ["who", "label"], ["from", "until", "due"]);
-    identity(s.who, p);
+    if (!fields(s, p, ["who", "label"], ["from", "until", "due"])) return;
+    identity(s.who, p + ".who");
     check(typeof s.label === "string" && namePattern.test(s.label), p + " 狀態名稱不合法");
     for (const k of ["from", "until", "due"]) if (own(s, k)) time(s[k], p + "." + k);
     check((s.from ?? -Infinity) < (s.until ?? Infinity), p + " 狀態時間範圍不合法");
   });
-  function lines(values, p) {
-    check(Array.isArray(values) && values.length === 3, p + " 需要標題、提示及說明");
-    for (const value of values) {
-      check(typeof value === "string", p + " 需要文字");
+  function lines(values, path) {
+    if (!check(Array.isArray(values) && values.length === 3, path + " 需要標題、提示及說明")) return;
+    for (const [i, value] of values.entries()) {
+      const p = path + "[" + i + "]";
+      if (!check(typeof value === "string", p + " 需要文字")) continue;
       check([...value].length <= 200, p + " 每行文字不可超過 200 字");
       const literal = value.replace(/\{([^{}]+)\}/g, (_, id) => { identity(id, p); return ""; });
       check(!/[{}]/.test(literal), p + " 身分佔位符格式錯誤");
@@ -180,36 +206,37 @@ function verify(data) {
   }
   list(data.text, "text", 0).forEach((row, i) => {
     const p = "text[" + i + "]";
-    fields(row, p, ["time", "lines"], ["variants"]);
+    if (!fields(row, p, ["time", "lines"], ["variants"])) return;
     time(row.time, p + ".time");
-    lines(row.lines, p);
+    lines(row.lines, p + ".lines");
     if (!own(row, "variants")) return;
-    for (const v of list(row.variants, p + ".variants")) {
+    const path = p + ".variants";
+    for (const [j, v] of list(row.variants, path).entries()) {
+      const p = path + "[" + j + "]";
       const conditions = ["stack", "same", "in"];
-      fields(v, p, ["lines"], conditions);
+      if (!fields(v, p, ["lines"], conditions)) continue;
       check(conditions.filter(k => own(v, k)).length === 1, p + " 每個文字分支需指定一種條件");
       if (own(v, "stack")) check(typeof v.stack === "boolean", p + " stack 必須是布林值");
       else if (own(v, "same")) {
         check(Array.isArray(v.same) && v.same.length === 2, p + " 兼任條件需要兩個身分");
-        v.same.forEach(id => identity(id, p));
+        if (Array.isArray(v.same)) v.same.forEach(id => identity(id, p));
       } else {
         check(Array.isArray(v.in) && v.in.length === 2, p + " in 需要身分與候選身分陣列");
+        if (!Array.isArray(v.in)) continue;
         identity(v.in[0], p + ".in");
         list(v.in[1], p + ".in").forEach(id => identity(id, p + ".in"));
       }
-      lines(v.lines, p);
+      lines(v.lines, p + ".lines");
     }
   });
 }
 
-// 回傳中文錯誤清單，空陣列表示通過。第一個錯誤含欄位位置。
+// 回傳中文錯誤清單，空陣列表示通過。通過純 JSON 與大小檢查後，逐欄回報。
 export function validateDrill(data) {
-  try {
-    verify(data);
-    return [];
-  } catch (error) {
-    return [error.message];
-  }
+  const errors = [];
+  try { verify(data, errors); }
+  catch (error) { errors.push(error.message); }
+  return errors;
 }
 
 function shuffle(roles, rng) {
