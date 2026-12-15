@@ -5,7 +5,7 @@ const one=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>[...p.querySel
 const nn=n=>String(n).padStart(2,"0");
 const isMap=b=>["xp","xpref"].includes(b.t);
 const hasStage=b=>isMap(b)||["fof","lc","burn","swap"].includes(b.t);
-const labels={h:"標題",p:"段落",ul:"條列",img:"圖片",video:"影片",xp:"站位圖",xpref:"減傷軸站位",fof:"罪壤斷連線",lc:"生命計數法",swap:"換組",burn:"燃燒擊"};
+const labels={drill:"動態演練",h:"標題",p:"段落",ul:"條列",img:"圖片",video:"影片",xp:"站位圖",xpref:"減傷軸站位",fof:"罪壤斷連線",lc:"生命計數法",swap:"換組",burn:"燃燒擊"};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 export const templates={note:"> 注意事項",paths:"- [情況 A] 處理方式\n- [情況 B] 處理方式",grid:"| 身分 | 處理方式 |\n| --- | --- |\n| 全員 | 集合 |"};
