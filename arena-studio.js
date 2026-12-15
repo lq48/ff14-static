@@ -1,4 +1,4 @@
-// V22 編輯層。座標與 V20 共用，操作點只存在於編輯視窗。
+// 機制圖層編輯。座標與播放器共用，操作點只存在於編輯視窗。
 const rad=Math.PI/180, clip=(x,a,b)=>Math.max(a,Math.min(b,x));
 const round=(x,a,b)=>clip(Math.round(x),a,b);
 const fmt=n=>Number(n.toFixed(2));
@@ -11,7 +11,7 @@ const icon={
  stack:'<path d="M2 2l6 6m-5 0h5V3m14-1-6 6m5 0h-5V3M2 22l6-6m-5 0h5v5m14 1-6-6m5 0h-5v5"/>',
  buster:'<path d="M4 7V4l8-2 8 2v7c0 6-8 11-8 11s-8-5-8-11Z M12 6v6m0 3v1"/>'
 };
-export const palette=`<div class="v22-palette">${Object.keys(icon).map((t,i)=>`<button type="button" data-quick="${t}" title="新增${["圓形","月環","扇形","直條","分攤","死刑"][i]}"><svg width="21" height="21" viewBox="0 0 24 24" stroke-width="1.8" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">${icon[t]}</svg>${["圓形","月環","扇形","直條","分攤","死刑"][i]}</button>`).join("")}</div>`;
+export const palette=`<div class="arena-layer-palette">${Object.keys(icon).map((t,i)=>`<button type="button" data-quick="${t}" title="新增${["圓形","月環","扇形","直條","分攤","死刑"][i]}"><svg width="21" height="21" viewBox="0 0 24 24" stroke-width="1.8" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">${icon[t]}</svg>${["圓形","月環","扇形","直條","分攤","死刑"][i]}</button>`).join("")}</div>`;
 const names={move:"移動",angle:"旋轉",arc:"開角",size:"大小",inside:"內徑",width:"寬度",reach:"延伸",move0:"起步",move1:"到位",begin:"出現",strike15:"判定",until:"結束"};
 const origin=(o,st)=>o.a&&!o.linear?st.pos.get(o.a):[o.x||0,-(o.y||0)];
 const arrival=(o,s)=>o?.mode==="hit"&&o.a?s.motion?.[o.a]?.[1]??53:0;
@@ -88,8 +88,8 @@ function changeShape(o,d,x,y,shift){
 }
 export function studio(el,st,api){
  const step=st.sc.steps[st.i],area=el.querySelector(".xpv-edit"),svg=area.querySelector(".xpv-stage svg");
- const lanes=area.querySelector(".v22-time"),note=area.querySelector(".v22-note"),overlay=svg.querySelector(".v22-controls");
- const knobs=svg.querySelector(".v22-knobs");
+ const lanes=area.querySelector(".arena-timeline"),note=area.querySelector(".arena-editor-hint"),overlay=svg.querySelector(".arena-layer-controls");
+ const knobs=svg.querySelector(".arena-layer-handles");
  const selected=()=>step.layers[api.index()];
  let gesture=null,playhead=1,preview=false;
  const ms=v=>fmt(step.secs*v/100)+"s";
@@ -100,7 +100,7 @@ export function studio(el,st,api){
  };
  function render(){
    const o=selected(),r=st.who;
-   const lane=(title,keys,cls)=>`<div class="v22-lane ${cls}"><span>${safe(title)}</span><div data-rail="${cls}"><div class="v22-fill"></div>${keys.map(k=>`<button type="button" data-time="${k}" role="slider" aria-label="${names[k]}" aria-valuemin="0" aria-valuemax="100"></button>`).join("")}<i></i></div><output></output></div>`;
+   const lane=(title,keys,cls)=>`<div class="arena-timeline-track ${cls}"><span>${safe(title)}</span><div data-rail="${cls}"><div class="arena-timeline-fill"></div>${keys.map(k=>`<button type="button" data-time="${k}" role="slider" aria-label="${names[k]}" aria-valuemin="0" aria-valuemax="100"></button>`).join("")}<i></i></div><output></output></div>`;
    const timed=o&&!["foe","tag","line"].includes(o.type);
    lanes.innerHTML=(r?lane(r+" 動線",["move0","move1"],"motion"):"")+(o?lane(api.name(o),timed?["begin","strike15","until"]:["begin","until"],"effect"):"");
    updateBars();sync(playhead,preview);
@@ -129,19 +129,19 @@ export function studio(el,st,api){
      if(l.hide||!visible(l))continue;
      const g=geometry(l,st);if(!g)continue;
      const trans=`translate(${g.x} ${g.y}) rotate(${g.angle})`;
-     hit+=`<path transform="${trans}" data-body="${i}" d="${g.path}" fill-rule="evenodd" class="v22-body ${l.a&&!l.linear?"bound":""}"/>`;
+     hit+=`<path transform="${trans}" data-body="${i}" d="${g.path}" fill-rule="evenodd" class="arena-layer-hitbox ${l.a&&!l.linear?"bound":""}"/>`;
      if(idx!==i||st.guides===false)continue;
      const k=svg.viewBox.baseVal.width/Math.max(270,svg.getBoundingClientRect().width);
-     controls=`<g transform="${trans}"><path d="${g.path}" class="v22-outline"/>`;
+     controls=`<g transform="${trans}"><path d="${g.path}" class="arena-layer-outline"/>`;
      for(const h of g.handles){
        const vb=svg.viewBox.baseVal,cos=Math.cos(g.angle*rad),sin=Math.sin(g.angle*rad);
        // 圖形能越界，操作點仍留在可見範圍。
        const bx=clip(g.x+cos*h.x-sin*h.y,vb.x+12*k,vb.x+vb.width-12*k)-g.x;
        const by=clip(g.y+sin*h.x+cos*h.y,vb.y+12*k,vb.y+vb.height-12*k)-g.y;
        const hx=cos*bx+sin*by,hy=-sin*bx+cos*by;
-       if(h.key==="angle")controls+=`<path d="M${h.x-43} 0H${h.x}" class="v22-outline"/>`;
+       if(h.key==="angle")controls+=`<path d="M${h.x-43} 0H${h.x}" class="arena-layer-outline"/>`;
        const mark=h.key==="angle"?"↻":h.key==="move"?"✥":h.key==="arc"?"∠":"";
-       controls+=`<g data-handle="${h.key}" transform="translate(${hx} ${hy}) rotate(${-g.angle}) scale(${k})"><title>${names[h.key]}</title><circle r="13" fill="transparent"/><circle class="v22-pin" r="${mark?9:6}"/>${mark?`<text y="4.6" text-anchor="middle">${mark}</text>`:""}</g>`
+       controls+=`<g data-handle="${h.key}" transform="translate(${hx} ${hy}) rotate(${-g.angle}) scale(${k})"><title>${names[h.key]}</title><circle r="13" fill="transparent"/><circle class="arena-layer-handle" r="${mark?9:6}"/>${mark?`<text y="4.6" text-anchor="middle">${mark}</text>`:""}</g>`
      }
      controls+="</g>"
    }
@@ -211,7 +211,7 @@ export function studio(el,st,api){
  function showOriginal(o){
    if(!o){sync(playhead,preview);return}
    const g=geometry(o,st);if(!g)return;
-   knobs.innerHTML=`<path class="v22-original-outline" transform="translate(${g.x} ${g.y}) rotate(${g.angle})" d="${g.path}" fill-rule="evenodd"/>`;
+   knobs.innerHTML=`<path class="arena-source-outline" transform="translate(${g.x} ${g.y}) rotate(${g.angle})" d="${g.path}" fill-rule="evenodd"/>`;
    note.textContent="原圖 · "+api.name(o)+"　轉換後可拖曳"
  }
  return {render,sync,showOriginal}

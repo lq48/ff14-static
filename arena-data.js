@@ -64,7 +64,7 @@ function check(scene){
  }
  return scene;
 }
-// 儲存 V20 每步的角色終點、動線、時間窗與效果。自動移動軌跡由時間軸重建。
+// 儲存每步的角色終點、動線、時間窗與效果。自動移動軌跡由時間軸重建。
 function scenario(scene){
  const meta=scene.scenario;
  if(meta)return {label:String(meta.label||"").trim().slice(0,32),cue:String(meta.cue||"").trim().slice(0,140)};

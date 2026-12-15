@@ -5,13 +5,13 @@ import {lazyAction} from "./lazy-action.js?v=1";
 
 // 各模組平行載入，任一失敗均可由原按鈕重試（包含巢狀工具）。
 export const loadArenaEditor = lazyAction("站位編輯器", async retry => {
-  const [{createEditor}, {tools22}, studio, {routes}] = await Promise.all([
+  const [{createEditor}, {createEditorTools}, studio, {routes}] = await Promise.all([
     import("./arena-editor.js?v=1" + retry),
     import("./arena-tools.js?v=4" + retry),
     import("./arena-studio.js?v=1" + retry),
     import("./arena-routes.js?v=1" + retry)
   ]);
-  const tools = {tools22, routes, ...studio};
+  const tools = {createEditorTools, routes, ...studio};
   return player => createEditor(player, editorView, tools);
 });
 const NS = "http://www.w3.org/2000/svg";
@@ -56,7 +56,7 @@ export function stepLabel(sc, i) {
 }
 /* 視窗：把所有步驟裡的人、標記、王都框進來，四周留一點空間；整份圖用同一個框，換步驟時畫面不會跳 */
 /* 畫面：整個場地＋外圈刻度（大家想看完整的場地，不自動放大） */
-function margin21(sc){
+function arenaMargin(sc){
   const {w,h}=arenaInfo(sc);let spread=40;
   for(const s of sc.steps)for(const l of s.layers||[]){
     if(["foe","tag","line"].includes(l.type)||l.hide)continue;
@@ -68,7 +68,7 @@ function margin21(sc){
 const VB=new WeakMap();
 function viewBox(sc) {
   if (VB.has(sc)) return VB.get(sc);
-  const { w, h, circle, R } = arenaInfo(sc), m = margin21(sc), W = (circle ? R * 2 : w) + m * 2, H = (circle ? R * 2 : h) + m * 2;
+  const { w, h, circle, R } = arenaInfo(sc), m = arenaMargin(sc), W = (circle ? R * 2 : w) + m * 2, H = (circle ? R * 2 : h) + m * 2;
   const v = [-W / 2, -H / 2, W, H]; VB.set(sc, v); return v;
 }
 // 副本地板來源見 arena/README.md。
@@ -317,7 +317,7 @@ const editorView={NS,ME_RING,VB,viewBox,floorSVG,arenaInfo,num,isCap,captions,st
 
 export function mountArena(el, entries, opts = {}) {
   let editor;
-  css();el.dataset.engine='v20';
+  css();el.dataset.engine='arena';
   const st = { v: Math.min(opts.v || 0, entries.length - 1), i: opts.i || 0, mine: opts.mine !== false, sc: null, owners: null, gen: 0 };
   el.classList.add("xpv");
   el.innerHTML = '<div class="xpv-err">站位圖載入中…</div>';
@@ -343,13 +343,13 @@ export function mountArena(el, entries, opts = {}) {
     st.i=Math.max(0,Math.min(step,st.sc.steps.length-1));
     st.owners=arrowOwners(st.sc);
     st.ownedIds=new Set();
-    el.classList.remove("v24-asking");
+    el.classList.remove("arena-branch-asking");
     el.dataset.branch=String(st.branch);el.dataset.cases=String(st.book.length);
     build();
   }
   const practice={
     ask(){
-      stop();el.classList.add("v24-asking");
+      stop();el.classList.add("arena-branch-asking");
       branchReader(el,st,practice);
       el.querySelector("[data-answer]")?.focus({preventScroll:true});
     },
@@ -366,7 +366,7 @@ export function mountArena(el, entries, opts = {}) {
     const slots = new Set(); sc.steps.forEach(s => partyOf(s).forEach((o, k) => { if (!k.startsWith("#")) slots.add(k); }));
     const me = opts.me && slots.has(opts.me) ? opts.me : "";
     const un = unsupported(sc);
-    let h = '<div class="v24-reader"></div><div class="xpv-top">';
+    let h = '<div class="arena-branch-reader"></div><div class="xpv-top">';
     const lv = levels(entries);
     if (lv) {
       /* 兩層版本：標籤寫成「火・AC」→ 先選火／雷，再選安全區 */
@@ -392,7 +392,7 @@ export function mountArena(el, entries, opts = {}) {
   }
   const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const place = (g, p) => g.setAttribute("transform", `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);
-  // V20 共用步驟時鐘。播放、拖時間與暫停都取同一個位置，任意步驟可直接重播。
+  // 共用步驟播放時鐘。播放、拖時間與暫停都取同一個位置，任意步驟可直接重播。
   let running=false, frameId=0, q=1, speed=1, paint=()=>{}, lastStamp=0, activeKey="";
   function tickAt(value){
     q=Math.max(0,Math.min(1,value)); paint(q);
@@ -470,7 +470,7 @@ export function mountArena(el, entries, opts = {}) {
       const vb=viewBox(sc).map(v=>v.toFixed(1)).join(" ");
       if(svg.getAttribute("viewBox")!==vb){
         svg.setAttribute("viewBox",vb);
-        svg.querySelector(".v21-plane")?.remove();
+        svg.querySelector(".arena-plane")?.remove();
       }
     }
     const lay = svg.querySelector(".lay"), nl = document.createElementNS(NS, "g");
@@ -514,8 +514,8 @@ export function mountArena(el, entries, opts = {}) {
   const go = i => { if (st.quiz?.asking||!st.sc) return; i = Math.max(0, Math.min(st.sc.steps.length - 1, i)); if (i === st.i) return; if (opts.edit) { st.i = i; st.armDel = false; editor.build(); return; } st.i = i; opts.onStep && opts.onStep(i); draw(false); };
   function onClick(e) {
     const b = e.target.closest("button,input"); if (!b || !el.contains(b)) return;
-    if(st.quiz?.asking||b.closest(".v24-reader,.v24-editor"))return;
-    if(b.closest(".a-tools,.v22-time,.v23-panel,[data-route-mode]"))return;
+    if(st.quiz?.asking||b.closest(".arena-branch-reader,.arena-branch-editor"))return;
+    if(b.closest(".a-tools,.arena-timeline,.arena-route-panel,[data-route-mode]"))return;
     if(b.hasAttribute("data-guides")){
       st.guides=st.guides===false;b.setAttribute("aria-pressed",String(st.guides));editor?.sync(q,running);return;
     }
@@ -532,7 +532,7 @@ export function mountArena(el, entries, opts = {}) {
     else if (b.hasAttribute("data-xmk")) { try { localStorage.setItem("xpMarks", b.checked ? "1" : "0"); } catch (_) {} el.classList.toggle("nomk", !b.checked); }
     else if (b.hasAttribute("data-xme")) { st.mine = b.checked; opts.onMine && opts.onMine(st.mine); const at=q;draw(true);tickAt(at); }
   }
-  function onKey(e) { if (st.quiz?.asking||e.target.closest("input,textarea,select,.v24-reader,.v24-editor")) return; if(e.target.closest(".v22-time,.v23-panel"))return; if (editor?.editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
+  function onKey(e) { if (st.quiz?.asking||e.target.closest("input,textarea,select,.arena-branch-reader,.arena-branch-editor")) return; if(e.target.closest(".arena-timeline,.arena-route-panel"))return; if (editor?.editKey(e)) return; if (e.key === "ArrowRight") { stop(); go(st.i + 1); e.preventDefault(); } else if (e.key === "ArrowLeft") { stop(); go(st.i - 1); e.preventDefault(); } }
   let sx = null;
   const td = e => { sx=opts.edit||e.target.closest("input,button,select")?null:e.touches[0].clientX; }, te = e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) { stop(); go(st.i + (dx < 0 ? 1 : -1)); } };
   el.addEventListener("click", onClick); el.addEventListener("keydown", onKey);
@@ -554,7 +554,7 @@ export async function arenaThumb(url, opts = {}) {
   const svg=box.firstChild;
   if(st.layers.length||sceneLayers(st,[]).length){
     clockFrame(svg,vb,st,new Map(),XY,sceneLayers(st,[]),()=>{})(1);
-    const plane=svg.querySelector(".v21-plane");
+    const plane=svg.querySelector(".arena-plane");
     const img=document.createElementNS(NS,"image");for(const k of ["x","y","width","height"])img.setAttribute(k,plane.getAttribute(k));
     img.setAttribute("href",plane.firstChild.toDataURL("image/webp",.84));plane.replaceWith(img);
   }

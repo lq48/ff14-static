@@ -1,4 +1,4 @@
-// P2 三補練習。機制時鐘以戰鬥秒數為準，走位及命中沿用 V20 clockFrame。
+// P2 三補練習。機制時鐘以戰鬥秒數為準，走位與命中由共用的播放時鐘 clockFrame 驅動。
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";

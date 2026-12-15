@@ -39,7 +39,7 @@ async def m():
     total=await orig.count()
     idx=next(i for i,t in enumerate(await orig.all_inner_texts()) if "圓形" in t)
     await ed.locator("[data-original]").select_option(str(idx))
-    ok(await ed.locator(".v22-original-outline").count()==1,"選取原圖範圍會在圖上標示")
+    ok(await ed.locator(".arena-source-outline").count()==1,"選取原圖範圍會在圖上標示")
     await ed.locator("[data-tool=convert]").click()
     ok(await orig.count()==total-1 and await ed.locator("[data-handle=size]").count()==1,"僅轉換指定圖形並顯示操作點")
     await ed.locator("[data-xe=undo]").click()

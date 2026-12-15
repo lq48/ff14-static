@@ -19,7 +19,9 @@ async def main():
       async def name(a,c):
         await ed.locator('[data-case-field=label]').fill(a)
         await ed.locator('[data-case-field=cue]').fill(c)
-      await ed.locator(".v24-editor summary").click()
+      await ed.locator(".arena-branch-editor summary").click()
+      badge=await p.locator("#modal h2").first.evaluate("el=>getComputedStyle(el,'::after').content")
+      ok(badge in ("none","normal",'""'),"減傷軸的調整站位標題不顯示開發版本徽章")
       await name("靠近","月")
       await ed.locator("[data-quick=stack]").click()
       await act("clone").click()
@@ -50,10 +52,10 @@ async def main():
       for i in range(2):
         await p.click("#dr [data-case=random]")
         ok(not await p.locator("#dr .xpv-stage").first.is_visible(),"出題隱藏圖")
-        q=await p.inner_text("#dr .v24-question p")
+        q=await p.inner_text("#dr .arena-branch-question p")
         ans="靠近" if (q=="月")==(i==0) else "遠離"
         await p.click('#dr [data-answer="'+ans+'"]')
-        ok("1 / "+str(i+1) in await p.inner_text("#dr .v24-result"),"答對及錯誤計分")
+        ok("1 / "+str(i+1) in await p.inner_text("#dr .arena-branch-result"),"答對及錯誤計分")
       ok(await p.evaluate("window.__writes.length")==n,"答題不回寫")
       await p.set_viewport_size(dict(width=1440,height=920))
       await p.click("#dr [data-case=close]")

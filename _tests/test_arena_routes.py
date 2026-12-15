@@ -1,4 +1,4 @@
-"""V23 路線編輯。拖曳、預覽時間、復原和文章存檔的整合測試。"""
+"""動線編輯。拖曳、預覽時間、復原和文章存檔的整合測試。"""
 from lib import *
 import math
 
@@ -41,8 +41,8 @@ async def main():
       ok(math.dist(await knot(1),(-140,-185))<3,"可移動轉折點")
       await drag((25,-55),(130,-165))
       ok(await count()==4 and math.dist(await knot(2),(130,-165))<4,"拖曳線段插入中間節點")
-      ok(await ed.locator(".v23-stroke").evaluate("e=>getComputedStyle(e).fill==='none'"),"動線不遮蔽場地")
-      await p.screenshot(path=OUT+"/v23-route.png")
+      ok(await ed.locator(".arena-route-stroke").evaluate("e=>getComputedStyle(e).fill==='none'"),"動線不遮蔽場地")
+      await p.screenshot(path=OUT+"/arena-route.png")
       for i in range(4):
         await node(i).click()
         ok(math.dist(await pos(),await knot(i))<.35,"動畫經過節點 "+str(i))
@@ -77,7 +77,7 @@ async def main():
       ok(not await pin(1).is_visible(),"試播時收起操作點")
       await ed.locator('button[data-xp]').click()
       await p.set_viewport_size(dict(width=390,height=844))
-      await p.screenshot(path=OUT+"/v23-mobile.png")
+      await p.screenshot(path=OUT+"/arena-route-mobile.png")
       ok(await ed.evaluate("el=>el.scrollWidth<=el.clientWidth+1"),"手機寬度無溢位")
       await p.set_viewport_size(dict(width=1440,height=920))
       await mode.click()
@@ -91,7 +91,7 @@ async def main():
         return (await m.decodeArena(g.data.blocks.find(b=>b.t==="xp").xs[0].url)).steps
       }""")
       ok(len(steps)==2 and steps[0]["start"]["MT"]==[0,109] and set(steps[0]["paths"])=={"MT","D4"} and "MT" not in steps[1].get("start",{}) and len(steps[1]["paths"]["MT"])==1,"儲存後保留跨步銜接與兩人路線")
-      ok(await p.locator(".v23-path").count()==0,"攻略讀者端無編輯工具")
+      ok(await p.locator(".arena-route-handles").count()==0,"攻略讀者端無編輯工具")
     finally:
       ok(not errs,"沒有 JS 錯誤 "+str(errs[:3]))
       await b.close()
