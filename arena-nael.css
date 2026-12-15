@@ -43,6 +43,9 @@ body:has(dialog.na-app[open]){overflow:hidden}
 .na-app .na-seek{min-width:30px;flex:1;appearance:none;height:26px;background:linear-gradient(to right,var(--pine) var(--done),#d8cebd var(--done)) center/100% 5px no-repeat;padding:0;border:none}
 .na-seek::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:var(--pine);box-shadow:0 0 0 2px var(--paper)}
 .na-control select{font-size:13px;padding:5px}
+.na-keys{margin-top:6px;font-size:12px;color:#7a7266;text-align:center}
+.na-keys kbd{display:inline-block;min-width:1.6em;padding:0 5px;margin:0 1px;border:1px solid #d4cbbd;border-bottom-width:2px;border-radius:5px;background:#fffaf1;font:600 11px/1.6 inherit;text-align:center}
+@media (hover:none),(max-width:740px){.na-keys{display:none}}
 .na-call{justify-content:space-between;align-items:flex-start;background:#e5e9db;border:1px solid #d4dac7;padding:12px 7px;border-radius:14px;gap:7px;min-height:86px}
 .na-call b{font-size:17px;line-height:1.4;display:block}
 .na-call p{margin:4px 0 0;font-size:14px;line-height:1.5;color:#49594b}
@@ -101,6 +104,7 @@ body:has(dialog.na-app[open]){overflow:hidden}
  .na-ph{justify-content:start;margin:0}.na-rows{grid-column:1/-1;grid-row:2}
  .na-toggle{margin:0;gap:9px;font-size:12px}.na-row button{min-height:35px}
  .na-control{padding:7px 0;gap:7px}.na-control .na-play,.na-control .na-reset{width:34px;height:35px}
+ .na-control{flex-wrap:wrap}.na-control .na-mode{margin-left:auto}.na-app .na-control .na-seek{order:9;flex-basis:100%}
  .na-call{min-height:82px;padding:9px 4px;gap:2px}.na-call b{font-size:15px}.na-call p{font-size:13px}
  .na-foot{flex-wrap:wrap;font-size:10px;gap:5px}.na-wrap .na-sort{font-size:11px;padding:4px}
 }

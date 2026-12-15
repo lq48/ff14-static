@@ -213,7 +213,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=3">
-<link rel="stylesheet" href="./arena-nael.css?v=2">
+<link rel="stylesheet" href="./arena-nael.css?v=4">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
@@ -400,7 +400,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=4" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=5" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
@@ -411,11 +411,14 @@ const drills = new Map([
   }]
 ]);
 const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
+/* 播放模式：不指定時沿用讀者自己上次的選擇；step＝每個機制提醒時暫停 */
+const playModes = new Map([["", "依讀者設定"], ["step","逐步（每個機制暫停）"], ["continuous","連續播放"]]);
 
 function drillError(b) {
   if (typeof b.src !== "string" || !/^[a-z0-9-]{1,64}$/.test(b.src)) return "請重新選擇演練";
   if (b.start !== undefined && !Number.isFinite(b.start)) return "開始時間請填秒數或分:秒，例如 00:52";
   if (b.scenario !== undefined && !scenarios.has(b.scenario)) return "請重新選擇演練情境";
+  if (b.mode !== undefined && (b.mode === "" || !playModes.has(b.mode))) return "請重新選擇播放模式";
   return "";
 }
 function validateDrills(blocks) {
@@ -493,7 +496,7 @@ async function playDrill(button) {
     const player = await entry.load();
     const session = await player.load(isCustom(b) ? {data: checkedDrills.get(button)} : {});
     if (button.isConnected && canView() && curGuide()?.id === g.id) {
-      await player.open({session, time:b.start, scenario:b.scenario, autoplay:true});
+      await player.open({session, time:b.start, scenario:b.scenario, mode:b.mode, autoplay:true});
     }
   } catch {
     status.textContent = "演練載入失敗，請再試一次";
@@ -525,7 +528,7 @@ async function editDrill(button) {
   if (!tools || !writable()) return;
   const preview = async data => {
     const player = await entry.load();
-    if (writable()) await player.open({data, time:b.start, scenario:b.scenario});
+    if (writable()) await player.open({data, time:b.start, scenario:b.scenario, mode:b.mode});
   };
   if (button.dataset.action === "import") {
     tools.importDialog(entry.name, raw => inspectDrill(raw, false), preview, apply);
@@ -551,6 +554,7 @@ function cleanBlocks(bs) {
       if (isCustom(b)) block.data = b.data;
       if (b.start !== undefined) block.start = b.start;
       if (b.scenario !== undefined) block.scenario = b.scenario;
+      if (b.mode) block.mode = b.mode;
       if (cap) block.cap = cap;
       return block;
     }
@@ -961,6 +965,9 @@ function drillFields(b) {
       ${scenarios.has(scenario) ? "" : option("", "請重新選擇", true)}
       ${[...scenarios].map(([key, text]) => option(key, text, key === scenario)).join("")}
     </select></label>
+    <label>播放模式<select ${attrs("mode")}>
+      ${[...playModes].map(([key, text]) => option(key, text, key === (b.mode || ""))).join("")}
+    </select></label>
     <label>說明<input ${attrs("cap")} value="${esc(b.cap)}" maxlength="${LIM.cap}" placeholder="可不填"></label>
   </div>${canEdit(curGuide()) ? `<div class="row drill-actions">
     <strong>${isCustom(b) ? "自訂資料" : "範本"}</strong>
@@ -1245,6 +1252,7 @@ function onInput(e) {
     else if (t.dataset.bf === "sub") { if (t.checked) b.sub = true; else delete b.sub; }
     else if (t.dataset.bf === "side") { if (t.checked) b.side = true; else { delete b.side; delete b.n; } }
     else if (t.dataset.bf === "n") { const n = Math.floor(+t.value); if (n >= 1 && n <= 40) b.n = n; else delete b.n; }
+    else if (b.t === "drill" && t.dataset.bf === "mode" && !t.value) delete b.mode;
     else b[t.dataset.bf] = t.value;
     touch();
     if (b.t === "h") { const tc = document.querySelector('.toc a.sub[href="#b-' + CSS.escape(b.id) + '"]'); if (tc) tc.textContent = b.text; }

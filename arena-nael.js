@@ -243,9 +243,11 @@ function layout(close,session){
      <button class="na-reset" title="從頭開始" aria-label="從頭開始">↺</button>
      <output class="na-time"></output>
      <input class="na-seek" type="range" min="${start}" max="${end}" step=".01" value="${start}" aria-label="戰鬥時間">
+     <select class="na-mode" aria-label="播放模式" title="逐步：每個機制提醒出現時自動暫停"><option value="continuous">連續</option><option value="step">逐步</option></select>
      <select class="na-speed" aria-label="播放速度">${[.25,.5,.75,1,1.5,2].map(x=>`<option value="${x}" ${x===1?"selected":""}>${x}×</option>`).join("")}</select>
     </div>
     <div class="na-call"><button aria-label="上一判定" class="na-prev">‹</button><div><b></b><p></p></div><button aria-label="下一判定" class="na-next">›</button></div>
+    <div class="na-keys" aria-hidden="true"><kbd>Space</kbd> 播放／暫停　<kbd>←</kbd><kbd>→</kbd> 上／下一個機制　<kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 微調 0.5 秒</div>
    </div>
    <div class="na-side">
     <div class="na-panel">
@@ -267,6 +269,10 @@ function layout(close,session){
 export function mountNael(root,options={},session=defaultScene){
  const {start,end,roles,iceOrder,waymarks}=session;
  const {time=start,close=null,scenario="random"}=options;
+ // 播放模式：區塊指定優先，否則沿用這台裝置上次的選擇。逐步模式在每段機制提醒出現時暫停。
+ let stepMode=false;
+ try{stepMode=localStorage.getItem("nael-play-mode")==="step"}catch{}
+ if(options.mode==="step"||options.mode==="continuous")stepMode=options.mode==="step";
  const drawTargets=(random,mode,rolls)=>targeting(random,mode,rolls,session);
  root.classList.add("na-app");
  root.innerHTML=layout(!!close,session);
@@ -354,7 +360,11 @@ export function mountNael(root,options={},session=defaultScene){
  }
  function frame(now){
    if(!playing||!root.isConnected||document.hidden){pause();return}
-   seek(t+Math.max(0,now-stamp)*speed/1000);stamp=now;
+   const next=t+Math.max(0,now-stamp)*speed/1000;stamp=now;
+   // 逐步模式：跨過下一段機制提醒的時間點時，停在那一刻。
+   const stop=stepMode?chapter.find(row=>row[0]>t&&row[0]<=next):null;
+   if(stop){seek(stop[0]);pause();return}
+   seek(next);
    if(t>=end)pause();else raf=requestAnimationFrame(frame)
  }
  function toggle(){
@@ -382,9 +392,19 @@ export function mountNael(root,options={},session=defaultScene){
  play.onclick=toggle;
  $(".na-reset").onclick=()=>jump(start);
  range.oninput=()=>jump(+range.value);
- $(".na-prev").onclick=()=>jump(chapter[Math.max(0,active-1)][0]);
- $(".na-next").onclick=()=>jump(chapter[Math.min(chapter.length-1,active+1)][0]);
+ $(".na-prev").onclick=()=>stepTo(-1);
+ $(".na-next").onclick=()=>stepTo(1);
  $(".na-speed").onchange=e=>{speed=+e.target.value};
+ const modeMenu=$(".na-mode");modeMenu.value=stepMode?"step":"continuous";
+ modeMenu.onchange=()=>{
+   stepMode=modeMenu.value==="step";
+   try{localStorage.setItem("nael-play-mode",modeMenu.value)}catch{}
+ };
+ // 往前時，若已播過目前這段的開頭，先回到這段開頭；再按一次才到上一段。
+ const stepTo=dir=>{
+   if(dir<0&&active>=0&&t>chapter[active][0]+.25)return jump(chapter[active][0]);
+   jump(chapter[Math.min(chapter.length-1,Math.max(0,active+dir))][0])
+ };
  $(".na-mini").onclick=e=>{
    const btn=e.currentTarget,visible=btn.getAttribute("aria-expanded")!=="true";
    btn.setAttribute("aria-expanded",String(visible));
@@ -416,13 +436,18 @@ export function mountNael(root,options={},session=defaultScene){
      party();badges()
    }
  };
+ // 快捷鍵：Space 播放／暫停；←→ 上一個／下一個機制；Shift+←→ 微調 0.5 秒。
+ // 焦點在按鈕上也有效（Space 不觸發按鈕本身）；輸入框、選單、時間拖曳條保留原生操作。
  root.onkeydown=e=>{
-   if(e.target.closest("select,input,button"))return;
-   if(e.key===" "){e.preventDefault();toggle()}
-   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();jump(t+(e.key==="ArrowLeft"?-.5:.5))}
+   if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest("select,input,textarea"))return;
+   if(e.key===" "){e.preventDefault();toggle();return}
+   if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+   e.preventDefault();
+   const dir=e.key==="ArrowLeft"?-1:1;
+   if(e.shiftKey)jump(t+dir*.5);else stepTo(dir)
  };
  party();prepare();
- return {pause,play(){if(!playing&&t<end)toggle()}}
+ return {pause,play(){if(!playing&&t<end)toggle()},get stepMode(){return stepMode}}
 }
 export async function openNael(opts={}){
  if(document.querySelector("dialog.na-app"))return;
