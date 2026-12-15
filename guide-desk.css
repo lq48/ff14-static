@@ -190,3 +190,29 @@
 #main .g-nael{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--surface2);padding:13px 16px;color:var(--accent);font:inherit;cursor:pointer;margin:10px 0 18px}
 #main .g-nael span{font-size:13px}
 #main .g-nael:hover{border-color:currentColor}
+
+/* 動態演練：匯入資料與確認摘要 */
+.drill-import header small{color:var(--gold);font-weight:700}
+.drill-import h2{margin-top:4px;font:900 24px/1.4 "Noto Serif TC",serif}
+.drill-cols{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:18px}
+.drill-cols>section{min-width:0}
+.drill-source{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:700}
+.drill-import textarea.f{display:block;height:clamp(210px,40vh,410px);font:13px/1.6 ui-monospace,monospace;white-space:pre;resize:vertical}
+.drill-summary{padding:18px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--accent) 4%,var(--surface));overflow-wrap:anywhere}
+.drill-state{font-size:17px;font-weight:800;color:var(--accent)}
+.drill-state[data-state]::before{display:inline-block;content:"";width:9px;height:9px;border-radius:50%;background:currentColor;margin:0 9px 2px 0}
+.drill-state[data-state=error],.drill-summary ol{color:var(--danger)}
+.drill-summary ol{max-height:33vh;overflow:auto;padding-left:24px}
+.drill-summary li{padding:5px 0}
+.drill-summary dl{display:grid;grid-template-columns:auto 1fr;align-items:baseline;font-variant-numeric:tabular-nums}
+.drill-summary dt,.drill-summary dd{border-bottom:1px solid var(--line);padding:12px 0}
+.drill-summary dd{margin:0;text-align:right;font-weight:750}
+.drill-summary p{color:var(--muted);line-height:1.7;margin-bottom:0}
+.drill-import footer{margin-top:18px}
+@media(max-width:740px){
+  .drill-cols{grid-template-columns:minmax(0,1fr);gap:12px}
+  .drill-import textarea.f{height:23dvh}
+  .drill-import footer span{flex-basis:100%}
+  .drill-summary{padding:12px}
+  .drill-summary dt,.drill-summary dd{padding:6px 0}
+}

@@ -40,8 +40,8 @@
   "sha": "9cea683372e85211"
  },
  "guide-desk.css": {
-  "v": 2,
-  "sha": "b0520284756fc6f5"
+  "v": 3,
+  "sha": "d41f2d79828ae8cc"
  },
  "guide-desk.js": {
   "v": 4,
@@ -88,8 +88,8 @@
   "sha": "d47253ddd2ab36ab"
  },
  "arena-nael.js": {
-  "v": 3,
-  "sha": "3299434db03e1253"
+  "v": 4,
+  "sha": "07894e887ae52b55"
  },
  "nael-icons.js": {
   "v": 1,
@@ -108,7 +108,11 @@
   "sha": "84b0f22da9f654fa"
  },
  "arena-drill.js": {
+  "v": 2,
+  "sha": "336bd4e21bc9f444"
+ },
+ "guide-drill-editor.js": {
   "v": 1,
-  "sha": "d37e33771a9a73d9"
+  "sha": "bee527798ad9b952"
  }
 }
