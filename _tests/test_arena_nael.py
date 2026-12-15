@@ -26,7 +26,7 @@ async def main():
    ok(await p.locator('.g-mast').evaluate('e=>getComputedStyle(e,"::before").content')=='none',"目錄只留漸層")
    ok(await p.locator('.na-row').count()==8,"八人直排")
    ok(await p.evaluate("""async()=>{
-    const {targeting,conditions,loadDrill}=await import("./arena-nael.js?v=3");
+    const {targeting,conditions,loadDrill}=await import("./arena-nael.js?v=5");
     await loadDrill();
     for(let i=0;i<150;i++){
       const s=targeting(true);
