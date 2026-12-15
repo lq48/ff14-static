@@ -14,6 +14,7 @@ const source = readFileSync("arena-nael.js", "utf8")
 const legacy = await import("data:text/javascript;base64," +
   Buffer.from(source + "\nexport {commentary, waymarks, boss};").toString("base64"));
 const raw = readFileSync("data/drills/ucob-p2-nael1.json", "utf8");
+await legacy.loadDrill?.("data:application/json;charset=utf-8," + encodeURIComponent(raw));
 const data = JSON.parse(raw);
 const compact = JSON.stringify(data);
 assert.deepStrictEqual(validateDrill(data), []);

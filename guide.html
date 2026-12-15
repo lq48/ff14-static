@@ -489,7 +489,7 @@ function render() {
         const both=run.dataset.scenario==="both";
         delete run.dataset.scenario;
         try{
-          const {openNael}=await import("./arena-nael.js?v=2");
+          const {openNael}=await import("./arena-nael.js?v=3");
           if(!editing && curGuide()?.id===g.id && canView() && canEdit(g))openNael({time:second||both?52:30,scenario:both?"both":"random"});
         }catch(err){console.warn(err);toast("無法載入演練，請重新整理後再試")}
         finally{run.disabled=false}
