@@ -304,6 +304,12 @@ function available(lines, ids) {
   });
 }
 
+// 校對與播放共用相同的分支選擇，保留原始模板的參照。
+export function textSource(row, ids, stack) {
+  return row.variants?.find(v => matches(v, ids, stack) && available(v.lines, ids))
+    ?? (available(row.lines, ids) ? row : null);
+}
+
 export function resolveDrill(data, {ids, stack}) {
   const anchors = anchorsOf(data);
   const frames = new Map();
@@ -333,9 +339,9 @@ export function resolveDrill(data, {ids, stack}) {
   }
   const text = [];
   for (const row of data.text) {
-    const variant = row.variants?.find(v => matches(v, ids, stack) && available(v.lines, ids));
-    if (!variant && !available(row.lines, ids)) continue;
-    const lines = (variant ?? row).lines.map(line => line.replace(/\{([^{}]+)\}/g, (_, id) => ids[id]));
+    const source = textSource(row, ids, stack);
+    if (!source) continue;
+    const lines = source.lines.map(line => line.replace(/\{([^{}]+)\}/g, (_, id) => ids[id]));
     text.push([row.time, ...lines]);
   }
   return {moves, effects, text};

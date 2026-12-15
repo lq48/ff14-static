@@ -2,7 +2,7 @@
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt} from "./arena-drill.js?v=2";
+import {validateDrill,drawAssignment,resolveDrill,statusAt} from "./arena-drill.js?v=3";
 
 const icons={雷:215597,冰:215596,死宣:215503,火:215595};
 const src=id=>statusArt[id];
@@ -383,6 +383,22 @@ export function mountNael(root,options={},session=defaultScene){
    expandButton.setAttribute("aria-pressed",String(expanded));
    seek(t)
  }
+ // 校對只繪製指定影格，不安裝播放、跳段或快捷鍵事件。
+ if(options.calibrate){
+   party();
+   return options.calibrate(root,session,{
+     drawTargets, close,
+     paint(data,index,targets,isStack,expand){
+       s=targets;
+       t=data.moves[index].time;
+       const model=resolveDrill(data,{ids:s.ids,stack:isStack});
+       const xy=renderClock(svg,model,session)(t);
+       const shown=displayGroup(xy,expand,"");
+       highlights(svg,s,t,shown,waymarks);
+       badges()
+     }
+   })
+ }
  expandButton.onclick=toggleGroup;
  const pack=$(".na-pack");
  pack.onclick=()=>{toggleGroup();expandButton.focus({preventScroll:true})};
@@ -456,7 +472,7 @@ export async function openNael(opts={}){
  el.setAttribute("aria-label","奈爾台詞一至二火連續演練");
  document.body.append(el);
  let player;
- el.onclose=()=>{player?.pause();el.remove()};
+ el.onclose=()=>{player?.pause?.();el.remove()};
  try{
    const session=opts.session??await loadDrill(opts);
    player=mountNael(el,{...opts,close:()=>el.close()},session)
@@ -467,6 +483,6 @@ export async function openNael(opts={}){
    el.querySelector(".na-exit").onclick=()=>el.close()
  }
  el.showModal();
- el.querySelector(player?".na-play":".na-exit").focus({preventScroll:true});
+ el.querySelector(player?.focusTarget??(player?".na-play":".na-exit")).focus({preventScroll:true});
  if(opts.autoplay)player?.play()
 }
