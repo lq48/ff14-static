@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from lib import REPO, async_playwright, browser
-from test_nael_visual import URL, guide
+from manual_nael_visual import URL, guide
 
 DRILL = "data/drills/ucob-p2-nael1.json"
 RAW = (Path(REPO) / DRILL).read_text(encoding="utf-8")

@@ -1,3 +1,4 @@
+# 改版驗收用，手動執行，不列入 CI。執行方式為 python _tests/manual_nael_visual.py
 """固定點名的完整演練視窗。預設在同一個 Chromium 內依序執行凍結版與正式版。"""
 import argparse
 import asyncio
