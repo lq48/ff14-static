@@ -40,18 +40,18 @@ function swap(sc,a,b){
  }
 }
 function branchEditor(el,st,{select,snap}){
- const panel=el.querySelector(".v24-editor"),{book,branch:i,sc}=st;
+ const panel=el.querySelector(".arena-branch-editor"),{book,branch:i,sc}=st;
  const roles=[...new Set(sc.steps.flatMap(s=>s.objects.filter(o=>o.type==="party").map(o=>slotOf(o.name)).filter(Boolean)))];
  const roleOpts=roles.map(x=>`<option>${x}</option>`).join("");
- panel.innerHTML=`<div class="v24-switch"><select data-case-select aria-label="編輯分支">${book.map((s,j)=>`<option value="${j}" ${i===j?"selected":""}>${j+1} · ${esc(name(s,j))}</option>`).join("")}</select>
+ panel.innerHTML=`<div class="arena-branch-switch"><select data-case-select aria-label="編輯分支">${book.map((s,j)=>`<option value="${j}" ${i===j?"selected":""}>${j+1} · ${esc(name(s,j))}</option>`).join("")}</select>
    ${button("clone","＋ 複製分支",book.length>=32?"disabled":"")}</div>
    <details ${st.caseOpen?"open":""}><summary>情境與出題 <small>${book.length} 個分支</small></summary>
     <label>分支名稱（作答選項）<input data-case-field="label" maxlength="32" value="${esc(sc.scenario?.label)}" placeholder="例如 分攤後靠近"></label>
     <label>出題線索<input data-case-field="cue" maxlength="140" value="${esc(cue(sc))}" placeholder="例如 台詞或點名條件"></label>
     <small data-ready></small>
-    ${roles.length>1?`<div class="v24-swap"><select data-left aria-label="交換隊員一">${roleOpts}</select><span>⇄</span><select data-right aria-label="交換隊員二">${roleOpts}</select>${button("swap","互換走位")}</div>
+    ${roles.length>1?`<div class="arena-branch-swap"><select data-left aria-label="交換隊員一">${roleOpts}</select><span>⇄</span><select data-right aria-label="交換隊員二">${roleOpts}</select>${button("swap","互換走位")}</div>
     <small>只交換這個分支內所有步驟的站位、動線、目標和狀態。請另行核對文字、頭標內容與攻略註記。</small>`:""}
-    <div class="v24-end">${button("test","試抽一題")}${book.length>1?button("delete","刪除分支"):""}</div><div data-demo></div>
+    <div class="arena-branch-actions">${button("test","試抽一題")}${book.length>1?button("delete","刪除分支"):""}</div><div data-demo></div>
    </details>`;
  const one=s=>panel.querySelector(s);
  const details=one("details");
@@ -131,14 +131,14 @@ export function createEditor(player, view, tools) {
     st.adjusting=false;
     VB.delete(st.sc);
     const sc = st.sc, vb = viewBox(sc), n = sc.steps.length, caps = captions(sc, sc.steps[st.i]);
-    let h = '<div class="xpv-edit"><div class="v22-work"><div class="v22-bar"><b>STEP　' + String(st.i+1).padStart(2,"0")+' / '+String(n).padStart(2,"0")+'</b><span class="v22-note"></span><button type="button" data-route-mode aria-pressed="false"><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M5 15h9a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h7"/><circle cx="3" cy="15" r="2"/><circle cx="15" cy="3" r="2"/></svg><span>畫動線</span></button><button type="button" data-guides aria-pressed="'+(st.guides!==false)+'">操作點</button></div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" tabindex="0" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="v22-controls"></g><g class="v23-ink"></g><g class="pty"></g><g class="atts"></g><g class="v22-knobs"></g><g class="v23-path"></g></svg></div>';
-    h+=timeline(true)+'<div class="v22-time"></div>';
+    let h = '<div class="xpv-edit"><div class="arena-editor-workspace"><div class="arena-editor-toolbar"><b>STEP　' + String(st.i+1).padStart(2,"0")+' / '+String(n).padStart(2,"0")+'</b><span class="arena-editor-hint"></span><button type="button" data-route-mode aria-pressed="false"><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M5 15h9a3 3 0 0 0 0-6H6a3 3 0 0 1 0-6h7"/><circle cx="3" cy="15" r="2"/><circle cx="15" cy="3" r="2"/></svg><span>畫動線</span></button><button type="button" data-guides aria-pressed="'+(st.guides!==false)+'">操作點</button></div><div class="xpv-stage"><svg xmlns="' + NS + '" viewBox="' + vb.map(v => v.toFixed(1)).join(" ") + '" tabindex="0" role="application" aria-label="站位圖編輯：拖曳隊員或場地標記"><g class="flr">' + floorSVG(sc) + '</g><g class="lay"></g><g class="trls"></g><g class="arena-layer-controls"></g><g class="arena-route-lines"></g><g class="pty"></g><g class="atts"></g><g class="arena-layer-handles"></g><g class="arena-route-handles"></g></svg></div>';
+    h+=timeline(true)+'<div class="arena-timeline"></div>';
     if(n>1)h += '<div class="xpv-nav"><div class="xpv-steps">' + sc.steps.map((s, k) => '<button type="button" data-xi="' + k + '" aria-label="' + esc("第 " + (k + 1) + " 步" + (/^\d/.test(stepLabel(sc, k)) ? "（" + stepLabel(sc, k) + "）" : "")) + '">' + stepHTML(sc, k) + '</button>').join("") + '</div></div>';
     h += '</div><div class="xpv-side"><p class="hint"><b>' + esc(entries[st.v].label || "站位圖") + '・第 ' + (st.i + 1) + ' 步</b><br>拖曳角色調整終點，按住 Shift 取消對齊。旋轉時按住 Shift 可對齊 15°。</p>';
     h += '<label>這一步的標題<input data-xcap="0" maxlength="60" value="' + esc(caps[0] || "") + '" placeholder="例：0:17 第 2 下"></label>';
     h += '<label>補充說明<input data-xcap="1" maxlength="60" value="' + esc(caps[1] || "") + '"></label>';
     h += '<div class="row"><button type="button" data-xe="undo"' + (st.undo.length ? "" : " disabled") + '>復原</button><button type="button" data-xe="add">複製成新的一步</button><button type="button" data-xe="del"' + (n > 1 ? "" : " disabled") + '>' + (st.armDel ? "再按一次刪除" : "刪除這一步") + '</button></div>';
-    h+='<section class="v24-editor"></section><section class="v23-panel"></section><section class="a-tools"></section>';
+    h+='<section class="arena-branch-editor"></section><section class="arena-route-panel"></section><section class="a-tools"></section>';
     h += '<div class="row"><button type="button" data-xe="cancel">取消</button><button type="button" class="pri" data-xe="save"' + (st.saving ? " disabled" : "") + '>' + (st.saving ? "儲存中…" : "儲存") + '</button></div></div></div>';
     el.innerHTML = h; el.classList.remove("nomk"); st.tok = new Map(); st.pos = new Map(); st.me = "";
     resetClock();
@@ -162,7 +162,7 @@ export function createEditor(player, view, tools) {
       const from=spread(prev,st.i>1?partyOf(sc.steps[st.i-2]):null).get(k);
       return {to,from:from||to,linked:!!from};
     };
-    studio=tools.tools22(el,st,[...partyOf(step).keys()].filter(k=>!k.startsWith("#")),{snap,redraw,original,ends,moveParty,constrain,pause:stop,seek:tickAt,point:svgPt,now},tools);
+    studio=tools.createEditorTools(el,st,[...partyOf(step).keys()].filter(k=>!k.startsWith("#")),{snap,redraw,original,ends,moveParty,constrain,pause:stop,seek:tickAt,point:svgPt,now},tools);
     studio.render();
     branchEditor(el,st,{select(index,i){activate(index,i);el.querySelector(".xpv-side").scrollTop=0},snap});
     el.querySelector(".xpv-side").scrollTop=scroll;

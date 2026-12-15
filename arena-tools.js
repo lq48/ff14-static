@@ -1,4 +1,4 @@
-// V22 站位編輯。不在這裡持有團隊、文章或資料庫權限。
+// 站位編輯工具。不在這裡持有團隊、文章或資料庫權限。
 const esc=s=>String(s??"").replace(/[<>&"']/g,x=>"&#"+x.charCodeAt(0)+";");
 const names={circle:"圓形",donut:"月環",cone:"扇形",rect:"直條",buster:"死刑",stack:"圓形分攤",ray:"直線分攤",burst:"分散",line:"連線",arrow:"擊退",tower:"踩塔",tag:"頭標",pips:"麻將",foe:"敵人身位"};
 const label=o=>o.linear?"直線分攤":o.pips?"麻將":Object.hasOwn(names,o.type)?names[o.type]:"圖層";
@@ -22,7 +22,7 @@ function preset(t,r,roles){
  if(type==="foe")o.positional=true;
  return o;
 }
-export function tools22(el,st,roles,api,{routes,studio,adjustTime,followArrival,palette}){
+export function createEditorTools(el,st,roles,api,{routes,studio,adjustTime,followArrival,palette}){
  const {snap,redraw}=api;
  const host=el.querySelector(".a-tools"),step=st.sc.steps[st.i],layers=step.layers;
  if(!roles.includes(st.who))st.who=roles[0]||"";
@@ -31,7 +31,7 @@ export function tools22(el,st,roles,api,{routes,studio,adjustTime,followArrival,
  const check=(k,t,on)=>`<label class="a-check"><input type="checkbox" data-prop="${k}" ${on?"checked":""}>${t}</label>`;
  function paint(){
    const r=st.who,win=step.motion?.[r]||[5,53],path=step.paths?.[r]||[],o=layers[which];
-   let h=`<div class="v22-target a-fields">${number("secs","步驟秒數",step.secs,.5,30,.1)}${select("who","編輯對象",r,roles)}</div>`;
+   let h=`<div class="arena-editor-target a-fields">${number("secs","步驟秒數",step.secs,.5,30,.1)}${select("who","編輯對象",r,roles)}</div>`;
    const bg=st.sc.arena?.backgroundImage||"";
    h+=`<label>場地底圖（全部步驟）<select data-prop="floor">${floors.some(([f])=>f===bg)?"":'<option value="" disabled selected>原有底圖</option>'}${floors.map(([f,n])=>`<option value="${f}" ${f===bg?"selected":""}>${n}</option>`).join("")}</select></label>`;
    const section=(k,t,inner)=>`<details data-group="${k}" ${st[k]?"open":""}><summary>${t}</summary>${inner}</details>`;
@@ -40,12 +40,12 @@ export function tools22(el,st,roles,api,{routes,studio,adjustTime,followArrival,
     ${path.map(([x,y],i)=>`<div class="a-fields">${number("way"+i+"x","X"+(i+1),x,-300,300)}${number("way"+i+"y","Y"+(i+1),y,-300,300)}</div>`).join("")}
     <div class="row">${button("way","＋ 轉折點")}${path.length?button("unway","移除末點"):""}</div>`);
    if(r)h+=section("effects","小隊狀態 · "+step.status.length,`<div class="a-fields"><label>狀態名稱<input maxlength="12" data-effect placeholder="例如 雷翼"></label>${number("duration","持續秒數",8,0,999,.1)}${number("when","生效 %",0,0,100)}${button("status","套用到 "+esc(r))}</div><small>持續時間可跨步驟，設為 0 秒可提前解除同名狀態。</small>${step.status.map((v,i)=>`<div class="a-chip">${esc(v.role)} · ${esc(v.label)}　${esc(v.duration)}s @ ${esc(v.begin||0)}% ${button("rm"+i,"移除")}</div>`).join("")}`);
-   h+=`<div class="v22-layers"><div class="a-title">機制圖層 <small>${layers.length}</small></div>${palette}<div class="a-add"><select data-kind aria-label="機制類型">${Object.entries(names).map(([k,n])=>`<option value="${k}" ${st.kind===k?"selected":""}>${n}</option>`).join("")}</select>${button("add","＋ 新增")}</div></div>`;
+   h+=`<div class="arena-layers"><div class="a-title">機制圖層 <small>${layers.length}</small></div>${palette}<div class="a-add"><select data-kind aria-label="機制類型">${Object.entries(names).map(([k,n])=>`<option value="${k}" ${st.kind===k?"selected":""}>${n}</option>`).join("")}</select>${button("add","＋ 新增")}</div></div>`;
    const originals=api.original();
-   if(originals.length)h+=`<div class="v22-original"><small>原圖範圍 · 僅轉換本步所選圖形</small><div class="a-add"><select aria-label="原圖範圍" data-original>${originals.map(({layer:l},i)=>`<option value="${i}">${i+1} · ${label(l)}　${Math.round(l.x)}, ${Math.round(l.y)} ${esc(l.a)}</option>`).join("")}</select>${button("convert","轉為圖層")}</div></div>`;
+   if(originals.length)h+=`<div class="arena-source-layer"><small>原圖範圍 · 僅轉換本步所選圖形</small><div class="a-add"><select aria-label="原圖範圍" data-original>${originals.map(({layer:l},i)=>`<option value="${i}">${i+1} · ${label(l)}　${Math.round(l.x)}, ${Math.round(l.y)} ${esc(l.a)}</option>`).join("")}</select>${button("convert","轉為圖層")}</div></div>`;
    if(o){
      const target=["buster","stack","tag","burst"].includes(o.type),fixed=["tower","foe"].includes(o.type);
-     h+=`<div class="v22-props"><div class="a-add"><select data-prop="layer" aria-label="選擇圖層">${layers.map((v,i)=>`<option value="${i}" ${i===which?"selected":""}>${i+1} · ${label(v)} ${esc(v.a)}</option>`).join("")}</select>${button("copy","複製")}${button("remove","移除")}</div><div class="a-fields">`;
+     h+=`<div class="arena-layer-properties"><div class="a-add"><select data-prop="layer" aria-label="選擇圖層">${layers.map((v,i)=>`<option value="${i}" ${i===which?"selected":""}>${i+1} · ${label(v)} ${esc(v.a)}</option>`).join("")}</select>${button("copy","複製")}${button("remove","移除")}</div><div class="a-fields">`;
      if(!fixed)h+=select("a","綁定目標",o.a,target?roles:["",...roles]);
      if(o.type==="line")h+=select("b","連到",o.b,["",...roles]);
      if(o.type!=="foe")h+=`<label>預兆顏色<input type="color" value="${esc(o.color)}" data-prop="color"></label>`;

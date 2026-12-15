@@ -29,7 +29,7 @@ async def page(b,user):
     p.on("response",lambda r:responses.append(r) if r.request.resource_type=="script" else None)
     p.on("pageerror",lambda e:errors.append(str(e)))
     await p.goto("http://localhost:8765/guide.html?mock="+user+"&team=s1&duty=d1&g=gd")
-    await p.wait_for_selector('[data-xp="chart"] .v24-reader')
+    await p.wait_for_selector('[data-xp="chart"] .arena-branch-reader')
     await p.wait_for_load_state("networkidle")
     return p,requests,responses,errors
 
@@ -57,7 +57,7 @@ async def reader(b):
     await chart.locator('[data-pick="1"]').click()
     await chart.locator('[data-case=random]').click()
     await chart.locator('[data-answer]').first.click()
-    await chart.locator(".v24-result").wait_for()
+    await chart.locator(".arena-branch-result").wait_for()
     await chart.locator('[data-case=close]').click()
     for mode in ("study","practice"):
         await p.locator(f'[data-desk="{mode}"]:visible').first.click()
@@ -90,6 +90,8 @@ async def author(b):
     await btn.click()
     ed=p.locator("#modal .xpv-edit")
     await ed.wait_for()
+    badge=await p.locator("#modal h2").first.evaluate("el=>getComputedStyle(el,'::after').content")
+    ok(badge in ("none","normal",'""'),"攻略的調整站位標題不顯示開發版本徽章")
     ok(EDITOR.issubset(req) and req.count("arena-studio.js")==2 and not (DEFERRED-EDITOR).intersection(req),"重試載入編輯器、動線和圖層，未下載草稿或匯入工具")
     await ed.locator('[data-xcap="0"]').fill("隊伍集合")
     await ed.locator("[data-xe=save]").click()

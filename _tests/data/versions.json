@@ -53,35 +53,35 @@
  },
  "arena.css": {
   "v": 4,
-  "sha": "74709f80b7756226"
+  "sha": "aa19beaa6f98a880"
  },
  "arena-data.js": {
   "v": 2,
-  "sha": "9034157b3b97a8b7"
+  "sha": "e06468fec0f947a7"
  },
  "arena-player.js": {
   "v": 5,
-  "sha": "23294d5b10a60d35"
+  "sha": "72ad9baa11573cea"
  },
  "arena-core.js": {
   "v": 1,
-  "sha": "7b067d0aaaa2a5a6"
+  "sha": "2f1d413c0064624b"
  },
  "arena-tools.js": {
   "v": 4,
-  "sha": "24d4f77615462ed2"
+  "sha": "85a0da32ad7b6bb6"
  },
  "arena-studio.js": {
   "v": 1,
-  "sha": "d3f6ece46fd6a925"
+  "sha": "da25e4d799e356ea"
  },
  "arena-routes.js": {
   "v": 1,
-  "sha": "5c1f9770f462bb65"
+  "sha": "2ac5739abad4cd80"
  },
  "arena-branches.js": {
   "v": 2,
-  "sha": "12500b37da4ec840"
+  "sha": "75b917d67adfe05c"
  },
  "arena-nael.css": {
   "v": 2,
@@ -89,7 +89,7 @@
  },
  "arena-nael.js": {
   "v": 2,
-  "sha": "47deb03f16b5c953"
+  "sha": "2fbc8bc339aa7d5e"
  },
  "nael-icons.js": {
   "v": 1,
@@ -105,6 +105,6 @@
  },
  "arena-editor.js": {
   "v": 1,
-  "sha": "8fa15bec4fe23318"
+  "sha": "84b0f22da9f654fa"
  }
 }

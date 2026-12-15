@@ -6,7 +6,7 @@ const tap=(key,text,more="")=>`<button type="button" data-route="${key}" ${more}
 const TAU=Math.PI*2;
 const at=(list,i)=>i===0?"起點":i===list.length-1?"終點":"轉折 "+i;
 
-// 反解 V20 的 smoothstep，依累積路程找出真正經過每個節點的時間。
+// 反解播放時鐘的 smoothstep，依累積路程找出真正經過每個節點的時間。
 function stops(points,win){
  const ds=[0];
  for(let i=1;i<points.length;i++)ds.push(ds[i-1]+dist(points[i-1],points[i]));
@@ -33,9 +33,9 @@ function orbit(a,b,dir,limit){
 
 export function routes(el,st,roles,api){
  const area=el.querySelector(".xpv-edit"),step=st.sc.steps[st.i];
- const svg=area.querySelector(".xpv-stage svg"),ink=svg.querySelector(".v23-path");
- const under=svg.querySelector(".v23-ink");
- const side=area.querySelector(".v23-panel"),note=area.querySelector(".v22-note");
+ const svg=area.querySelector(".xpv-stage svg"),ink=svg.querySelector(".arena-route-handles");
+ const under=svg.querySelector(".arena-route-lines");
+ const side=area.querySelector(".arena-route-panel"),note=area.querySelector(".arena-editor-hint");
  const mode=area.querySelector("[data-route-mode]"),guides=area.querySelector("[data-guides]");
  let pick=-1,drag=null,points=[],shown=[],times=[],focus="",moving=false,near=-1;
  const path=()=>step.paths?.[st.who]||[];
@@ -55,7 +55,7 @@ export function routes(el,st,roles,api){
    const r=role(),custom=!!step.start?.[r],b=api.ends(r).linked;
    const blocked=Math.min(Math.hypot(...points[0]),Math.hypot(...points.at(-1)))<3;
    const title=custom?"自訂起點":b?"接續上一步":"起點跟隨終點";
-   const roster=roles.map(k=>tap(k,k,`class="v23-${k[0]}" aria-pressed="${k===r}"`)).join("");
+   const roster=roles.map(k=>tap(k,k,`class="arena-route-role-${k[0]}" aria-pressed="${k===r}"`)).join("");
    const rows=points.map((p,i)=>{
      const edge=!i||i===last();
      const btn=tap("jump",`<b>${!i?"起":i===last()?"終":i}</b><span>${at(points,i)}</span><small>${format(flip(p))}</small><time>${sec(times[i])}</time>`,`data-node="${i}" aria-label="預覽${at(points,i)}" aria-pressed="${i===pick}"`);
@@ -64,18 +64,18 @@ export function routes(el,st,roles,api){
    // 小刻度與播放時鐘、節點列表使用相同的抵達時間。
    const lane=area.querySelector('[data-rail="motion"]');
    if(lane){
-     lane.querySelectorAll(".v23-tick").forEach(e=>e.remove());
-     for(let i=1;i<last();i++)lane.insertAdjacentHTML("beforeend",`<span class="v23-tick" style="left:${times[i]*100}%" title="轉折 ${i} · ${sec(times[i])}"></span>`)
+     lane.querySelectorAll(".arena-route-tick").forEach(e=>e.remove());
+     for(let i=1;i<last();i++)lane.insertAdjacentHTML("beforeend",`<span class="arena-route-tick" style="left:${times[i]*100}%" title="轉折 ${i} · ${sec(times[i])}"></span>`)
    }
-   const scroll=side.querySelector(".v23-stops")?.scrollTop||0;
+   const scroll=side.querySelector(".arena-route-nodes")?.scrollTop||0;
    side.innerHTML=`<div class="a-title">角色動線<small>${r}　·　${path().length} 個轉折</small></div>
-    <div class="v23-roles">${roster}</div>
-    <div class="v23-help"><strong>拖曳角色決定終點</strong><br>點空地加轉折，拖線可在途中插點。點下方節點，查看那一刻的站位和判定。</div>
-    <div class="v23-info"><strong>${title}</strong>${custom?tap("reset",b?"接回上一步":"恢復跟隨"):""}</div>
-    <div class="v23-stops">${rows}</div>
-    <div class="v23-action">${tap("straight","直線",path().length?"":"disabled")}${tap("cw","↻ 順時針",blocked?"disabled":"")}${tap("ccw","↺ 逆時針",blocked?"disabled":"")}</div>
+    <div class="arena-route-roles">${roster}</div>
+    <div class="arena-route-help"><strong>拖曳角色決定終點</strong><br>點空地加轉折，拖線可在途中插點。點下方節點，查看那一刻的站位和判定。</div>
+    <div class="arena-route-info"><strong>${title}</strong>${custom?tap("reset",b?"接回上一步":"恢復跟隨"):""}</div>
+    <div class="arena-route-nodes">${rows}</div>
+    <div class="arena-route-actions">${tap("straight","直線",path().length?"":"disabled")}${tap("cw","↻ 順時針",blocked?"disabled":"")}${tap("ccw","↺ 逆時針",blocked?"disabled":"")}</div>
     <small>${blocked?"起點或終點在場心，移開後就能繞行。":"繞場心重新排列轉折點，起終點同方向時繞一圈。"}</small>`;
-   const list=side.querySelector(".v23-stops"),current=list.querySelector('[aria-pressed="true"]');
+   const list=side.querySelector(".arena-route-nodes"),current=list.querySelector('[aria-pressed="true"]');
    list.scrollTop=scroll;
    if(current){
      const top=current.offsetTop;
@@ -96,11 +96,11 @@ export function routes(el,st,roles,api){
    if(!nodes.length)return;
    const unit=svg.viewBox.baseVal.width/Math.max(230,svg.getBoundingClientRect().width);
    const d=nodes.map(p=>p.join(" ")).join("L");
-   let h="",lines=`<path class="v23-halo" d="M${d}"/><path class="v23-stroke" d="M${d}"/>`;
+   let h="",lines=`<path class="arena-route-halo" d="M${d}"/><path class="arena-route-stroke" d="M${d}"/>`;
    for(let i=1;i<nodes.length;i++){
      const [x,y]=nodes[i-1],[X,Y]=nodes[i],ang=Math.atan2(Y-y,X-x)*180/Math.PI;
      h+=`<path data-segment="${i}" d="M${x} ${y}L${X} ${Y}" stroke="transparent" stroke-width="${18*unit}"/>`;
-     if(dist(nodes[i-1],nodes[i])>48*unit)lines+=`<path class="v23-arrow" transform="translate(${(x+X)/2} ${(y+Y)/2}) rotate(${ang}) scale(${unit})" d="M-5 -5L3 0L-5 5"/>`;
+     if(dist(nodes[i-1],nodes[i])>48*unit)lines+=`<path class="arena-route-arrow" transform="translate(${(x+X)/2} ${(y+Y)/2}) rotate(${ang}) scale(${unit})" d="M-5 -5L3 0L-5 5"/>`;
    }
    // 端點只畫外圈，保持角色圖示可辨。重疊時優先操作選取的點。
    const order=nodes.map((_,i)=>i).sort((a,b)=>(a===pick)-(b===pick));
@@ -109,9 +109,9 @@ export function routes(el,st,roles,api){
      const size=Math.max(23/unit,14);
      h+=`<g data-route-pin="${i}" transform="translate(${x} ${y}) scale(${unit})" class="${i===pick?"chosen":""}"><title>${at(nodes,i)}</title><circle r="${edge?size+3:14}" fill="transparent"/>`;
      if(edge){
-       h+=`<circle class="v23-end" r="${size}" ${i?"":'stroke-dasharray="4 3"'}/>`;
+       h+=`<circle class="arena-route-endpoint" r="${size}" ${i?"":'stroke-dasharray="4 3"'}/>`;
        if(!i&&dist(nodes[0],nodes.at(-1))>unit*25)h+=`<text y="4">起</text>`;
-     }else h+=`<circle class="v23-dot" r="10"/><text y="4">${i}</text>`;
+     }else h+=`<circle class="arena-route-waypoint" r="10"/><text y="4">${i}</text>`;
      h+="</g>"
    }
    under.innerHTML=lines;
@@ -121,7 +121,7 @@ export function routes(el,st,roles,api){
  function sync(q,playing){
    if(!st.routeMode)return;
    if(playing!==moving){
-     moving=playing;area.classList.toggle("v23-playing",moving)
+     moving=playing;area.classList.toggle("arena-route-playing",moving)
    }
    if(!points.length)return;
    highlight(q);
@@ -131,13 +131,13 @@ export function routes(el,st,roles,api){
  function render(){
    if(!roles.length){st.routeMode=false;mode.hidden=true}
    const on=!!st.routeMode;
-   area.classList.toggle("v23-routing",on);
+   area.classList.toggle("arena-route-editing",on);
    mode.setAttribute("aria-pressed",String(on));
    guides.hidden=on;
    mode.querySelector("span").textContent=on?"回到機制":"畫動線";
    mode.title=on?"結束畫動線，切換到機制編輯":"在場地上畫角色動線";
-   for(const [k,g] of st.tok)g.classList.toggle("v23-focus",on&&k===role());
-   if(!on){under.replaceChildren();ink.replaceChildren();area.classList.remove("v23-playing");return}
+   for(const [k,g] of st.tok)g.classList.toggle("arena-route-focus",on&&k===role());
+   if(!on){under.replaceChildren();ink.replaceChildren();area.classList.remove("arena-route-playing");return}
    gather();panel();draw();sync(api.now(),false)
  }
  function commit(fn,select){

@@ -1,4 +1,4 @@
-"""在減傷軸實際拖曳 V22 控制點、播放、撤銷、儲存和重開。"""
+"""在減傷軸實際拖曳機制圖層控制點、播放、撤銷、儲存和重開。"""
 from lib import *
 import re
 
@@ -57,7 +57,7 @@ async def main():
       await ed.locator('[data-group="route"] summary').click()
       ok(await val("move1")>53,"移動時間條連動數值")
       await field("a").select_option("D4")
-      ok("D4" in await ed.locator(".v22-lane.motion span").inner_text(),"切換綁定後直接對照該隊員的到位時間")
+      ok("D4" in await ed.locator(".arena-timeline-track.motion span").inner_text(),"切換綁定後直接對照該隊員的到位時間")
       await field("a").select_option("MT")
       ok(await handle("move").count()==0 and await handle("size").count()==1,"綁定目標時保留縮放並鎖定中心")
       await drag(pin("strike15"),-100,0)
@@ -88,7 +88,7 @@ async def main():
         return (await m.decodeArena(plan.rows.r4.xp[0].url)).steps[0];
       }""")
       ok(len(data["layers"])==5 and data["layers"][1]["arc"]>75 and data["motion"]["MT"][1]>53,"儲存後重新解碼保留形狀與時間")
-      ok(await p.locator('#dr .v22-controls').count()==0,"讀者端沒有編輯操作點")
+      ok(await p.locator('#dr .arena-layer-controls').count()==0,"讀者端沒有編輯操作點")
       await p.click('#dr [data-xedit]')
       ok(await val("x")==data["layers"][-1]["x"],"從減傷軸重開可繼續編輯")
     finally:

@@ -20,22 +20,22 @@ function testable(book){
 }
 export function branchReader(el,st,api){
  const {book,branch:i}=st;
- const root=el.querySelector(".v24-reader");
+ const root=el.querySelector(".arena-branch-reader");
  if(!root||book.length<2){root?.remove();return}
  const ready=testable(book),quiz=st.quiz;
  const labels=book.map((s,j)=>name(s,j));
  const ask=quiz?.asking;
  if(ask){
    const xs=[...new Set(ready.map(j=>labels[j]))];
-   root.innerHTML=`<div class="v24-question"><div class="v24-switch"><b>隨機預習　·　第 ${quiz.total+1} 題</b>${button("close","結束")}</div><p>${esc(cue(book[quiz.index]))}</p>
-    <div class="v24-options">${xs.map(x=>button("answer",x,`data-answer="${esc(x)}"`)).join("")}</div>
+   root.innerHTML=`<div class="arena-branch-question"><div class="arena-branch-switch"><b>隨機預習　·　第 ${quiz.total+1} 題</b>${button("close","結束")}</div><p>${esc(cue(book[quiz.index]))}</p>
+    <div class="arena-branch-options">${xs.map(x=>button("answer",x,`data-answer="${esc(x)}"`)).join("")}</div>
     <small>作答後播放走位　·　答對 ${quiz.right} / ${quiz.total}</small></div>`
  }else{
-   const control=book.length<=4?`<div class="v24-tabs">${labels.map((x,j)=>button("pick",x,`data-pick="${j}" aria-pressed="${i===j}"`)).join("")}</div>`:
+   const control=book.length<=4?`<div class="arena-branch-tabs">${labels.map((x,j)=>button("pick",x,`data-pick="${j}" aria-pressed="${i===j}"`)).join("")}</div>`:
       `<select aria-label="選擇情境">${labels.map((x,j)=>`<option value="${j}" ${i===j?"selected":""}>${esc(x)}</option>`).join("")}</select>`;
-   const message=quiz?`<div role="status" class="v24-result ${quiz.correct?"":"miss"}"><strong>${quiz.correct?"答對了":"再看一次"}　·　${quiz.right} / ${quiz.total}</strong><p>${esc(cue(book[i]))} → ${esc(labels[i])}</p></div>`:"";
-   root.innerHTML=message+`<div class="v24-switch">${quiz?button("close","回到選讀"):control}${button("random",quiz?"下一題":ready.length?"隨機預習":"隨機演練")}</div>`+
-    (!quiz&&cue(book[i])?`<div class="v24-cue">${esc(cue(book[i]))}</div>`:"");
+   const message=quiz?`<div role="status" class="arena-branch-result ${quiz.correct?"":"miss"}"><strong>${quiz.correct?"答對了":"再看一次"}　·　${quiz.right} / ${quiz.total}</strong><p>${esc(cue(book[i]))} → ${esc(labels[i])}</p></div>`:"";
+   root.innerHTML=message+`<div class="arena-branch-switch">${quiz?button("close","回到選讀"):control}${button("random",quiz?"下一題":ready.length?"隨機預習":"隨機演練")}</div>`+
+    (!quiz&&cue(book[i])?`<div class="arena-branch-cue">${esc(cue(book[i]))}</div>`:"");
    const menu=root.querySelector("select");if(menu)menu.onchange=()=>api.open(+menu.value,false);
  }
  root.onclick=e=>{

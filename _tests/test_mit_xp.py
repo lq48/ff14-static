@@ -63,7 +63,7 @@ async def m():
     ok("0:19" in await p.inner_text("#dr .xpv-cap"),"下一步按鈕")
     await p.click('#dr [data-xv="1"]');await p.wait_for_timeout(700)
     ok("0:19" in await p.inner_text("#dr .xpv-cap") and await p.locator('#dr [data-xv="1"][aria-pressed="true"]').count()==1,"換成雷，停在同一步")
-    ok(await p.locator("#dr .xpv-foot a").count()==0 and await p.locator("#dr .v21-plane canvas").count()==1,"飛地引擎直接播放，沒有外站入口")
+    ok(await p.locator("#dr .xpv-foot a").count()==0 and await p.locator("#dr .arena-plane canvas").count()==1,"飛地引擎直接播放，沒有外站入口")
     await p.click("#dr [data-xme]");await p.wait_for_timeout(400)
     ok(float(await tok("ST").evaluate("e=>e.style.opacity"))>.9 and await tok("MT").locator(".ring").evaluate("e=>getComputedStyle(e).display")=="none","取消只看我：全員一樣清楚")
     await p.click("#dr [data-xme]");await p.wait_for_timeout(300)

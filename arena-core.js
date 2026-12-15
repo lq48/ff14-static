@@ -1,4 +1,4 @@
-// 飛地動態站位。由 Nael Editor V20 的繪圖與動線核心拆出，不包含示範攻略或帳號資料。
+// 飛地動態站位的繪圖與動線核心，不包含示範攻略或帳號資料。
 const world=([x,y])=>[x,-y],bound=(n,a,b)=>Math.min(b,Math.max(a,n));
 const deg=Math.PI/180, TAU=Math.PI*2, clamp=x=>Math.max(0,Math.min(1,x)), ease=x=>x*x*(3-2*x);
 const ring=(c,x,y,r,fill,stroke,w=1)=>{c.beginPath();c.arc(x,y,r,0,TAU);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke()}};
@@ -337,7 +337,7 @@ function drawLayers(c,s,pts,q,editor,editingShape,thumb){
 }
 
 
-// SVG 負責場地與可拖曳的角色。相同的 V20 時鐘驅動 Canvas 圖層、座標、連線和狀態。
+// SVG 負責場地與可拖曳的角色。共用的播放時鐘驅動 Canvas 圖層、座標、連線和狀態。
 const startOf=(key,n,k,doc)=>doc[key][n].start[k]||doc[key][n].end[k];
 const types=new Set(["circle","donut","cone","rect","line","arrow","tower","foe","stack","burst","buster","tag"]);
 const safe=(v,d,lo,hi)=>Number.isFinite(v)?bound(v,lo,hi):d;
@@ -356,9 +356,9 @@ function effect(o,step,roles){
 }
 function surface(svg,box){
  const [x,y,w,h]=box;
- let holder=svg.querySelector(".v21-plane");
+ let holder=svg.querySelector(".arena-plane");
  if(!holder){
-   holder=document.createElementNS(svg.namespaceURI,"foreignObject");holder.classList.add("v21-plane");
+   holder=document.createElementNS(svg.namespaceURI,"foreignObject");holder.classList.add("arena-plane");
    for(const [key,n] of Object.entries({x,y,width:w,height:h}))holder.setAttribute(key,n);
    const canvas=document.createElement("canvas");
    canvas.width=Math.ceil(1100*w/Math.max(w,h));canvas.height=Math.ceil(1100*h/Math.max(w,h));
