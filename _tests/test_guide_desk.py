@@ -24,7 +24,7 @@ async def main():
       await p.screenshot(path=OUT+"/guide-desk-"+n+".png")
       ok(await p.evaluate("document.documentElement.scrollWidth<=innerWidth"),n+" 版面無溢位")
     await shot("read")
-    await click("start")
+    await click("study")
     ok("先閱讀" in await p.inner_text(".g-prose"),"導讀在站位圖之前")
     await click("next");await click("next")
     await p.wait_for_selector(".g-party")

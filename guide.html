@@ -69,6 +69,7 @@ select.f{width:auto;max-width:100%}
 .toc a.top + h5{margin-top:16px}
 .toc a.sub{padding:4px 8px 4px 20px;font-size:13px;color:var(--muted)}
 .toc a.sub2{padding-left:34px;font-size:12.5px}
+.toc a.sub.cur,.tocm a.sub.cur{color:var(--accent);font-weight:700;background:var(--surface2)}
 .toc .newg{margin:12px 6px 0;width:calc(100% - 12px)}
 .tocm{display:none}
 .toc .tg{display:flex;align-items:center;gap:4px;padding:2px 2px 2px 0;border-radius:8px;font-size:14px;line-height:1.3}
@@ -208,11 +209,17 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;min-height:34px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .end{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:60}
-@media (max-width:860px){.lay{grid-template-columns:1fr}.toc{display:none}.tocm{display:block;margin-bottom:12px}.tocm summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}.tocm .toc2 a{display:block;padding:8px;color:var(--ink);text-decoration:none}.tocm .toc2 a.sub{padding-left:22px;color:var(--muted);font-size:13px}main{padding:14px 14px 80px}.art>h2{font-size:22px}.ed-top{grid-template-columns:1fr}}
+@media (max-width:860px){.lay{grid-template-columns:1fr}.toc{display:none}.tocm{display:block;margin-bottom:12px}.tocm summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}.tocm .toc2 a{display:block;padding:8px;color:var(--ink);text-decoration:none}.tocm .toc2 a.sub{padding-left:22px;color:var(--muted);font-size:13px}
+/* 手機目錄抽屜：浮動按鈕開啟左側面板（在網站頂列下方），點背景或連結關閉 */
+.has-bnav .tocm>summary{bottom:calc(16px + var(--bnav-h,0px) + env(safe-area-inset-bottom,0px))}
+.tocm{margin:0}.tocm>summary{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:31;list-style:none;padding:0 16px;border-radius:999px;background:var(--accent);color:var(--surface);box-shadow:0 4px 14px #0003;min-height:44px}
+.tocm>summary::-webkit-details-marker{display:none}
+.tocm[open]>summary{inset:var(--sb-h,64px) 0 0 0;left:0;bottom:0;border-radius:0;background:#0006;color:transparent;box-shadow:none;z-index:60}
+.tocm .toc2{position:fixed;top:var(--sb-h,64px);bottom:0;left:0;width:min(82vw,330px);z-index:61;overflow:auto;background:var(--surface);padding:16px 12px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:4px 0 20px #0003}main{padding:14px 14px 80px}.art>h2{font-size:22px}.ed-top{grid-template-columns:1fr}}
 a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
-<link rel="stylesheet" href="./guide-desk.css?v=3">
+<link rel="stylesheet" href="./guide-desk.css?v=4">
 <link rel="stylesheet" href="./arena-nael.css?v=4">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
@@ -221,7 +228,7 @@ a.btn{text-decoration:none;color:inherit}
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=4";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=6";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
@@ -627,7 +634,7 @@ function render() {
   const list = myGuides(), g = curGuide();
   const toc = tocHTML(list, g);
   h += '<div class="lay"><nav class="toc" aria-label="文章目錄">' + toc + '</nav><main id="main">';
-  h += '<details class="tocm"><summary>目錄（' + list.length + ' 篇）</summary><div class="toc2">' + toc + '</div></details>';
+  h += '<details class="tocm"><summary aria-label="開啟目錄">☰ 目錄</summary><div class="toc2">' + toc + '</div></details>';
   if (!ready.guides || !ready.duties) h += '<div class="empty">載入中…</div>';
   else if (!did) h += '<div class="empty">還沒有副本。</div>';
   else if (!g) h += '<div class="empty">' + (list.length ? "從左邊選一篇文章。" : "這個副本還沒有攻略。" + (canOwn() ? "按右上「新增文章」開始寫。" : "")) + '</div>';
