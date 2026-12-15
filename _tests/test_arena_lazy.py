@@ -48,6 +48,7 @@ DEFERRED=EDITOR|{"guide-files.js","guide-copy.js"}
 async def reader(b):
     p,req,res,errors=await page(b,"member")
     await measure(p,res)
+    ok(await p.evaluate("window.__reads.filter(path=>path==='statics/s1/guides').length===1"),"一般成員只訂閱一次攻略")
     ok("僅檢視" in await p.inner_text(".perm") and not DEFERRED.intersection(req),"一般成員初次閱讀不下載編輯模組")
     chart=p.locator('[data-xp="chart"]')
     await chart.locator("button[data-xp]").click()

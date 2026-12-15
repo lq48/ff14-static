@@ -1164,7 +1164,8 @@ function switchDuty(d) { if (editing) return; did = d; try { if (d) localStorage
 const dutyWatched = {};
 function watchDuty(d) { if (!d || dutyWatched[d]) return; dutyWatched[d] = 1; onSnapshot(doc(db, "mitDuties", d), s => { dutyDoc[d] = s.exists() ? s.data() : {}; render(); }, e => console.error(e)); }
 function start() {
-  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固團）" }; render(); }, e => console.error(e));
+  // 團隊設定與成員可能以任意順序抵達。兩邊都檢查權限，由 subGuides 避免重複訂閱。
+  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固團）" }; render(); subGuides(); }, e => console.error(e));
   onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); render(); subGuides(); }, e => console.error(e));
   onSnapshot(collection(db, "mitDuties"), s => { duties = s.docs.map(d => ({ id: d.id, name: d.data().name || d.id, guideOnly: !!d.data().guideOnly })).sort((a, b) => a.name.localeCompare(b.name, "zh-Hant")); ready.duties = true; if (!did && pickDuty()) return; render(); }, e => console.error(e));
   if (did) { watchDuty(did); watchPlan(did); }
