@@ -1,6 +1,15 @@
 {
   "roles": ["MT", "ST", "H1", "H2", "H3", "D1", "D2", "D3"],
-  "anchors": {"boss": [0, 57], "@3": [0, -144], "@4": [0, 0], "@A": [0, 114]},
+  "boss": [0, 57],
+  "waymarks": [
+    {"name": "A", "position": [0, 114], "color": "#ff727b"},
+    {"name": "1", "position": [-129, 63], "color": "#ff856f"},
+    {"name": "2", "position": [129, 63], "color": "#ffd66e"},
+    {"name": "3", "position": [0, -144], "color": "#75baff"},
+    {"name": "4", "position": [0, 0], "color": "#ef9fff"},
+    {"name": "B", "position": [258, 90], "color": "#ffda64"},
+    {"name": "C", "position": [-111, -252], "color": "#68cdfd"}
+  ],
   "draws": [
     {"kind": "unique", "ids": ["雷L", "雷R"], "rosterOrder": true, "fixed": ["H3", "D1"]},
     {"kind": "permutation", "ids": ["冰#1", "冰#2", "冰#3", "冰#4", "冰#5", "冰#6", "冰#7", "冰#8"],
@@ -10,13 +19,14 @@
     {"kind": "one", "ids": ["火2"], "fixed": ["H2"]},
     {"kind": "unique", "ids": ["雷2a", "雷2b"],
      "fixed": ["ST", "D3", "H2", "MT", "H1", "H3", "D1", "D2"],
-     "modes": {"both": {"include": "火2"}, "separate": {"exclude": "火2"}}}
+     "modes": {"both": {"include": "火2"}, "separate": {"exclude": "火2"}}},
+    {"kind": "rest", "ids": ["雷2單"], "from": ["雷2a", "雷2b"], "minus": "火2"}
   ],
   "priority": ["火2", "雷2a", "雷2b", "雷L", "雷R", "短死", "長死"],
   "moves": [
     {"time": 30, "group": "@4"},
     {"time": 30.55, "group": "@4"},
-    {"time": 33.55, "group": "@4", "positions": {"雷L": "boss+[-75,58]", "雷R": "boss+[75,58]"}},
+    {"id": "一雷站位", "time": 33.55, "group": "@4", "positions": {"雷L": "boss+[-75,58]", "雷R": "boss+[75,58]"}},
     {"time": 36.10, "group": "@4", "positions": {"雷L": "boss+[-75,58]", "雷R": "boss+[75,58]"}},
     {"time": 38.52, "group": "@3"},
     {"time": 39.10, "group": "@3"},
@@ -31,12 +41,12 @@
     {"time": 52, "group": "@4"},
     {"time": 54.25, "group": "@4", "positions": {"火2": "@A"}},
     {"time": 55, "group": "@4", "positions": {"火2": "@A"}},
-    {"time": 56.65, "group": "@4", "positions": {"雷2a": [-178, -48], "雷2b": [178, -48], "火2": "@A"}},
+    {"id": "二雷站位", "time": 56.65, "group": "@4", "positions": {"雷2a": [-178, -48], "雷2b": [178, -48], "火2": "@A"}},
     {"time": 60.65, "group": "@4", "positions": {"雷2a": [-178, -48], "雷2b": [178, -48], "火2": "@A"}}
   ],
   "effects": [
-    {"time": 35, "duration": 0.67, "at": {"frame": 33.55, "who": "雷L"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54},
-    {"time": 35, "duration": 0.67, "at": {"frame": 33.55, "who": "雷R"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54},
+    {"time": 35, "duration": 0.67, "at": {"frame": "一雷站位", "who": "雷L"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54},
+    {"time": 35, "duration": 0.67, "at": {"frame": "一雷站位", "who": "雷R"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54},
     {"time": 36, "duration": 0.66, "at": "boss", "type": "donut", "size": 420, "inside": 124, "color": "#ffba76", "alpha": 45},
     {"time": 39, "duration": 0.72, "stack": true, "at": "@3", "type": "circle", "size": 83, "color": "#ffda71", "alpha": 46},
     {"time": 39, "duration": 0.72, "stack": false, "at": "boss", "type": "circle", "size": 129, "color": "#ff6852", "alpha": 49},
@@ -48,8 +58,8 @@
     {"time": 46.43, "duration": 2.02, "at": "@4", "type": "circle", "size": 22, "color": "#fff9cf", "alpha": 90},
     {"time": 43, "duration": 0.68, "at": "@4", "type": "circle", "size": 79, "color": "#ff862e", "alpha": 61},
     {"time": 57, "duration": 0.78, "at": "@A", "type": "circle", "size": 68, "color": "#ff8327", "alpha": 66},
-    {"time": 60, "duration": 0.66, "at": {"frame": 56.65, "who": "雷2a"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55},
-    {"time": 60, "duration": 0.66, "at": {"frame": 56.65, "who": "雷2b"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55}
+    {"time": 60, "duration": 0.66, "at": {"frame": "二雷站位", "who": "雷2a"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55},
+    {"time": 60, "duration": 0.66, "at": {"frame": "二雷站位", "who": "雷2b"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55}
   ],
   "statuses": [
     {"who": "雷L", "label": "雷", "until": 35, "due": 35},
@@ -87,18 +97,15 @@
     {"time": 52, "lines": ["第二次火連線", "{火2} 帶線去 A 點單吃", "其他七人留在 4 號附近。記住二火連線者，三火他要留在外面。"]},
     {"time": 55, "lines": ["第二次雙雷", "{雷2a} 和 {雷2b} 中雷，立即離隊", "兩人看到雷就分開，避開彼此與人群。左右可自行協調，不用等火線消失。"],
      "variants": [
-       {"same": ["火2", "雷2a"], "lines": ["第二次雙雷", "{火2} 二火兼雷，留在 A", "{雷2b} 看到雷就去空位。{火2} 不用再移動，在 A 先吃火再放雷。"]},
-       {"same": ["火2", "雷2b"], "lines": ["第二次雙雷", "{火2} 二火兼雷，留在 A", "{雷2a} 看到雷就去空位。{火2} 不用再移動，在 A 先吃火再放雷。"]}
+       {"in": ["火2", ["雷2a", "雷2b"]], "lines": ["第二次雙雷", "{火2} 二火兼雷，留在 A", "{雷2單} 看到雷就去空位。{火2} 不用再移動，在 A 先吃火再放雷。"]}
      ]},
     {"time": 57, "lines": ["二火 · A 點", "{火2} 在 A 單吃二火", "{雷2a} 與 {雷2b} 已在外側，等雷炸完再回來。"],
      "variants": [
-       {"same": ["火2", "雷2a"], "lines": ["二火 · A 點", "{火2} 在 A 單吃二火", "{火2} 繼續留在 A 放雷。{雷2b} 在外側等雷結算。"]},
-       {"same": ["火2", "雷2b"], "lines": ["二火 · A 點", "{火2} 在 A 單吃二火", "{火2} 繼續留在 A 放雷。{雷2a} 在外側等雷結算。"]}
+       {"in": ["火2", ["雷2a", "雷2b"]], "lines": ["二火 · A 點", "{火2} 在 A 單吃二火", "{火2} 繼續留在 A 放雷。{雷2單} 在外側等雷結算。"]}
      ]},
     {"time": 60, "lines": ["雙雷收尾", "兩道雷在外側結算", "準備台詞二。記住 {火2} 吃過二火，三火留在外面。"],
      "variants": [
-       {"same": ["火2", "雷2a"], "lines": ["雙雷收尾", "A 點與外側各放一道雷", "準備台詞二。記住 {火2} 吃過二火，三火留在外面。"]},
-       {"same": ["火2", "雷2b"], "lines": ["雙雷收尾", "A 點與外側各放一道雷", "準備台詞二。記住 {火2} 吃過二火，三火留在外面。"]}
+       {"in": ["火2", ["雷2a", "雷2b"]], "lines": ["雙雷收尾", "A 點與外側各放一道雷", "準備台詞二。記住 {火2} 吃過二火，三火留在外面。"]}
      ]}
   ]
 }
