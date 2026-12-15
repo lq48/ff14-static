@@ -1,0 +1,77 @@
+/* 僅校對視窗使用，保留閱讀播放器原有樣式。 */
+dialog.na-app.cal{width:min(1370px,97vw)}
+.cal .na-wrap{max-width:none;padding:18px 22px}
+.cal .na-title>div:first-child,.cal-heading,.cal-actions,.cal-link,.cal-nav,.cal-step{display:flex;align-items:center;gap:8px}
+.cal .na-title small{background:#af4021;color:white;padding:5px 11px;border-radius:7px;font-size:14px;white-space:nowrap}
+.cal .na-title h2{font-size:22px;margin:0 0 0 6px}
+.cal .na-grid{--size:min(690px,calc(97vw - 645px),max(450px,calc(97dvh - 270px)));grid-template-columns:minmax(198px,1fr) var(--size) minmax(330px,1.38fr);gap:18px}
+.cal .na-timeline,.cal .na-panel,.cal-copy{padding:13px;background:var(--paper);border:1px solid var(--sep);border-radius:15px}
+.cal .na-timeline{height:calc(var(--size) + 108px);display:flex;flex-direction:column}
+.cal-heading,.cal .na-ph{font-size:15px;font-weight:750;justify-content:space-between;margin-bottom:10px}
+.cal-heading span,.cal .na-ph span{font-size:12px;letter-spacing:.04em;color:var(--golden);background:#f3ead8;padding:3px 9px;border-radius:6px}
+.cal-frames{position:relative;overflow:auto;scrollbar-width:thin;scrollbar-color:#dfd4bf transparent}
+.cal-frames button{display:flex;align-items:center;gap:12px;width:100%;padding:6px 9px;min-height:32px;font-size:14px;background:none;border:0;text-align:left}
+.cal-frames span,.cal-ids,.cal .na-phase,.cal-nav strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cal-frames time,.cal-step output{font:600 13px/1.5 ui-monospace,monospace;color:#806949}
+.cal-frames [aria-current]{background:var(--pine);color:white}
+.cal-frames [aria-current] time{color:#ffdc95}
+.cal-frames [aria-current]:focus-visible{outline-offset:-3px}
+.cal .na-board svg{touch-action:none;user-select:none}
+.cal :is([data-unit],.na-pack){cursor:grab}
+.cal :is([data-unit],.na-pack):hover .na-ring{display:block}
+.cal .na-board .tracked{cursor:grabbing}
+.cal .na-phase{max-width:88%}
+.cal-coord{position:absolute;left:2%;bottom:2%;color:#e6ddc7;background:#14181dec;border:1px solid #454944;border-radius:8px;padding:7px 10px;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
+.cal .na-board:has(.tracked) .cal-coord{color:#ffe2a6;border-color:#ddc087}
+.cal-nav,.cal-link{justify-content:space-between}
+.cal-nav{margin:10px 0 8px;text-align:center}
+.cal-nav strong{display:block;font-size:14px;max-width:182px}
+.cal-step{justify-content:space-between}
+.cal-step button{font-size:13px;min-height:29px;padding:3px 8px;border-radius:7px}
+.cal-step output{color:var(--pine);font-size:16px}
+.cal-link,.cal-actions span,.cal-copy small{font-size:13px;color:var(--quiet)}
+.cal-link label{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px}
+.cal-link input{width:16px;height:16px}
+.cal .na-side{gap:10px}
+.cal .na-panel{padding:11px 13px}
+.cal .na-ph{margin-bottom:6px}
+.cal .na-rows{padding:4px 8px}
+.cal .na-person{min-height:29px;cursor:default;overflow:hidden}
+.cal .na-person b{font:700 12px/21px system-ui;flex:none}
+.cal .na-debuffs img{width:17px}
+.cal .na-debuffs em{font-size:12px}
+.cal-ids{margin-left:auto;font-size:12px;font-weight:500;color:#d5d7d6}
+.cal-ids.active{color:#ffe2a6;font-weight:750}
+.cal-copy{display:grid;gap:7px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.cal-copy .cal-heading{margin:0}
+.cal-copy label{font-size:13px;font-weight:650;color:var(--quiet)}
+.cal-copy :is(input,textarea,select){display:block;min-width:0;width:100%;background:white;border:1px solid #d7cbb4;color:var(--text);font-family:inherit;font-size:14px;line-height:1.5;border-radius:7px;padding:6px 9px;resize:vertical}
+.cal-copy :is(input,textarea){margin-top:3px;cursor:text}
+.cal-copy small{font-size:12px}
+.cal-actions{margin-top:12px;padding-top:12px;border-top:1px solid var(--sep);flex-wrap:wrap}
+.cal-actions span{margin-left:auto;margin-right:7px}
+.cal-actions [data-apply]{background:var(--pine);color:white;border-color:var(--pine)}
+.cal-actions [data-apply]:hover{background:#3c7058;color:white}
+.cal-errors{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;max-height:110px;background:#ffebe2;color:#942c1f;border:1px solid #dfab91;border-radius:10px;font-size:14px;padding:10px;margin-top:10px}
+@media(max-width:1130px){
+ .cal .na-grid{grid-template-columns:minmax(0,1fr) minmax(300px,36%);gap:12px}
+ .cal .na-timeline{grid-column:1/-1;height:auto;padding:8px}
+ .cal .na-timeline .cal-heading{display:none}
+ .cal-frames{display:flex}
+ .cal-frames button{display:grid;gap:0;width:auto;flex:none}
+ .cal .na-title{flex-wrap:wrap;gap:8px}
+ .cal .na-options{flex-wrap:wrap}
+ .cal .na-wrap{padding:12px}
+ .cal-nav>button{font-size:13px;padding:5px}
+ .cal-coord{bottom:54px;max-width:96%}
+ .cal-actions span{display:none}
+ .cal-actions [data-exit]{margin-left:auto}
+}
+@media(max-height:810px){
+ .cal .na-wrap{padding-block:10px}
+ .cal .na-title,.cal-actions{margin:6px 0}
+ .cal .na-person{min-height:24px}
+ .cal-copy{gap:4px;padding-block:8px}
+ .cal-copy textarea{height:60px}
+ .cal-copy small{display:none}
+}

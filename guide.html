@@ -154,6 +154,7 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .g-drill>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .g-drill strong{color:var(--accent)}
 .g-drill [role=status]:not(:empty){margin-top:4px;color:var(--warn)}
+@media (width < 740px){.drill-actions [data-action="calibrate"]{display:none}}
 .drill-actions{border-top:1px solid var(--line);padding-top:10px}
 .drill-actions strong{font-size:13px;color:var(--accent);margin-right:auto}
 .drill-fields{display:flex;flex-wrap:wrap;gap:10px}
@@ -407,7 +408,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=5" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=6" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
@@ -444,7 +445,12 @@ function drillTime(value) {
   return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
 }
 const invalidDrill = "演練資料有誤，請聯絡攻略作者";
-const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=2" + retry));
+const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=3" + retry));
+const loadCalibration = lazyAction("校對工具", async retry => {
+  const tools = await import("./drill-calibrate-ui.js?v=2" + retry);
+  await tools.loadStyle(retry);
+  return tools;
+});
 const loadDrillEditor = lazyAction("演練資料工具", retry => import("./guide-drill-editor.js?v=1" + retry));
 const isCustom = b => Object.hasOwn(b, "data");
 async function inspectDrill(raw, stored = true) {
@@ -525,12 +531,31 @@ async function editDrill(button) {
     if (!writable() || dB(b.id) !== b) return;
     if (raw === undefined) delete b.data; else b.data = raw;
     touch(); keepView(viewAnchor(), render);
+    return true;
   };
   if (button.dataset.action === "reset") {
     if (confirm("還原為範本？這個區塊的自訂資料將從草稿移除。")) apply();
     return;
   }
   if (!entry) { toast("請先選擇演練"); return; }
+  if (button.dataset.action === "calibrate") {
+    const desktop = () => matchMedia("(min-width:740px)").matches;
+    if (!desktop()) return;
+    const tools = await loadCalibration(button, toast);
+    if (!tools || !writable()) return;
+    try {
+      const player = await entry.load();
+      const session = await player.load(isCustom(b) ? {data:JSON.parse(b.data)} : {});
+      if (!desktop() || !writable() || dB(b.id) !== b) return;
+      await player.open({session, scenario:b.scenario, time:b.start,
+        calibrate:tools.calibration(b.start, raw => {
+          if (!apply(raw)) return false;
+          toast("已套用至草稿，儲存攻略後才會生效");
+          return true;
+        })});
+    } catch { toast("無法開啟校對，請檢查演練資料或重試"); }
+    return;
+  }
   const tools = await loadDrillEditor(button, toast);
   if (!tools || !writable()) return;
   const preview = async data => {
@@ -978,7 +1003,7 @@ function drillFields(b) {
     <label>說明<input ${attrs("cap")} value="${esc(b.cap)}" maxlength="${LIM.cap}" placeholder="可不填"></label>
   </div>${canEdit(curGuide()) ? `<div class="row drill-actions">
     <strong>${isCustom(b) ? "自訂資料" : "範本"}</strong>
-    ${action("export", "匯出 JSON")}${action("copy", "複製到剪貼簿")}${action("import", "匯入 JSON")}
+    ${action("calibrate", "校對演練")}${action("export", "匯出 JSON")}${action("copy", "複製到剪貼簿")}${action("import", "匯入 JSON")}
     ${isCustom(b) ? action("reset", "還原為範本") : ""}
   </div>` : ""}`;
 }
