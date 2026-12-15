@@ -23,6 +23,10 @@ async def main():
     ok(await p.locator('[data-desk="practice"]').count()==0,"站位演練模式已移除")
     ok(await p.locator('.g-tools [data-desk="study"]').is_visible() and await p.locator('.g-tools [data-desk="maponly"]').is_visible(),"文章上方工具列：逐步閱讀、只看圖")
     ok(await p.locator('.g-tools .g-role').count()==1,"視角設定移到工具列")
+    ok(await p.locator('.g-tools .g-partymode').count()==1 and "有狀態時顯示" in await p.locator('.g-tools .g-partymode').inner_text(),"小隊列表改成有文字說明的選單")
+    ok("篇" not in await p.locator(".g-mast").inner_text(),"目錄標題不顯示篇數")
+    gap=await p.evaluate("document.querySelector('#main .art').getBoundingClientRect().left-document.querySelector('nav.toc').getBoundingClientRect().right")
+    ok(gap<=40,"目錄與文章的間距不過大："+str(round(gap)))
     await p.screenshot(path=OUT+"/guide-reader-top.png")
     box=await p.locator(".art").bounding_box()
     # 捲到第三節後開始逐步閱讀
@@ -42,7 +46,29 @@ async def main():
     ok(await p.locator(".g-lesson").count()==0,"Esc 回到全文")
     top=await p.locator('[data-vb="h2"]').evaluate("el=>el.getBoundingClientRect().top")
     ok(-5<top<250,"回到全文後停在剛才那一節："+str(top))
-    await p.click('[data-desk="maponly"]');await p.wait_for_timeout(200)
+    # 剛進入逐步閱讀、沒換段落就結束：回到原本的捲動位置
+    await p.evaluate("scrollTo(0,120)");await p.wait_for_timeout(300)
+    y0=await p.evaluate("scrollY")
+    await p.click('.g-tools [data-desk="study"]');await p.wait_for_selector(".g-lesson")
+    await p.click('.g-tools [data-desk="full"]');await p.wait_for_timeout(300)
+    y1=await p.evaluate("[scrollY,document.documentElement.scrollHeight-innerHeight]")
+    ok(abs(y1[0]-y0)<2,"沒換段落就結束逐步閱讀：回到原本位置"+str((y0,y1)))
+    # 逐步閱讀切換段落時，畫面一律從文章頂端開始（長短段落一致）
+    await p.click('.g-tools [data-desk="study"]');await p.wait_for_selector(".g-lesson")
+    tops=[]
+    for _ in range(3):
+        tops.append(round(await p.locator(".art").evaluate("e=>e.getBoundingClientRect().top")))
+        await p.click('.g-move [data-desk="next"]');await p.wait_for_timeout(200)
+    ok(len(set(tops))==1,"逐步閱讀每次切換，都從頁面頂端開始："+str(tops))
+    await p.keyboard.press("Escape");await p.wait_for_timeout(300)
+    # 只看圖：切換前後，畫面上的錨點（站位圖）位置不變
+    await p.locator('[data-vb="xp1"]').evaluate("el=>el.scrollIntoView({block:'center'})");await p.wait_for_timeout(300)
+    A="""()=>{const v=[...document.querySelectorAll('#main .art .vb')].find(x=>!x.classList.contains('g-txt')&&x.getBoundingClientRect().bottom>96);return [v.dataset.vb,v.getBoundingClientRect().top]}"""
+    aid,t0=await p.evaluate(A)
+    await p.evaluate("document.querySelector('[data-desk=maponly]').click()");await p.wait_for_timeout(400)
+    t1=await p.locator(f'[data-vb="{aid}"]').evaluate("e=>e.getBoundingClientRect().top")
+    clamped=await p.evaluate("Math.abs(scrollY-(document.documentElement.scrollHeight-innerHeight))<2")
+    ok(abs(t0-t1)<2 or clamped,"只看圖切換時，畫面最上方的標題或圖不移動："+str((aid,t0,t1)))
     ok(not await p.locator('[data-vb="p1"]').is_visible() and await p.locator('[data-vb="h1"]').is_visible() and await p.locator('[data-vb="xp1"]').is_visible(),"只看圖：收起文字，保留標題和站位圖")
     ok(await p.locator('[data-desk="maponly"]').inner_text()=="顯示全文","只看圖可以切回")
     await p.click('[data-desk="maponly"]');await p.wait_for_timeout(200)

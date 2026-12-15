@@ -29,7 +29,8 @@
 .g-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(242px,20vw,335px);align-items:start;gap:clamp(15px,1.6vw,30px);max-width:1340px;margin:auto}
 .g-shell.g-wide,.g-shell.g-study{max-width:none}
 /* 閱讀版面：只有文章一欄（左欄目錄在外層），全文與逐步閱讀同寬，切換時不跳動 */
-.g-shell.g-read,.g-shell.g-read.g-study{grid-template-columns:minmax(0,1fr);max-width:1100px}
+.g-shell.g-read,.g-shell.g-read.g-study{grid-template-columns:minmax(0,1fr);max-width:1100px;margin-left:0}
+.g-tools .g-picker label{display:flex;gap:6px;align-items:center}
 .g-shell.g-read.g-wide{max-width:none}
 .g-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .g-tools>.gd{min-height:34px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:700}
