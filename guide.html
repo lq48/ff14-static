@@ -149,6 +149,15 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .alseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px;flex:none}
 .alseg button{border:0;background:transparent;border-radius:999px;min-height:32px;padding:0 12px;font-size:13px;color:var(--muted)}
 .alseg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.g-drill{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 18px;margin:16px 0;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px}
+.g-drill>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.g-drill strong{color:var(--accent)}
+.g-drill [role=status]:not(:empty){margin-top:4px;color:var(--warn)}
+.drill-fields{display:flex;flex-wrap:wrap;gap:10px}
+.drill-fields label{flex:1 1 125px;min-width:0}
+.drill-fields label:first-child{flex-basis:235px}
+.drill-fields label:last-child{flex-basis:100%}
+.drill-fields .f{display:block;width:100%;margin-top:4px}
 .warnbox{padding:12px 14px;border-radius:12px;background:var(--surface2);color:var(--muted);font-size:14px}
 /* 編輯 */
 .ed-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:14px}
@@ -210,7 +219,7 @@ a.btn{text-decoration:none;color:inherit}
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=3";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=4";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
@@ -229,7 +238,7 @@ mountNav({ page: "team", auth, bottom: false });
 /* ===== 攻略法：圖文攻略（每個固團各寫各的）=====
    資料：statics/{tid}/guides/{gid} = {did, stage, title, order, blocks:[…], by, createdAt, updatedAt, updatedBy}
          statics/{tid}/guideImgs/{id} = {gid, data, by, createdAt}（壓縮後的圖片）
-   區塊：h 小標題、p 文字、ul 條列、img 圖片、xp 站位圖（文章自己的）、xpref 站位圖（從減傷軸挑）、video 影片
+   區塊：h 小標題、p 文字、ul 條列、img 圖片、xp 站位圖（文章自己的）、xpref 站位圖（從減傷軸挑）、video 影片、drill 動態演練
    文字裡可以用 **粗體**、[文字](連結)；連結只接受：mit:列 id（減傷軸）、g:文章 id#區塊 id（攻略）、https 網址
    顯示時一律跳脫成純文字，影片只接受 YouTube／Bilibili 的影片編號，圖片只接受我們自己存的圖 */
 const qs = new URLSearchParams(location.search);
@@ -388,6 +397,71 @@ function sideOf(b) {
   const n = Math.floor(+b.n || 0);
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
+/* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
+const naelModule = (retry = "") => import("./arena-nael.js?v=3" + retry);
+const drills = new Map([
+  ["ucob-p2-nael1", {
+    name: "絕巴哈 P2 奈爾｜台詞一至二火",
+    load: lazyAction("演練", async retry => {
+      const { loadDrill, openNael } = await naelModule(retry);
+      await loadDrill();
+      return async options => {
+        if ($("dialog.na-app")) return;
+        await openNael(options);
+        // 僅新卡片的「開始演練」自動播放，舊校對入口仍停在起始畫面。
+        const range = $("dialog.na-app[open] .na-seek");
+        if (range && range.valueAsNumber < Number(range.max)) $("dialog.na-app[open] .na-play").click();
+      };
+    })
+  }]
+]);
+const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
+
+function drillError(b) {
+  if (typeof b.src !== "string" || !/^[a-z0-9-]{1,64}$/.test(b.src)) return "請重新選擇演練";
+  if (b.start !== undefined && !Number.isFinite(b.start)) return "開始時間請填秒數或分:秒，例如 00:52";
+  if (b.scenario !== undefined && !scenarios.has(b.scenario)) return "請重新選擇演練情境";
+  return "";
+}
+function validateDrills(blocks) {
+  for (const [i, b] of blocks.entries()) {
+    if (b?.t !== "drill") continue;
+    const error = drillError(b);
+    if (error) { toast(`第 ${i + 1} 個區塊，${error}`); return false; }
+  }
+  return true;
+}
+function drillTime(value) {
+  const s = value.trim();
+  const m = s.match(/^(\d+):([0-5]?\d(?:\.\d+)?)$/);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  // 保留未完成的輸入，避免重繪或儲存時被轉成 0。
+  return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
+}
+function drillView(b) {
+  const entry = drills.get(b.src);
+  const error = drillError(b) || (!entry && "找不到這個演練，請聯絡攻略作者。");
+  const name = entry?.name || "動態演練";
+  return `<div class="g-drill">
+    <div><strong>${esc(name)}</strong>${b.cap ? `<div>${esc(b.cap)}</div>` : ""}
+      <div class="hint" role="status">${esc(error || "")}</div></div>
+    ${error ? "" : `<button type="button" class="btn primary" data-a="drill" data-b="${esc(b.id)}">開始演練</button>`}
+  </div>`;
+}
+async function playDrill(button) {
+  const g = curGuide();
+  if (!g || !canView() || (editing && !desk.preview)) return;
+  const b = (editing ? draft : g).blocks.find(x => x?.t === "drill" && x.id === button.dataset.b);
+  const entry = b && drills.get(b.src);
+  if (!entry || drillError(b)) return;
+  const status = button.closest(".g-drill").querySelector("[role=status]");
+  status.textContent = "";
+  const open = await entry.load(button, message => { status.textContent = message; });
+  if (open && button.isConnected && canView() && curGuide()?.id === g.id) {
+    await open({ time: b.start, scenario: b.scenario });
+  }
+}
+
 function cleanBlocks(bs) {
   return (Array.isArray(bs) ? bs : []).slice(0, LIM.blocks).filter(b => b && typeof b === "object" && typeof b.t === "string").map(b => {
     const id = MIT_ID.test(b.id || "") ? b.id : uid(), cap = String(b.cap || "").slice(0, LIM.cap);
@@ -395,6 +469,13 @@ function cleanBlocks(bs) {
     if (b.t === "p") return { id, t: "p", text: String(b.text || "").slice(0, LIM.text) };
     if (b.t === "ul") return { id, t: "ul", items: (Array.isArray(b.items) ? b.items : []).map(x => String(x || "").slice(0, 400)).filter(x => x.trim()).slice(0, LIM.items) };
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
+    if (b.t === "drill") {
+      const block = { id, t: "drill", src: b.src };
+      if (b.start !== undefined) block.start = b.start;
+      if (b.scenario !== undefined) block.scenario = b.scenario;
+      if (cap) block.cap = cap;
+      return block;
+    }
     if (b.t === "xp") { const xs = xpEntries(b); return xs.length ? { id, t: "xp", xs, cap, ...sideOf(b), ...cleanMarks(b) } : null; }
     if (b.t === "xpref") return MIT_ID.test(b.row || "") ? { id, t: "xpref", row: b.row, v: Math.max(0, Math.min(7, +b.v || 0)), cap, ...sideOf(b), ...cleanMarks(b) } : null;
     if (b.t === "swap") { const gs = swapGroups(b); return gs ? { id, t: "swap", gs, cap } : null; }
@@ -473,7 +554,8 @@ function render() {
   app.innerHTML = h;
   if (g) desk.install();
   // 校對入口只在原文與逐步預習出現，文章和減傷軸資料不變。
-  if(g && !editing && canEdit(g) && did==="ucob" && deskRoles().includes("H3")){
+  if(g && !editing && canEdit(g) && did==="ucob" && deskRoles().includes("H3")
+      && !g.blocks?.some(b => b?.t === "drill")){
     const headers=Array.from(app.querySelectorAll("article h3.bh"));
     for(const h of headers){
       const title=h.textContent.trim();
@@ -489,7 +571,7 @@ function render() {
         const both=run.dataset.scenario==="both";
         delete run.dataset.scenario;
         try{
-          const {openNael}=await import("./arena-nael.js?v=3");
+          const {openNael}=await naelModule();
           if(!editing && curGuide()?.id===g.id && canView() && canEdit(g))openNael({time:second||both?52:30,scenario:both?"both":"random"});
         }catch(err){console.warn(err);toast("無法載入演練，請重新整理後再試")}
         finally{run.disabled=false}
@@ -598,6 +680,7 @@ function blockView(b) {
     if (!imgAll && !imgOpen.has(b.id)) return '<figure class="bimg cl"><button type="button" class="imgtg" data-a="imgopen" data-b="' + esc(b.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>顯示圖片' + (b.cap ? "：" + esc(b.cap) : "") + '</button></figure>';
     return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + (imgAll ? "" : '<button type="button" class="imgclose" data-a="imgclose" data-b="' + esc(b.id) + '">收起圖片</button>') + '</figure>';
   }
+  if (b.t === "drill") return drillView(b);
   if (b.t === "xp") return '<figure class="bxp"><div class="xpm" data-xp="' + esc(b.id) + '"></div>' + cap + '</figure>';
   if (b.t === "xpref") {
     const r = rowOf(b.row), pl = plans[did] || {};
@@ -777,13 +860,35 @@ function mountOne(el, key, entries, v0) {
 }
 
 /* ===== 編輯 ===== */
-const TYPE_N = { h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具", burn: "燃燒擊踩塔小工具", lc: "生命計數法小工具" };
+function drillFields(b) {
+  const id = esc(b.id);
+  const attrs = key => `class="f" data-b="${id}" data-bf="${key}"`;
+  const option = (key, text, selected) => `<option value="${esc(key)}"${selected ? " selected" : ""}>${esc(text)}</option>`;
+  const scenario = b.scenario === undefined ? "random" : b.scenario;
+  const time = Number.isInteger(b.start) && b.start >= 0 ? fmtT(b.start).padStart(5, "0") : b.start;
+  return `<div class="drill-fields">
+    <label>演練<select ${attrs("src")}>
+      ${drills.has(b.src) ? "" : option("", "找不到演練，請重新選擇", true)}
+      ${[...drills].map(([key, d]) => option(key, d.name, key === b.src)).join("")}
+    </select></label>
+    <label>開始時間<input ${attrs("start")} value="${esc(time)}" placeholder="預設起點" list="times-${id}">
+      <datalist id="times-${id}"><option value="00:30">台詞一</option><option value="00:52">第二次火連線</option></datalist>
+    </label>
+    <label>情境<select ${attrs("scenario")}>
+      ${scenarios.has(scenario) ? "" : option("", "請重新選擇", true)}
+      ${[...scenarios].map(([key, text]) => option(key, text, key === scenario)).join("")}
+    </select></label>
+    <label>說明<input ${attrs("cap")} value="${esc(b.cap)}" maxlength="${LIM.cap}" placeholder="可不填"></label>
+  </div>`;
+}
+
+const TYPE_N = { drill: "動態演練", h: "小標題", p: "文字", ul: "條列", img: "圖片", xp: "站位圖（這篇文章的）", xpref: "站位圖（減傷軸）", video: "影片", swap: "換組小工具", fof: "罪壤斷連線小工具", burn: "燃燒擊踩塔小工具", lc: "生命計數法小工具" };
 function editHTML(g) {
   const d = draft, n = d.blocks.length;
   let h = '<div class="art"><div class="savebar"><b>編輯中</b><span class="hint">' + (dirty ? "還沒儲存" : "沒有變更") + '</span><span class="sp"></span>' +
     (canAll() ? '<button class="btn danger" data-a="delg">刪除這篇</button>' : "") + '<button class="btn" data-a="cancel">取消</button><button class="btn" data-a="save" title="儲存後繼續編輯（Ctrl＋S）"' + (saving ? " disabled" : "") + '>' + (saving ? "儲存中…" : "儲存") + '</button><button class="btn primary" data-a="done" title="儲存並回到閱讀畫面"' + (saving ? " disabled" : "") + '>完成</button></div>';
   h += '<div class="ed-top"><label>標題<input class="f ed-title" data-f="title" maxlength="' + LIM.title + '" value="' + esc(d.title) + '"></label><label>階段<select class="f" data-f="stage"><option value="">不分階段（目錄最上面）</option>' + stagesOf(did).map(s => '<option value="' + esc(s.id) + '"' + (s.id === d.stage ? " selected" : "") + '>' + esc(s.name) + '</option>').join("") + '</select></label></div>';
-  const bar = at => '<div class="addbar' + (at === "" ? "" : " inl") + '"><span class="hint" style="align-self:center">' + (at === "" ? "新增：" : "在這裡插入：") + '</span>' + [["h", "小標題"], ["p", "文字"], ["ul", "條列"], ["img", "圖片"], ["xpnew", "站位圖"], ["video", "影片"], ["note","提醒"], ["paths","分支"], ["grid","表格"]].map(([k, t]) => '<button class="btn" data-a="add" data-t="' + k + '" data-at="' + at + '">' + IC.plus + t + '</button>').join("") + (at === "" ? "" : '<button class="btn" data-a="insx">關閉</button>') + '</div>';
+  const bar = at => '<div class="addbar' + (at === "" ? "" : " inl") + '"><span class="hint" style="align-self:center">' + (at === "" ? "新增：" : "在這裡插入：") + '</span>' + [["h", "小標題"], ["p", "文字"], ["ul", "條列"], ["img", "圖片"], ["xpnew", "站位圖"], ["drill", "動態演練"], ["video", "影片"], ["note","提醒"], ["paths","分支"], ["grid","表格"]].map(([k, t]) => '<button class="btn" data-a="add" data-t="' + k + '" data-at="' + at + '">' + IC.plus + t + '</button>').join("") + (at === "" ? "" : '<button class="btn" data-a="insx">關閉</button>') + '</div>';
   d.blocks.forEach((b, i) => {
     h += insAt === i ? bar(i) : '<button type="button" class="ins" data-a="insat" data-i="' + i + '" aria-label="在這裡插入區塊">＋ 插入</button>';
     h += '<div class="eb" id="b-' + esc(b.id) + '" data-bid="' + esc(b.id) + '"><div class="eb-h"><span class="dragh" draggable="true" data-drag="' + esc(b.id) + '" title="按住拖曳調整順序" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="4" r="1.3"/><circle cx="10.5" cy="4" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12" r="1.3"/><circle cx="10.5" cy="12" r="1.3"/></svg></span><b>' + TYPE_N[b.t] + '</b><span class="sp"></span>' +
@@ -795,6 +900,7 @@ function editHTML(g) {
       h += '<div class="fmt"><button class="btn" data-a="fbold" data-b="' + esc(b.id) + '"><b>粗體</b></button><button class="btn" data-a="flink" data-b="' + esc(b.id) + '">插入連結</button><button class="btn" data-a="ficon" data-b="' + esc(b.id) + '">插入圖示</button></div>';
       h += '<textarea class="f" data-bf="' + (b.t === "p" ? "text" : "items") + '" data-b="' + esc(b.id) + '" maxlength="' + LIM.text + '" placeholder="' + (b.t === "p" ? "內文。**粗體**、[文字](連結)" : "一行一項") + '">' + esc(b.t === "p" ? b.text : b.items.join("\n")) + '</textarea>';
     } else if (b.t === "img") h += '<span data-gimg="' + esc(b.img) + '" data-thumb="1">載入中…</span><div class="row"><div class="alseg" role="group" aria-label="圖片位置">' + [["l", "靠左"], ["c", "置中"], ["r", "靠右"]].map(([k, t]) => '<button type="button" data-a="bal" data-b="' + esc(b.id) + '" data-v="' + k + '" aria-pressed="' + ((b.al || "c") === k) + '">' + t + '</button>').join("") + '</div><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
+    else if (b.t === "drill") h += drillFields(b);
     else if (b.t === "xp") h += '<div class="bxp" style="margin:0"><div class="xpm" data-xp="' + esc(b.id) + '"></div></div><div class="row"><button class="btn" data-a="xped" data-b="' + esc(b.id) + '">' + IC.edit + '調整站位</button><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>';
     else if (b.t === "xpref") { const r = rowOf(b.row); h += '<p class="hint">減傷軸 ' + esc(r ? (r.stage ? r.stage + " " : "") + (r.t ? r.t + " " : "") + (r.mech || "") : "（找不到這一列）") + '・站位圖會跟著減傷軸更新</p><div class="row"><input class="f" data-bf="cap" data-b="' + esc(b.id) + '" value="' + esc(b.cap) + '" maxlength="' + LIM.cap + '" placeholder="圖說（可不填）"></div>'; }
     if ((b.t === "xp" || b.t === "xpref")) h += '<div class="row"><label class="hint"><input type="checkbox" data-bf="side" data-b="' + esc(b.id) + '"' + (b.side ? " checked" : "") + '> 桌機時固定在右邊，和下面的區塊並排</label><label class="hint">並排<input class="f" style="width:64px;display:inline-block;margin:0 4px" inputmode="numeric" data-bf="n" data-b="' + esc(b.id) + '" value="' + esc(b.n || "") + '" placeholder="到下個小標題">個區塊</label></div>';
@@ -838,7 +944,8 @@ async function save(done) {
   if (desk.preview || document.querySelector("dialog.g-dialog[open]")) return;
   const g = curGuide(); if (!g || !canEdit(g) || saving) return;
   if (done && !dirty) { stopEdit(); return; }
-  const blocks = cleanBlocks(draft.blocks.map(b => b.t === "ul" ? b : b));
+  if (!validateDrills(draft.blocks)) return;
+  const blocks = cleanBlocks(draft.blocks);
   saving = true; document.querySelectorAll('.savebar [data-a="save"],.savebar [data-a="done"]').forEach(b => { b.disabled = true; if (b.dataset.a === "save") b.textContent = "儲存中…"; });
   try {
     await setDoc(gRef(g.id), { did: g.did, stage: draft.stage || "", title: (draft.title || "").trim().slice(0, LIM.title) || "未命名", order: +g.order || 0, blocks, by: g.by, createdAt: g.createdAt || Date.now(), updatedAt: Date.now(), updatedBy: me.uid });
@@ -867,6 +974,7 @@ function insertAround(id, before, after, ph) {
 const loadFiles = lazyAction("攻略檔案工具", retry => import("./guide-files.js?v=1" + retry));
 async function doImport(mode) {
   const { imp: im, dup: ex, tools } = modal;
+  if (!validateDrills(im.blocks)) return;
   if (mode === "replace" && !canEdit(ex)) { toast("沒有權限改那篇文章"); return; }
   modal.busy = true; renderModal();
   try {
@@ -896,6 +1004,7 @@ async function onClick(e) {
   const b = e.target.closest("[data-a],[data-g]"); if (!b) return;
   if (b.dataset.g != null && !b.dataset.a) { if (editing) { e.preventDefault(); toast("先儲存或取消編輯"); return; } e.preventDefault(); gid = b.dataset.g; history.replaceState(null, "", gHref(gid)); render(); const d = b.closest("details"); if (d) d.open = false; scrollTo(0, 0); return; }
   const a = b.dataset.a;
+  if (a === "drill") return playDrill(b);
   if (a === "stepgo") {
     if (desk.follow(b)) return;
     /* 跳到站位圖的第 n 步：同一組並排的那張；沒有的話用下面最近的一張，再沒有就用上面的 */
@@ -994,7 +1103,8 @@ async function onClick(e) {
     if (t === "img") { $("#up").click(); return; }
     if (t === "xpnew") { modal = { k: "xpnew" }; renderModal(); return; }
     if (t === "video") { modal = { k: "video" }; renderModal(); return; }
-    const nb = { id: uid(), t: Object.hasOwn(templates,t) ? "p" : t, text: Object.hasOwn(templates,t) ? templates[t] : "", items: [], cap: "" }; insBlock(nb); touch(); render();
+    const nb = t === "drill" ? { id: uid(), t, src: drills.keys().next().value }
+      : { id: uid(), t: Object.hasOwn(templates,t) ? "p" : t, text: Object.hasOwn(templates,t) ? templates[t] : "", items: [], cap: "" }; insBlock(nb); touch(); render();
     const el = document.querySelector('[data-b="' + nb.id + '"][data-bf]'); if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
   }
   else if (a === "xped") {
@@ -1028,7 +1138,10 @@ function onInput(e) {
   if (t.dataset.b && draft) lastB = t.dataset.b;
   if (t.dataset.bf && draft) {
     const b = dB(t.dataset.b); if (!b) return;
-    if (t.dataset.bf === "items") b.items = t.value.split("\n").slice(0, LIM.items);
+    if (b.t === "drill" && t.dataset.bf === "start") {
+      if (t.value.trim()) b.start = drillTime(t.value); else delete b.start;
+    }
+    else if (t.dataset.bf === "items") b.items = t.value.split("\n").slice(0, LIM.items);
     else if (t.dataset.bf === "s") b.s = parseT(t.value);
     else if (t.dataset.bf === "e") b.e = t.value.trim() ? parseT(t.value) : 0;
     else if (t.dataset.bf === "sub") { if (t.checked) b.sub = true; else delete b.sub; }
