@@ -240,6 +240,44 @@ function drillFailure(root,err,close){
  exit.onclick=close;
  if(root.open)exit.focus({preventScroll:true})
 }
+// 僅閱讀播放器使用兩欄。校對模式保留原本的影格與文字編輯面板。
+function playerLayout(root, $, practice){
+ const side=$(".na-side"), timeline=$(".na-timeline"), panel=$(".na-panel");
+ side.classList.add("na-sidebar");
+ side.prepend(timeline);
+ practice.prepend($(".na-shuffle"));
+ const heading=timeline.querySelector(".na-eyebrow");
+ heading.insertAdjacentHTML("afterend",'<button class="na-fold-time" aria-expanded="true">機制時間軸</button>');
+ const fold=$(".na-fold-time");
+ fold.onclick=()=>fold.setAttribute("aria-expanded", String(fold.getAttribute("aria-expanded")!=="true"));
+
+ $(".na-ph b").outerHTML='<button class="na-fold-party" aria-expanded="true">小隊列表</button>';
+ const partyButton=$(".na-fold-party");
+ function setParty(collapsed){
+   partyButton.setAttribute("aria-expanded",String(!collapsed));
+   panel.classList.toggle("na-collapsed",collapsed)
+ }
+ function restoreParty(){
+   try{setParty(localStorage.getItem("drill-party-collapsed")==="1")}catch{}
+ }
+ restoreParty();
+ partyButton.onclick=()=>{
+   const collapsed=partyButton.getAttribute("aria-expanded")==="true";
+   setParty(collapsed);
+   try{localStorage.setItem("drill-party-collapsed",collapsed?"1":"0")}catch{}
+ };
+
+ // 標題、兩層控制列、快捷鍵與註腳依實際字體和內容計高，場地取剩餘高度。
+ const bars=[".na-title",".na-control",".na-practice",".na-keys",".na-foot"].map($);
+ const measure=new ResizeObserver(()=>{
+   if(!root.isConnected)return;
+   const h=bars.reduce((sum,bar)=>sum+bar.getBoundingClientRect().height,0);
+   root.style.setProperty("--bars",Math.ceil(h)+"px")
+ });
+ bars.forEach(bar=>measure.observe(bar));
+ return restoreParty
+}
+
 export function mountNael(root,options={},session=defaultScene){
  let {start,end}=session;
  const {roles,counters,widgets,meta,drill}=session;
@@ -301,7 +339,7 @@ export function mountNael(root,options={},session=defaultScene){
  const call=$(".na-call"),board=$(".na-board");
  function placeCall(){
    const item=stops.children[active];
-   const horizontal=getComputedStyle(stops).display==="flex";
+   const horizontal=getComputedStyle(stops).display!=="grid";
    const host=horizontal||!item?board:item;
    if(call.parentElement!==host){
      const focus=call.contains(document.activeElement)?document.activeElement:null;
@@ -434,6 +472,7 @@ export function mountNael(root,options={},session=defaultScene){
  practice.className="na-practice";
  practice.innerHTML='<label><input type="checkbox" class="na-hide"> 隱藏說明</label>';
  $(".na-control").after(practice);
+ const restoreParty=playerLayout(root,$,practice);
  const hide=$(".na-hide");
  try{hide.checked=localStorage.getItem("drill-hide-notes")==="1"}catch{}
  hide.onchange=()=>{
@@ -442,7 +481,7 @@ export function mountNael(root,options={},session=defaultScene){
  };
  if(inline){
    play.insertAdjacentHTML("beforeend","<span>開始演練</span>");
-   practice.prepend($(".na-shuffle"));
+   play.title="Space 播放／暫停 · ← → 切換機制 · Shift + ← → 微調 0.5 秒";
    practice.insertAdjacentHTML("beforeend",'<button class="na-full">全螢幕</button>');
    $(".na-full").onclick=()=>{
      if(document.querySelector("dialog.na-app"))return;
@@ -456,6 +495,7 @@ export function mountNael(root,options={},session=defaultScene){
        onClose(){
          if(!slot.isConnected)return;
          try{hide.checked=localStorage.getItem("drill-hide-notes")==="1"}catch{}
+         restoreParty();
          slot.replaceWith(root);
          $(".na-full").focus({preventScroll:true});
          scrollTo({top:y,behavior:"instant"})
