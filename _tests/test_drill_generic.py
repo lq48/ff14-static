@@ -70,6 +70,21 @@ const cycle=structuredClone(data);
 cycle.moves[0].positions.引導="boss+[1,2]";
 assert.match(validateDrill(cycle).join(" "),/循環參照/);
 console.log("PASS 王的影格依情境檢查時間、角度、座標和影格身分參照");
+// 固定點名時額外身分落在 ST，王只會找 MT 或 H1。重抽後才可能是同一人。
+const hidden=structuredClone(data);
+hidden.draws.push({kind:"one",ids:["額外"],fixed:["ST"]});
+hidden.priority.unshift("額外");
+hidden.moves[0].positions.額外="boss+[0,10]";
+hidden.moves[0].group="boss";
+const issues=validateDrill(hidden);
+for (const field of ["group","positions.額外"]) {
+  assert.ok(issues.some(s=>s.includes("moves[0]."+field) && s.includes("起點") && s.includes("循環參照")));
+}
+hidden.moves[0].group="@A";
+hidden.moves[0].positions.額外="@B+[0,10]";
+hidden.moves[1].group="boss";
+assert.deepEqual(validateDrill(hidden),[]);
+console.log("PASS 王引用的影格禁止人群與任何身分回指王，指出欄位與影格 id，其他影格仍可使用 boss");
 const north=resolveDrill(data,a),east=resolveDrill(data,{...a,options:{order:"east"}});
 assert.deepEqual(north.bossAt(2),{position:north.moves[0][1][a.ids.引導],face:350});
 assert.deepEqual(east.bossAt(2),{position:east.moves[0][1][a.ids.連線],face:90});
@@ -232,6 +247,41 @@ async def boss_editor(b):
     print("PASS 王的獨立影格可拖曳及復原重做，保留場標，修改朝向保留隊員參照，分支互不覆蓋")
 
 
+async def resolution_failure(b):
+    p, _, errors = await article(b,[NAEL])
+    # 只替換解析函式，驗證、抽選、播放器和校對都使用正式模組。
+    shim = """
+      export * from './arena-drill.js';
+      import {resolveDrill as real} from './arena-drill.js';
+      export function resolveDrill(...args) {
+        if (window.failOnce) {
+          window.failOnce=false;
+          throw new Error('mock resolveDrill');
+        }
+        return real(...args);
+      }
+    """
+    await p.route("**/arena-drill.js?v=*",lambda r:r.fulfill(body=shim,content_type="text/javascript"))
+    try:
+        entry = ".g-drill [data-a=drill]"
+        for action in [entry, ".na-shuffle", "[data-route=iron]", ".cal .na-shuffle"]:
+            if action != entry:
+                await p.click(ENTRY if action.startswith(".cal") else entry)
+                await p.locator("dialog.na-app[open] .na-row").first.wait_for()
+            await p.evaluate("window.failOnce=true")
+            await p.click(action)
+            alert = p.locator("dialog.na-app[open] [role=alert]")
+            assert await alert.inner_text()=="無法載入演練資料，請關閉後重試。"
+            assert not await p.evaluate("window.failOnce")
+            await p.keyboard.press("ArrowRight")
+            await p.click(".na-exit")
+            await p.wait_for_selector("dialog.na-app",state="detached")
+        assert not errors and not await writes(p), errors
+        print("PASS 模擬解析失敗，初次播放、重抽、切換路線與校對都顯示錯誤卡片，可關閉並重開")
+    finally:
+        await p.context.close()
+
+
 async def legacy(b,mobile):
     p, _, errors=await article(b,[NAEL])
     if mobile:
@@ -274,6 +324,7 @@ async def main():
             await author(b)
             await old_json(b)
             await boss_editor(b)
+            await resolution_failure(b)
         finally:
             await b.close()
 

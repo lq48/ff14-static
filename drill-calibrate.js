@@ -1,5 +1,5 @@
 // 編輯操作只複製異動的路徑，不改寫原始範本、已套用的草稿或歷史快照。
-import {enabled, textSource} from "./arena-drill.js?v=5";
+import {enabled, textSource} from "./arena-drill.js?v=6";
 
 export function identityAt(data, frame, ids, role) {
   const positions = data.moves[frame].positions ?? {};
