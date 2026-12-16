@@ -413,7 +413,7 @@ const drills = new Map([
       return {load:loadDrill, open:openNael, mount:mountNael};
     })
   }],
-  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=2", ...source}), open:openNael, mount:mountNael}; })}]
+  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=3", ...source}), open:openNael, mount:mountNael}; })}]
 ]);
 const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
 /* 播放模式：未指定時內嵌預設逐步，全螢幕沿用讀者設定；step＝每個機制提醒時暫停 */
