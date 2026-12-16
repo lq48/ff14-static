@@ -75,3 +75,9 @@ dialog.na-app.cal{width:min(1370px,97vw)}
  .cal-copy textarea{height:60px}
  .cal-copy small{display:none}
 }
+.cal-boss{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px;font-size:13px;font-weight:600}
+.cal-boss input,.cal-boss select{background:white;color:var(--pine);font:inherit;border:1px solid #d7cbb4;border-radius:7px;padding:4px 6px}
+.cal-boss input{width:72px}
+.cal-boss span{color:var(--quiet)}
+.cal-boss-handle{fill:transparent;stroke:#ffb5ad;stroke-width:1.5;stroke-dasharray:4 5;cursor:grab}
+.cal-boss-handle:hover,.cal-boss-handle.tracked{stroke:#ffe2a6;stroke-width:3}

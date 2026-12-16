@@ -1,5 +1,5 @@
 // 編輯操作只複製異動的路徑，不改寫原始範本、已套用的草稿或歷史快照。
-import {enabled, textSource} from "./arena-drill.js?v=4";
+import {enabled, textSource} from "./arena-drill.js?v=5";
 
 export function identityAt(data, frame, ids, role) {
   const positions = data.moves[frame].positions ?? {};
@@ -7,19 +7,19 @@ export function identityAt(data, frame, ids, role) {
 }
 
 // 輸入為場地絕對座標，北為正。依原始寫法保留參照點。
-export function encodePoint(data, original, [x, y]) {
+export function encodePoint(data, original, [x, y], boss) {
   if (Array.isArray(original)) return [Math.round(x), Math.round(y)];
   const anchor = original.split("+")[0];
-  const [ax, ay] = anchor === "boss" ? (data.boss.position ?? data.boss) :
+  const [ax, ay] = anchor === "boss" ? (boss ?? data.boss.position ?? data.boss) :
     data.waymarks.find(m => "@" + m.name === anchor).position;
   return anchor + "+[" + Math.round(x - ax) + "," + Math.round(y - ay) + "]";
 }
 
-export function moveAt(data, index, id, xy, linked = true) {
+export function moveAt(data, index, id, xy, linked = true, boss) {
   const moves = data.moves.slice();
   const read = i => id ? moves[i]?.positions?.[id] : moves[i]?.group;
   const original = read(index);
-  const value = encodePoint(data, original, xy);
+  const value = encodePoint(data, original, xy, boss);
   const equal = i => JSON.stringify(read(i)) === JSON.stringify(original);
   let first = index, last = index;
   if (linked) {
@@ -87,4 +87,19 @@ export function branchView(data, values) {
 export function writeBranch(data, values, key, edited) {
   let index = 0;
   return {...data,[key]:data[key].map(row => enabled(row,values) ? edited[key][index++] : row)};
+}
+
+// 直接編輯原始索引，互斥情境的同秒影格不會一起改動。
+// 拖離隊員後改存絕對座標，單改朝向時保留原本的身分參照。
+export function editBoss(data, index, {position, face}) {
+  const keys = data.boss.keys.slice();
+  const key = {...keys[index]};
+  if (position) key.at = encodePoint(data, typeof key.at === "string" ? key.at : [], position);
+  if (face !== undefined) {
+    if (face === null) delete key.face;
+    else if (Number.isFinite(face) && face >= 0 && face <= 359) key.face = face;
+    else throw new Error("朝向必須在 0–359 度之間");
+  }
+  keys[index] = key;
+  return {...data,boss:{...data.boss,keys}};
 }

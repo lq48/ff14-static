@@ -1,7 +1,13 @@
 {
   "meta": {"title":"扇形與擊退", "subtitle":"站位練習　 /　方向判讀"},
   "roles":["MT","ST","H1","H2","D1","D2","D3","D4"],
-  "boss":{"position":[0,0],"appear":2},
+  "boss":{"position":[0,0],"appear":2,"keys":[
+    {"time":2,"when":{"order":"north"},"at":{"frame":"起點","who":"引導"},"face":350},
+    {"time":2,"when":{"order":"east"},"at":{"frame":"起點","who":"連線"},"face":90},
+    {"time":4,"at":[0,0],"face":350},
+    {"time":6,"at":"@A+[100,-158]","face":10},
+    {"time":7,"at":"@B"}
+  ]},
   "waymarks":[
     {"name":"A","position":[0,258],"color":"#ff747e"},
     {"name":"B","position":[258,0],"color":"#ffc360"},
@@ -14,7 +20,7 @@
     {"id":"north","label":"先北側"},{"id":"east","label":"先東側"}
   ]}],
   "moves":[
-    {"time":0,"group":[0,-160],"positions":{"引導":[-200,0],"連線":[200,0]}},
+    {"time":0,"id":"起點","group":[0,-160],"positions":{"引導":[-200,0],"連線":[200,0]}},
     {"time":4,"id":"北側定位","when":{"order":"north"},"group":[0,-160],"positions":{"引導":"boss+[-140,90]","連線":[140,90]}},
     {"time":4,"id":"東側定位","when":{"order":"east"},"group":[-180,0],"positions":{"引導":[-100,150],"連線":[-100,-150]}},
     {"time":8,"group":[0,-160],"positions":{"引導":[-205,-60],"連線":[205,-60]}}
@@ -24,7 +30,9 @@
     {"type":"fan","when":{"order":"east"},"time":{"frame":"東側定位"},"duration":2,"at":"boss","size":226,"dir":90,"angle":70,"color":"#ff9f58"},
     {"type":"rect","time":2,"duration":5,"at":[128,-93],"w":75,"h":210,"rot":35,"color":"#ff7777"},
     {"type":"arrow","time":2,"duration":5,"from":{"frame":"北側定位","who":"引導"},"to":[-200,-115],"when":{"order":"north"},"width":40,"color":"#93f5cd","alpha":85},
-    {"type":"tether","time":1,"duration":6,"from":{"who":"引導"},"to":{"who":"連線"},"width":4,"color":"#83cfff"}
+    {"type":"tether","time":1,"duration":6,"from":{"who":"引導"},"to":{"who":"連線"},"width":4,"color":"#83cfff"},
+    {"type":"fan","time":4.5,"duration":3,"at":"boss","dir":"face","size":125,"angle":45,"color":"#70bfcc"},
+    {"type":"circle","time":4.5,"duration":3,"at":"boss+[15,-20]","color":"#ff8877","alpha":50,"size":25}
   ],
   "statuses":[],
   "text":[
