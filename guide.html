@@ -216,7 +216,7 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
-<link rel="stylesheet" href="./guide-desk.css?v=7">
+<link rel="stylesheet" href="./guide-desk.css?v=8">
 <link rel="stylesheet" href="./arena-nael.css?v=9">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
@@ -225,7 +225,7 @@ a.btn{text-decoration:none;color:inherit}
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=10";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=11";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
@@ -595,7 +595,16 @@ async function editDrill(button) {
 function cleanBlocks(bs) {
   return (Array.isArray(bs) ? bs : []).slice(0, LIM.blocks).filter(b => b && typeof b === "object" && typeof b.t === "string").map(b => {
     const id = MIT_ID.test(b.id || "") ? b.id : uid(), cap = String(b.cap || "").slice(0, LIM.cap);
-    if (b.t === "h") return { id, t: "h", text: String(b.text || "").slice(0, 120), ...(b.sub ? { sub: true } : {}) };
+    if (b.t === "h") {
+      const h = { id, t: "h", text: String(b.text || "").slice(0, 120) };
+      if (b.sub) h.sub = true;
+      if (b.phase === true) {
+        h.phase = true;
+        if (b.key === true) h.key = true;
+        if (typeof b.span === "string" && b.span.trim()) h.span = b.span.trim().slice(0, 40);
+      } else if (b.kb === true) h.kb = true;
+      return h;
+    }
     if (b.t === "p") return { id, t: "p", text: String(b.text || "").slice(0, LIM.text) };
     if (b.t === "ul") return { id, t: "ul", items: (Array.isArray(b.items) ? b.items : []).map(x => String(x || "").slice(0, 400)).filter(x => x.trim()).slice(0, LIM.items) };
     if (b.t === "img") return MIT_ID.test(b.img || "") ? { id, t: "img", img: b.img, cap, al: ["l", "r"].includes(b.al) ? b.al : "c" } : null;
@@ -1038,7 +1047,15 @@ function editHTML(g) {
       '<button class="ib" data-a="bup" data-b="' + esc(b.id) + '" aria-label="上移"' + (i ? "" : " disabled") + '>' + IC.up + '</button>' +
       '<button class="ib" data-a="bdown" data-b="' + esc(b.id) + '" aria-label="下移"' + (i < n - 1 ? "" : " disabled") + '>' + IC.down + '</button>' +
       '<button class="ib" data-a="bdel" data-b="' + esc(b.id) + '" aria-label="刪除這個區塊">' + IC.x + '</button></div>';
-    if (b.t === "h") h += '<input class="f" data-bf="text" data-b="' + esc(b.id) + '" value="' + esc(b.text) + '" maxlength="120" placeholder="例：暴風破"><label class="hint"><input type="checkbox" data-bf="sub" data-b="' + esc(b.id) + '"' + (b.sub ? " checked" : "") + '> 小一級（放在上一個大標題底下）</label>';
+    if (b.t === "h") {
+      const attr = field => 'data-bf="' + field + '" data-b="' + esc(b.id) + '"';
+      const flag = (field, label) => `<label><input type="checkbox" ${attr(field)}${b[field] ? " checked" : ""}${field==="key" && !b.phase ? " disabled" : ""}> ${label}</label>`;
+      h += `<input class="f" ${attr("text")} value="${esc(b.text)}" maxlength="120" placeholder="例：暴風破">
+        <div class="g-heading-fields hint">${flag("sub","小一級（放在上一個大標題底下）")}
+          ${flag("phase","設為階段")}${flag("key","重點")}${flag("kb","前置知識")}
+          <label>時間範圍 <input class="f" ${attr("span")} value="${esc(b.span)}" maxlength="40" placeholder="01:00–01:35（選填）"${b.phase ? "" : " disabled"}></label>
+        </div>`;
+    }
     else if (b.t === "p" || b.t === "ul") {
       h += '<div class="fmt"><button class="btn" data-a="fbold" data-b="' + esc(b.id) + '"><b>粗體</b></button><button class="btn" data-a="flink" data-b="' + esc(b.id) + '">插入連結</button><button class="btn" data-a="ficon" data-b="' + esc(b.id) + '">插入圖示</button></div>';
       h += '<textarea class="f" data-bf="' + (b.t === "p" ? "text" : "items") + '" data-b="' + esc(b.id) + '" maxlength="' + LIM.text + '" placeholder="' + (b.t === "p" ? "內文。**粗體**、[文字](連結)" : "一行一項") + '">' + esc(b.t === "p" ? b.text : b.items.join("\n")) + '</textarea>';
@@ -1305,7 +1322,14 @@ function onInput(e) {
     else if (t.dataset.bf === "items") b.items = t.value.split("\n").slice(0, LIM.items);
     else if (t.dataset.bf === "s") b.s = parseT(t.value);
     else if (t.dataset.bf === "e") b.e = t.value.trim() ? parseT(t.value) : 0;
-    else if (t.dataset.bf === "sub") { if (t.checked) b.sub = true; else delete b.sub; }
+    else if (b.t === "h" && t.type === "checkbox") {
+      const field = t.dataset.bf, row = t.closest(".eb");
+      if (t.checked) b[field] = true; else delete b[field];
+      if (b.phase && b.kb) delete b[field === "kb" ? "phase" : "kb"];
+      if (!b.phase) delete b.key;
+      for (const name of ["phase", "kb", "key"]) row.querySelector('[data-bf="' + name + '"]').checked = !!b[name];
+      for (const name of ["key", "span"]) row.querySelector('[data-bf="' + name + '"]').disabled = !b.phase;
+    }
     else if (t.dataset.bf === "side") { if (t.checked) b.side = true; else { delete b.side; delete b.n; } }
     else if (t.dataset.bf === "n") { const n = Math.floor(+t.value); if (n >= 1 && n <= 40) b.n = n; else delete b.n; }
     else if (b.t === "drill" && t.dataset.bf === "mode" && !t.value) delete b.mode;
@@ -1455,7 +1479,7 @@ function subGuides() {
     if (!gid || !guides.some(g => g.id === gid)) { const g = myGuides()[0]; if (g && !editing) gid = g.id; }
     if (editing && !curGuide()) { editing = false; draft = null; }
     if (!editing) render(); else { const tc = document.querySelector(".toc"); if (tc) { tc.innerHTML = tocHTML(myGuides(), curGuide()); desk.decorateNav(); } }
-    if (location.hash && !editing) { const el = document.getElementById(location.hash.slice(1)); if (el && !jumped) { jumped = true; el.scrollIntoView({ block: "start" }); } }
+    if (location.hash && !editing) { const el = document.getElementById(location.hash.slice(1)); if (el && !jumped) { jumped = true; desk.reveal(el.id.slice(2)); el.scrollIntoView({ block: "start" }); } }
   }, e => { console.error(e); guideErr = e.code || "error"; ready.guides = true; render(); });
 }
 let jumped = false;
