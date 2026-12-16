@@ -1,10 +1,12 @@
 // 連續演練播放器。機制時鐘以戰鬥秒數為準，走位與命中由共用的播放時鐘 clockFrame 驅動。
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
+import {waymarkSVG} from "./arena-marks.js?v=1";
+import {drillFloor} from "./drill-floors.js?v=1";
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=6";
-import {paintOverlays} from "./drill-overlays.js?v=2";
-import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=1";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=7";
+import {paintOverlays} from "./drill-overlays.js?v=3";
+import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=2";
 
 const src=id=>statusArt[id];
 const clock=t=>String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0");
@@ -79,18 +81,18 @@ function arena({roles,waymarks,meta},prefix){
   <linearGradient id="${prefix}na-beam" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff8ce" stop-opacity="0"/><stop offset="1" stop-color="#fffde2"/></linearGradient>
  </defs>
  <g class="flr">
- <circle r="300" fill="url(#${prefix}na-ground)" stroke="#9e8664" stroke-width="2"/>
+ ${drillFloor(meta.floor,prefix) || `<circle r="300" fill="url(#${prefix}na-ground)" stroke="#9e8664" stroke-width="2"/>
  <g stroke="#d0a979" fill="none" opacity=".33">
  ${seq(12,i=>`<path transform="rotate(${i*30})" d="M0 -296V-105M-8 -275L0 -288 8 -275 0 -262Z"/>`)}
  ${seq(4,i=>`<path transform="rotate(${i*45})" d="M0 -298V298" stroke="#f7e0b2"/>`)}
  ${[97,102,172,244,247,287,295].map(r=>`<circle r="${r}"/>`).join("")}
  ${seq(72,i=>`<path transform="rotate(${i*5})" d="M0 -296v${i%3?6:12}" stroke-width="2"/>`)}
- </g>
+ </g>`}
  <path d="M-9 -303 0 -316 9 -303Z" fill="#d5bd86"/>
  <text y="-320" fill="#e9d6af" font-size="16">N</text>
  </g>
- <g class="na-marks">${waymarks.map(([k,x,y,c])=>`<g data-mark="${esc(k)}" transform="translate(${x} ${y})" fill="${esc(c)}"><path d="M-17 -17H17V17H-17Z" fill="#191614" stroke="${esc(c)}" stroke-width="1.6" opacity=".84"/><text y="9" font-size="26">${esc(k)}</text></g>`).join("")}</g>
  <g class="na-rays"></g><g class="na-line"></g>
+ <g class="na-marks">${waymarks.map(([k,x,y,c])=>`<g data-mark="${esc(k)}" transform="translate(${x} ${y})">${waymarkSVG(k,c)}</g>`).join("")}</g>
  <g class="na-units">${roles.map(k=>`<g data-unit="${esc(k)}"><circle class="na-ring" r="22" fill="none" stroke="#ffe179" stroke-width="3"/><circle r="18.5" fill="${colors[k[0]]}" stroke="#0a0e0f" stroke-width="3"/><circle r="17" fill="none" stroke="#fff" opacity=".72"/><text y="5.3" fill="white" font-size="15">${esc(k)}</text></g>`).join("")}</g>
  <g class="na-pack" style="display:none" role="button" tabindex="0" aria-label="展開人群">
   <circle class="na-ring" r="25" fill="none" stroke="#ffe179" stroke-width="3"/>
@@ -123,10 +125,9 @@ export function projectGroup(pos,expanded,roles=defaultScene.roles){
  });
  return {members,center,shown}
 }
-function groupView(svg,{roles,waymarks}){
+function groupView(svg,{roles}){
  const pack=svg.querySelector(".na-pack"),count=pack.querySelector(".na-total");
  const tokens=roles.map(k=>[k,svg.querySelector(`[data-unit="${k}"]`),svg.querySelector(`[data-ico="${k}"]`)]);
- const pins=waymarks.map(([k,x,y])=>[svg.querySelector(`[data-mark="${k}"]`),x,y]);
  let last="";
  return (positions,expanded,selected)=>{
    const {members,center,shown}=projectGroup(positions,expanded,roles);
@@ -149,11 +150,6 @@ function groupView(svg,{roles,waymarks}){
      unit.dataset.world=positions[k].join(",")
    }
    pack.setAttribute("transform","translate("+center.join(" ")+")");
-   for(const [el,x,y] of pins){
-     const blocked=!expanded&&roles.some(k=>Math.hypot(positions[k][0]-x,positions[k][1]-y)<32);
-     el.firstElementChild.style.opacity=blocked?".24":"";
-     el.lastElementChild.setAttribute("x",blocked?"-38":"0")
-   }
    return shown
  }
 }
@@ -172,7 +168,7 @@ function renderClock(svg,model,{boss,roles,appear}){
    if(active!==key){
      const current=pose?model.layersAt(pose):model;
      overlays=current.overlays;
-     const layers=current.effects.filter(e=>e.time<finish&&e.time+e.duration>start).map(e=>({
+     const layers=current.effects.filter(e=>!e.hit&&e.time<finish&&e.time+e.duration>start).map(e=>({
        ...e.layer,begin:Math.max(0,pct(e.time)),until:Math.min(100,pct(e.time+e.duration))
      }));
      if(showBoss)layers.push({type:"foe",size:40,x,y,angle,positional:true});
@@ -218,7 +214,7 @@ function layout(close,session,prefix){
      <select class="na-speed" aria-label="播放速度">${[.25,.5,.75,1,1.5,2].map(x=>`<option value="${x}" ${x===1?"selected":""}>${x}×</option>`).join("")}</select>
     </div>
     <div class="na-call"><button aria-label="上一判定" class="na-prev">‹</button><div><b></b><p></p></div><button aria-label="下一判定" class="na-next">›</button></div>
-    <div class="na-keys" aria-hidden="true"><kbd>Space</kbd> 播放／暫停　<kbd>←</kbd><kbd>→</kbd> 上／下一個機制　<kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 微調 0.5 秒</div>
+    <div class="na-keys" aria-hidden="true"><kbd>Space</kbd> 播放／暫停　<kbd>←</kbd><kbd>→</kbd> 切換機制　<kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 微調 0.5 秒</div>
    </div>
    <div class="na-side">
     <div class="na-panel">
@@ -301,6 +297,24 @@ export function mountNael(root,options={},session=defaultScene){
      }
    }
  }
+ // 同一份說明隨版寬移到目前的時間軸項目或場地下緣，保留鍵盤焦點。
+ const call=$(".na-call"),board=$(".na-board");
+ function placeCall(){
+   const item=stops.children[active];
+   const horizontal=getComputedStyle(stops).display==="flex";
+   const host=horizontal||!item?board:item;
+   if(call.parentElement!==host){
+     const focus=call.contains(document.activeElement)?document.activeElement:null;
+     host.append(call);
+     focus?.focus({preventScroll:true})
+   }
+   if(!item)return;
+   if(horizontal){
+     stops.scrollLeft=item.offsetLeft-(stops.clientWidth-item.offsetWidth)/2
+   }else if(item.offsetTop<stops.scrollTop||item.offsetTop+item.offsetHeight>stops.scrollTop+stops.clientHeight){
+     stops.scrollTop=item.offsetTop-Math.max(0,(stops.clientHeight-item.offsetHeight)/2)
+   }
+ }
  function seek(x){
    t=Math.min(end,Math.max(start,x));
    range.value=t;
@@ -309,7 +323,8 @@ export function mountNael(root,options={},session=defaultScene){
    const idx=chapter.findLastIndex(row=>row[0]<=t);
    if(idx<0){
      active=-1;
-     $(".na-phase").textContent=$(".na-call b").textContent=$(".na-call p").textContent="";
+     $(".na-phase").textContent=call.querySelector("b").textContent=call.querySelector("p").textContent="";
+     placeCall();
      $(".na-prev").disabled=true;
      $(".na-next").disabled=!chapter.length;
      all("[data-stop]").forEach(b=>b.setAttribute("aria-current","false"));
@@ -317,18 +332,15 @@ export function mountNael(root,options={},session=defaultScene){
      active=idx;
      const [,phase,title,desc]=chapter[idx];
      $(".na-phase").textContent=phase;
-     $(".na-call b").textContent=title;
-     $(".na-call p").textContent=desc;
+     call.querySelector("b").textContent=title;
+     call.querySelector("p").textContent=desc;
      $(".na-prev").disabled=idx===0;
      $(".na-next").disabled=idx===chapter.length-1;
      all("[data-stop]").forEach((b,j)=>b.setAttribute("aria-current",idx===j?"step":"false"));
-     const item=stops.children[idx];
-     if(stops.scrollWidth>stops.clientWidth){
-       stops.scrollLeft=item.offsetLeft-(stops.clientWidth-item.offsetWidth)/2
-     }else if(item.offsetTop<stops.scrollTop||item.offsetTop+item.offsetHeight>stops.scrollTop+stops.clientHeight){
-       stops.scrollTop=item.offsetTop-stops.clientHeight/3
-     }
+     placeCall()
    }
+   if(stepMode && model.pauses.at(-1)>chapter.at(-1)?.[0] && idx===chapter.length-1)
+     $(".na-next").disabled=t>=model.pauses.at(-1);
    counters.forEach((w,i)=>{
      const n=w.times.filter(at=>t>=at).length;
      const counter=all(".na-ice")[i],who=n?s.ids[w.ids[n-1]]??"":"";
@@ -356,7 +368,8 @@ export function mountNael(root,options={},session=defaultScene){
    start=model.moves[0][0];end=model.moves.at(-1)[0];
    range.min=start;range.max=end;
    draw=renderClock(svg,model,session);chapter=model.text;
-   stops.innerHTML=chapter.map(([at,event],i)=>`<button data-stop="${i}"><time>${clock(at)}</time><span>${esc(event)}</span></button>`).join("");
+   stops.innerHTML=chapter.map(([at,event],i)=>`<div class="na-step"><button data-stop="${i}"><time>${clock(at)}</time><span>${esc(event)}</span></button></div>`).join("");
+   board.append(call);
    all("[data-route]").forEach(el=>el.setAttribute("aria-pressed",stack===(el.dataset.route==="stack")));
    active=-1;seek(t)
  }
@@ -373,9 +386,9 @@ export function mountNael(root,options={},session=defaultScene){
  function frame(now){
    if(!playing||!root.isConnected||document.hidden){pause();return}
    const next=t+Math.max(0,now-stamp)*speed/1000;stamp=now;
-   // 逐步模式：跨過下一段機制提醒的時間點時，停在那一刻。
-   const stop=stepMode?chapter.find(row=>row[0]>t&&row[0]<=next):null;
-   if(stop){seek(stop[0]);pause();return}
+   // 逐步播放依停點暫停。手動選段與說明更新仍依段落的 time。
+   const stop=stepMode?model.pauses.find(at=>at>t&&at<=next):undefined;
+   if(stop!==undefined){seek(stop);pause();return}
    seek(next);
    if(t>=end)pause();else raf=requestAnimationFrame(frame)
  }
@@ -470,9 +483,11 @@ export function mountNael(root,options={},session=defaultScene){
  };
  // 往前時，若已播過目前這段的開頭，先回到這段開頭；再按一次才到上一段。
  const stepTo=dir=>{
-   if(!chapter.length)return;
-   if(dir<0&&active>=0&&t>chapter[active][0]+.25)return jump(chapter[active][0]);
-   jump(chapter[Math.min(chapter.length-1,Math.max(0,active+dir))][0])
+   const times=stepMode?model.pauses:chapter.map(row=>row[0]);
+   if(!times.length)return;
+   const i=times.findLastIndex(at=>at<=t);
+   if(dir<0&&i>=0&&t>times[i]+.25)return jump(times[i]);
+   jump(times[Math.min(times.length-1,Math.max(0,i+dir))])
  };
  $(".na-mini").onclick=e=>{
    const btn=e.currentTarget,visible=btn.getAttribute("aria-expanded")!=="true";
@@ -523,6 +538,7 @@ export function mountNael(root,options={},session=defaultScene){
  };
  party();prepare();
  if(!model)return;
+ new ResizeObserver(()=>{if(stops.isConnected)placeCall()}).observe(stops);
  return {pause,play(){if(!playing&&t<end)toggle()},get stepMode(){return stepMode}}
 }
 export async function openNael(opts={}){

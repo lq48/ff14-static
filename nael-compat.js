@@ -1,5 +1,5 @@
 export const icons={雷:215597,冰:215596,死宣:215503,火:215595};
-export const templateUrl="./data/drills/ucob-p2-nael1.json?v=2";
+export const templateUrl="./data/drills/ucob-p2-nael1.json?v=3";
 
 // 舊版自訂 JSON 沒有呈現設定。只為原有的奈爾資料補上範本外觀，不改寫區塊。
 export function oldScene(data) {

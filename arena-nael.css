@@ -23,7 +23,7 @@ body:has(dialog.na-app[open]){overflow:hidden}
 .na-timeline{padding:16px 10px 10px}
 .na-timeline>.na-eyebrow{padding:0 10px;margin-bottom:9px}
 .na-stops{position:relative;display:grid;gap:2px;max-height:calc(var(--size) + 91px);overflow:auto;scrollbar-width:thin;scrollbar-color:#dfd4bf transparent}
-.na-stops button{display:flex;align-items:center;gap:12px;padding:5px 10px;text-align:left;border:none;font-size:14px;border-radius:8px;min-height:clamp(33px,4vh,42px);background:none}
+.na-stops [data-stop]{display:flex;align-items:center;gap:12px;padding:5px 10px;text-align:left;border:none;font-size:14px;border-radius:8px;min-height:clamp(33px,4vh,42px);background:none}
 .na-stops time,.na-time{font:600 13px/1.5 ui-monospace,monospace;color:#8b7559}
 .na-stops [aria-current=step]{background:var(--pine);color:white}
 .na-stops [aria-current=step] time{color:#f8d799}
@@ -90,7 +90,7 @@ body:has(dialog.na-app[open]){overflow:hidden}
  .na-options{font-size:13px;gap:6px}.na-options button{padding:5px 8px}
  .na-grid{grid-template-columns:minmax(0,1fr) 235px;gap:12px;--size:100%}
  .na-timeline{grid-column:1/-1;padding:5px}.na-timeline>.na-eyebrow{display:none}
- .na-stops{display:flex;overflow:auto;scrollbar-width:none}.na-stops button{font-size:12px;display:grid;gap:0}
+ .na-stops{display:flex;overflow:auto;scrollbar-width:none}.na-stops [data-stop]{font-size:12px;display:grid;gap:0}
  .na-panel,.na-key{padding:12px}.na-title .na-exit{order:1}
 }
 @media(max-width:740px){
@@ -130,7 +130,7 @@ body:has(dialog.na-app[open]){overflow:hidden}
 .na-pack{cursor:pointer;touch-action:manipulation}
 .na-pack:hover .na-ring,.na-pack:focus-visible .na-ring{display:block}
 .na-icons,.na-impacts{pointer-events:none}
-.na-marks text{paint-order:stroke;stroke:#161812;stroke-width:4px}
+.na-marks{pointer-events:none}
 .na-app .na-draw{display:flex;align-items:center;gap:7px}
 .na-app .na-scenario{padding-inline:7px}
 @media(max-width:1000px){
@@ -148,7 +148,7 @@ body:has(dialog.na-app[open]){overflow:hidden}
 .na-options.na-choices{flex-wrap:wrap}
 .na-choices label{display:flex;align-items:center;gap:6px;font-weight:600}
 .na-choices select{min-width:0;max-width:100%}
-.na-board .na-line [data-shape]{pointer-events:none}
+.na-board .na-line :is([data-shape],[data-hit-flash]){pointer-events:none}
 @media(max-width:740px){
  .na-options.na-choices label select{flex:1}
 }
@@ -165,9 +165,9 @@ body:has(dialog.na-app[open]){overflow:hidden}
 .na-inline .na-title h2{font-size:20px;margin:0}
 .na-inline .na-options{gap:7px;font-size:13px;flex-wrap:wrap}
 .na-inline .na-draw:empty{display:none}
-.na-inline .na-grid{--size:calc(100cqw - 470px);grid-template-columns:190px minmax(0,1fr) 224px;gap:14px}
+.na-inline .na-grid{gap:14px}
 .na-inline :is(.na-panel,.na-key,.na-timeline){padding:10px}
-.na-inline .na-stops button{padding:6px;gap:7px;font-size:13px}
+.na-inline .na-stops [data-stop]{padding:6px;gap:7px;font-size:13px}
 .na-inline .na-control{gap:6px;flex-wrap:wrap}
 .na-inline .na-play{display:flex;align-items:center;justify-content:center;gap:5px;width:90px;font-size:13px;padding:0 6px}
 .na-inline .na-practice{justify-content:space-between}
@@ -181,7 +181,7 @@ body:has(dialog.na-app[open]){overflow:hidden}
  .na-inline .na-timeline{grid-column:1/-1;padding:4px}
  .na-inline .na-timeline>.na-eyebrow{display:none}
  .na-inline .na-stops{display:flex;max-height:none;scrollbar-width:thin}
- .na-inline .na-stops button{display:grid;gap:0;white-space:nowrap;padding:4px 8px}
+ .na-inline .na-stops [data-stop]{display:grid;gap:0;white-space:nowrap;padding:4px 8px}
  .na-inline .na-mode{margin-left:auto}
  .na-inline .na-control .na-seek{order:9;flex-basis:100%}
 }
@@ -197,4 +197,58 @@ body:has(dialog.na-app[open]){overflow:hidden}
  .na-inline .na-control select{padding-inline:2px;font-size:12px}
  .na-inline .na-practice button{padding-inline:8px}
  .na-inline .na-time{font-size:14px}
+}
+
+/* 校對沿用獨立面板。播放時預留文章導覽列、區塊標題與控制列的高度。 */
+.na-app:not(.cal){container-type:inline-size;--room:97dvh}
+/* 網頁本身已有固定列的 scroll-padding，跳到演練時只加一點間距。 */
+.g-drill:has(>.na-inline){scroll-margin-top:8px}
+.na-inline:not(.cal){--room:calc(100dvh - 140px)}
+.na-app:not(.cal) .na-wrap{max-height:var(--room);overflow:auto;scrollbar-width:thin}
+.na-step>[data-stop]{width:100%}
+.na-stops .na-step{min-width:0;flex:none}
+.na-stops .na-step:has(.na-call){background:#e5eadf;border-radius:9px}
+.na-step .na-call{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:10px 11px 6px;border:none;background:none;min-height:0;overflow-wrap:anywhere}
+.na-step .na-call>div{grid-area:1/1/2/3}
+.na-step .na-call b{font-size:15px}
+.na-step .na-call p{font-size:13px;line-height:1.6}
+.na-step .na-call button{background:#ffffff87;font-size:20px;min-height:28px;width:100%}
+.na-playing:has(.na-hide:checked) .na-step .na-call::after{bottom:32px}
+.na-board .na-call{position:relative;margin-top:-8%;color:#fff8dd;background:linear-gradient(#151b21c9,#151b21f2);border:0;border-radius:0;gap:4px;padding:8px 5px;min-height:74px;overflow-wrap:anywhere}
+.na-board .na-call>div{max-height:116px;overflow:auto;min-width:0}
+.na-board .na-call b{font-size:14px;line-height:1.4}
+.na-board .na-call p{font-size:13px;line-height:1.45;color:#f1ede1;margin-top:3px}
+.na-board .na-call button{font-size:24px;color:#fff8dd}
+.na-playing:has(.na-hide:checked) .na-board .na-call::after{color:#c3c7c9}
+.na-board:has(.na-call){aspect-ratio:auto}
+.na-board:has(.na-call)>svg{height:auto;aspect-ratio:1}
+.na-board:has(.na-call) .na-expand{bottom:auto;top:9%}
+@container (min-width:901px){
+ .na-wrap .na-grid{
+   --field:min(52cqw,max(320px,calc(var(--room) - 232px)));
+   --panel:calc(var(--field) + 118px);
+   grid-template-columns:minmax(0,1.12fr) var(--field) minmax(217px,1fr);
+   gap:14px
+ }
+ .na-grid .na-board{width:100%;max-width:none}
+ .na-grid .na-timeline{grid-column:auto;padding:10px}
+ .na-grid .na-timeline>.na-eyebrow{display:block;margin:0 0 8px}
+ .na-timeline .na-stops{display:grid;max-height:calc(var(--panel) - 50px);gap:3px;overflow:auto}
+ .na-grid .na-side{max-height:var(--panel);overflow:auto;scrollbar-width:thin;gap:8px}
+ .na-grid .na-control{gap:6px;padding:8px 0;flex-wrap:nowrap}
+ .na-grid .na-practice{margin-bottom:4px}
+ .na-grid .na-keys{font-size:11px;margin:0;text-wrap:balance}
+ .na-grid .na-row button{min-height:clamp(30px,4.2dvh,44px)}
+ .na-grid .na-panel,.na-grid .na-key{padding:10px}
+ .na-grid .na-legend,.na-grid .na-ice{margin-top:6px}
+ .na-wrap .na-foot{margin-top:5px}
+}
+@container (max-width:900px){
+ .na-wrap .na-stops{display:flex;max-height:none}
+ .na-grid .na-board{max-width:min(100%,max(275px,calc(var(--room) - 394px)));margin-inline:auto}
+ .na-wrap .na-title{padding-top:5px;margin-bottom:6px;gap:4px}
+ .na-inline .na-title small{display:none}
+ .na-inline .na-title h2{font-size:17px}
+ .na-wrap .na-grid{gap:8px}
+ .na-grid .na-side{max-height:calc(var(--room) - 188px);overflow:auto;scrollbar-width:thin}
 }
