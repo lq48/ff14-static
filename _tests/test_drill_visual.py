@@ -232,6 +232,90 @@ async def marks(b):
     print("PASS 台詞一共用 P2 場地，場標共用繪圖、外框配色一致，保留編輯命中區")
 
 
+async def check_party(p, mobile, order):
+    # 檢查實際座標及祖先裁切。窄版主列表在場地下方，整頁可捲，列表本身不可捲。
+    info = await p.locator(".na-sidebar").evaluate("""(side,mobile)=>{
+      const box=el=>el.getBoundingClientRect();
+      const inside=(r,b)=>r.left>=b.left-1 && r.right<=b.right+1 && r.top>=b.top-1 && r.bottom<=b.bottom+1;
+      const rows=[...side.querySelectorAll('.na-row')], list=side.querySelector('.na-rows');
+      const fits=el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1;
+      const bounds=box(list);
+      const clipped=[];
+      for(let a=list;a;a=a.parentElement){
+        if(getComputedStyle(a).overflowY!=="visible" && !inside(bounds,box(a)))clipped.push(a.className);
+        if(a.matches("dialog") || (mobile && a===side))break;
+      }
+      const badges={};
+      for(const [i,row] of rows.entries()){
+        const r=box(row),label=row.querySelector('b');
+        if(!inside(r,bounds)||r.left!==box(rows[0]).left||r.height<26||r.height>28||
+           (i && r.top<box(rows[i-1]).bottom)||!inside(box(label),r))clipped.push(row.dataset.member);
+        let right=box(label).right;
+        for(const img of row.querySelectorAll('.na-debuffs img')){
+          const icon=box(img),timer=img.parentElement.querySelector('em');
+          if(!img.naturalWidth||icon.width<18||icon.height<18||icon.left<right||!inside(icon,r)||
+             (timer && (!inside(box(timer),r)||parseFloat(getComputedStyle(timer).fontSize)<12)))clipped.push(img.alt);
+          right=timer?box(timer).right:icon.right;
+          (badges[row.dataset.member]??=[]).push(img.alt+(timer?.textContent??""));
+        }
+      }
+      return {clipped,badges,order:rows.map(r=>r.querySelector('b').textContent),
+              fits:[side,list,side.querySelector('.na-panel')].every(fits),
+              inView:bounds.top>=0 && bounds.bottom<=innerHeight && bounds.left>=0 && bounds.right<=innerWidth,
+              toggles:box(side.querySelector('.na-toggle')).height};
+    }""", mobile)
+    assert info["order"] == order and not info["clipped"] and info["fits"], info
+    assert (mobile or info["inView"]) and 0 < info["toggles"] <= 22, info
+    return info["badges"]
+
+
+async def party_and_timeline(b):
+    p, errors = await page_for(b, SRC, start=41)
+    order = DATA["roles"].copy()
+    for w,h,minimum in [(1366,768,520),(1920,1080,700),(390,844,0)]:
+        await p.set_viewport_size(dict(width=w,height=h))
+        await p.click(".g-drill-hint button")
+        for modal in (False,True):
+            if modal:
+                await p.click(".na-full")
+                await p.wait_for_selector("dialog[open] .na-call")
+            await seek(p,41)
+            await visible(p,w==390)
+            await p.evaluate("Promise.all([...document.querySelectorAll('.na-debuffs img')].map(i=>i.decode()))")
+            badges = await check_party(p,w==390,order)
+            assert badges["D2"] == ["冰","死宣10"] and badges["H1"] == ["死宣6"], badges
+            side = (await p.locator(".na-board svg").bounding_box())["width"]
+            assert side >= minimum, side
+            if w==1366 and not modal:
+                await capture(p,"party-nael-1366")
+                await p.click(".na-sort")
+                await p.click('[data-member="ST"] [data-order="-1"]')
+                await p.click(".na-sort")
+                order[:2] = ["ST","MT"]
+                assert await check_party(p,False,order) == badges
+            if w==390:
+                assert await p.locator(".na-mrow b").all_text_contents() == order
+                assert await p.locator(".na-mtags img").evaluate_all("imgs=>imgs.every(i=>i.getBoundingClientRect().width>=18)")
+            # 從尾段跳回前段，瀏覽器不得靠捲動整個側欄來顯示目前機制。
+            for t in (60,33):
+                await seek(p,t)
+                await visible(p,w==390)
+                assert await p.locator(".na-stops").evaluate("""(el,mobile)=>{
+                  const s=el.getBoundingClientRect(),r=el.querySelector('[aria-current=step]').parentElement.getBoundingClientRect();
+                  return mobile ? el.scrollWidth>el.clientWidth && r.left>=s.left-1 && r.right<=s.right+1 :
+                    el.scrollHeight>el.clientHeight && getComputedStyle(el).overflowY==="auto" &&
+                    r.top>=s.top-1 && r.bottom<=s.bottom+1;
+                }""",w==390), (w,modal,t)
+            badges = await check_party(p,w==390,order)
+            assert badges["H2"]==["冰"] and badges["H3"]==badges["D1"]==["雷2"], badges
+            if modal:
+                await p.click(".na-exit")
+                await p.wait_for_selector(".na-inline .na-play")
+            print("PASS",w,"全螢幕" if modal else "內嵌","奈爾場地",side,"單欄八人、狀態、倒數與時間軸跟隨")
+    assert not errors and not await writes(p),errors
+    await p.context.close()
+
+
 async def layout(b):
     # 使用作者身分，把校對按鈕也算進標題寬度。量實際 SVG，避免只測到外框。
     p, _, errors = await article(b, [
@@ -268,7 +352,8 @@ async def layout(b):
               }
             }""")
             assert info["fits"] and info["square"] and info["singleTime"], info
-            assert info["columns"] == 2 and info["seek"]>=200, info
+            assert info["columns"] == 1 and info["seek"]>=200, info
+            await check_party(p, width==390, DATA["roles"])
             assert await p.inner_text(".na-time")=="00:06"
             if minimum:
                 assert info["side"]>=max(minimum,.6*info["width"]), info
@@ -308,6 +393,7 @@ async def main():
         b=await browser(pw)
         try:
             await layout(b)
+            await party_and_timeline(b)
             await transition(b)
             await custom(b)
             await marks(b)

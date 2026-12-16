@@ -113,11 +113,13 @@ body:has(dialog.na-app[open]){overflow:hidden}
 @media(max-width:740px){
  .na-board{container-type:inline-size}
  .na-app .na-mini,.na-app .na-mini:hover{display:grid;position:absolute;top:2%;left:2%;padding:4px;background:#10171bcc;gap:2px;border:0;color:white;font:700 clamp(9px,2.6cqw,12px)/1.4 system-ui;min-height:24px}
- .na-mrow,.na-mtags{display:flex;align-items:center;gap:3px}
+ .na-mrow,.na-mtags{display:flex;align-items:center;gap:5px}
+ .na-mrow{min-height:24px}
+ .na-mtags:empty{display:none}
  .na-mrow b{width:2.3em;line-height:1.54em;border-radius:3px}
  .na-mtags span{position:relative}
- .na-mtags img{display:block;width:1.18em}
- .na-mtags em{position:absolute;right:-4px;bottom:-3px;color:#fff5a8;font-size:1em;font-style:normal;text-shadow:0 1px 2px black,1px 0 1px black}
+ .na-mtags img{display:block;width:18px}
+ .na-mtags em{position:absolute;right:-4px;bottom:-1px;color:#fff5a8;font:750 13px/1 system-ui;text-shadow:0 1px 2px black,1px 0 1px black}
  .na-mini[aria-expanded=false] .na-mrow{display:none}
  .na-mini[aria-expanded=false]::after{content:"小隊 ＋";font-size:11px}
  .na-phase{right:3%;left:auto}
@@ -181,8 +183,12 @@ body:has(dialog.na-app[open]){overflow:hidden}
 }
 dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
 .na-inline:not(.cal){--room:calc(100dvh - var(--sb-h,60px) - 16px);width:min(100%,var(--limit));margin:auto;background:none}
+/* 從窄版切回桌機時，先讓場地跨過控制列的 510px 換行點，再依單行高度重算。 */
+@media(min-height:768px){
+ .na-app:not(.cal){--field-min:520px}
+}
 .na-app:not(.cal) .na-wrap{
- --field:min(72cqw,100cqw - 296px,max(470px,var(--available)));
+ --field:min(72cqw,100cqw - 296px,max(var(--field-min,470px),var(--available)));
  width:100%;padding:0;max-height:var(--room);
  background:#f4efe3;border-radius:14px;overflow:auto;scrollbar-width:thin
 }
@@ -222,10 +228,10 @@ dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
 
 /* 右欄的高度由場地與控制列決定。時間軸可獨立捲動，小隊保留追蹤和調序。 */
 .na-app:not(.cal) .na-side{
- display:flex;flex-direction:column;gap:0;contain:size;padding:0 10px;overflow:auto;scrollbar-width:thin
+ display:flex;flex-direction:column;gap:0;contain:size;padding:0 10px
 }
 .na-app:not(.cal) :is(.na-timeline,.na-panel,.na-key){padding:0;border:none;border-radius:0;background:none}
-.na-sidebar .na-timeline{display:flex;flex-direction:column;flex:1;min-height:220px}
+.na-sidebar .na-timeline{display:flex;flex-direction:column;flex:1;min-height:0}
 .na-sidebar .na-timeline>.na-eyebrow{display:block;padding:5px 8px;margin:0}
 .na-sidebar .na-fold-time{display:none}
 .na-sidebar .na-stops{display:grid;max-height:none;gap:2px;min-height:0}
@@ -240,16 +246,18 @@ dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
 .na-sidebar :is(.na-fold-party,.na-fold-time)::after{content:"⌃";margin-left:7px;color:var(--quiet)}
 .na-sidebar :is(.na-fold-party,.na-fold-time)[aria-expanded=false]::after{content:"⌄"}
 .na-sidebar .na-collapsed :is(.na-rows,.na-sort){display:none}
-.na-sidebar .na-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:3px 6px;padding:5px}
-.na-sidebar .na-row{min-width:0;gap:1px;border:0;background:#ffffff0a;border-radius:6px}
-.na-sidebar .na-row button{min-height:31px;padding:0 3px}
-.na-sidebar .na-person{gap:4px}
-.na-sidebar .na-person b{flex:none;width:30px;font:750 13px/22px system-ui}
-.na-sidebar .na-debuffs{gap:4px;min-width:0;overflow:auto;padding:2px 4px 3px 0;scrollbar-width:thin}
-.na-sidebar .na-debuffs span{width:19px;flex:none}
+.na-sidebar .na-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;padding:4px}
+.na-sidebar .na-row{gap:2px;border:0;background:#ffffff0a;border-radius:4px}
+.na-sidebar .na-row button{min-height:26px;padding:0 4px}
+.na-sidebar .na-person{gap:8px}
+.na-sidebar .na-person b{flex:none;width:28px;font:750 12px/20px system-ui}
+.na-sidebar .na-debuffs{gap:8px}
+.na-sidebar .na-debuffs span{width:18px;flex:none}
 .na-sidebar .na-debuffs img{width:18px}
-.na-sidebar .na-debuffs em{font-size:13px;right:-3px}
-.na-sidebar .na-toggle{justify-content:flex-start;margin:6px 0;gap:14px;font-size:12px}
+.na-sidebar .na-debuffs em{font-size:13px;right:-5px;bottom:-1px;font-variant-numeric:tabular-nums}
+.na-sidebar .na-toggle{margin:3px 0;gap:12px;font-size:12px;white-space:nowrap}
+.na-sidebar .na-toggle label{gap:4px}
+.na-sidebar .na-toggle input{width:14px;height:14px}
 .na-sidebar .na-key{flex:none}
 .na-sidebar .na-key>.na-eyebrow{display:none}
 .na-sidebar .na-key :is(.na-legend,.na-ice){margin-top:4px;flex-wrap:wrap}
@@ -270,8 +278,8 @@ dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
  .na-app:not(.cal) .na-options .na-segment,.na-app:not(.cal) .na-options .na-draw{width:auto;margin:0}
  .na-app:not(.cal) .na-options :is(button,select){padding-inline:5px}
  .na-app:not(.cal) .na-grid{display:flex;flex-direction:column}
- .na-app:not(.cal) .na-side{contain:none;overflow:visible;flex:none;padding:0 7px}
- .na-sidebar .na-timeline{min-height:0;flex:none}
+ .na-app:not(.cal) .na-side{contain:none;flex:none;padding:0 7px}
+ .na-sidebar .na-timeline{flex:none}
  .na-sidebar .na-timeline>.na-eyebrow{display:none}
  .na-sidebar .na-fold-time{display:block;align-self:start}
  .na-sidebar .na-stops{display:flex;overflow:auto;scrollbar-width:thin}
