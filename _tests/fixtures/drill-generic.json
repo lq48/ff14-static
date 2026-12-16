@@ -1,0 +1,37 @@
+{
+  "meta": {"title":"扇形與擊退", "subtitle":"站位練習　 /　方向判讀"},
+  "roles":["MT","ST","H1","H2","D1","D2","D3","D4"],
+  "boss":{"position":[0,0],"appear":2},
+  "waymarks":[
+    {"name":"A","position":[0,258],"color":"#ff747e"},
+    {"name":"B","position":[258,0],"color":"#ffc360"},
+    {"name":"C","position":[0,-258],"color":"#75baff"},
+    {"name":"D","position":[-258,0],"color":"#b999ff"}
+  ],
+  "draws":[{"kind":"unique","ids":["引導","連線"],"fixed":["MT","H1"]}],
+  "priority":["引導","連線"],
+  "options":[{"id":"order","label":"起始方向","choices":[
+    {"id":"north","label":"先北側"},{"id":"east","label":"先東側"}
+  ]}],
+  "moves":[
+    {"time":0,"group":[0,-160],"positions":{"引導":[-200,0],"連線":[200,0]}},
+    {"time":4,"id":"北側定位","when":{"order":"north"},"group":[0,-160],"positions":{"引導":"boss+[-140,90]","連線":[140,90]}},
+    {"time":4,"id":"東側定位","when":{"order":"east"},"group":[-180,0],"positions":{"引導":[-100,150],"連線":[-100,-150]}},
+    {"time":8,"group":[0,-160],"positions":{"引導":[-205,-60],"連線":[205,-60]}}
+  ],
+  "effects":[
+    {"type":"fan","when":{"order":"north"},"time":{"frame":"北側定位"},"duration":2,"at":"boss","size":226,"dir":0,"angle":70,"color":"#ff9f58"},
+    {"type":"fan","when":{"order":"east"},"time":{"frame":"東側定位"},"duration":2,"at":"boss","size":226,"dir":90,"angle":70,"color":"#ff9f58"},
+    {"type":"rect","time":2,"duration":5,"at":[128,-93],"w":75,"h":210,"rot":35,"color":"#ff7777"},
+    {"type":"arrow","time":2,"duration":5,"from":{"frame":"北側定位","who":"引導"},"to":[-200,-115],"when":{"order":"north"},"width":40,"color":"#93f5cd","alpha":85},
+    {"type":"tether","time":1,"duration":6,"from":{"who":"引導"},"to":{"who":"連線"},"width":4,"color":"#83cfff"}
+  ],
+  "statuses":[],
+  "text":[
+    {"time":0,"lines":["確認點名","{引導} 引導方向，{連線} 確認連線。","其他人先在南側集合。"]},
+    {"time":2,"lines":["敵人登場","確認敵人位置","避開右側的長方形範圍。"]},
+    {"time":4,"when":{"order":"north"},"lines":["北側扇形","{引導} 往左下移動","保持連線，沿綠色箭頭避開北側扇形。"]},
+    {"time":4,"when":{"order":"east"},"lines":["東側扇形","向西集合","留意右側的扇形範圍。"]},
+    {"time":7,"lines":["重新集合","回到南側","連線已解除。"]}
+  ]
+}

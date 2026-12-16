@@ -143,3 +143,12 @@ body:has(dialog.na-app[open]){overflow:hidden}
  .na-options .na-segment button,.na-options .na-draw>*{flex:1;min-width:0}
  .na-app .na-expand{font-size:12px;padding:4px 8px;min-height:32px}
 }
+
+/* 自訂情境可能有多個選單。 */
+.na-options.na-choices{flex-wrap:wrap}
+.na-choices label{display:flex;align-items:center;gap:6px;font-weight:600}
+.na-choices select{min-width:0;max-width:100%}
+.na-board .na-line [data-shape]{pointer-events:none}
+@media(max-width:740px){
+ .na-options.na-choices label select{flex:1}
+}

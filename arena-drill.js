@@ -73,6 +73,11 @@ function checks(errors) {
 }
 
 function anchorsOf({boss, waymarks}, {check, fields, list, position} = checks()) {
+  if (record(boss)) {
+    fields(boss,"boss",["position","appear"]);
+    check(Number.isFinite(boss.appear),"boss.appear 必須是數字秒數");
+    boss = boss.position;
+  }
   const anchors = new Map([["boss", position(boss, "boss")]]);
   list(waymarks, "waymarks", 0).forEach((mark, i) => {
     const p = "waymarks[" + i + "]";
@@ -104,7 +109,7 @@ function verify(data, errors) {
     try { point(anchors, value, path); }
     catch (e) { errors.push(e.message); }
   }
-  if (!fields(data, "演練", ["roles", "boss", "waymarks", "draws", "priority", "moves", "effects", "statuses", "text"])) return;
+  if (!fields(data, "演練", ["roles", "boss", "waymarks", "draws", "priority", "moves", "effects", "statuses", "text"], ["options","meta","widgets"])) return;
   const roles = names(data.roles, "roles");
   const anchors = anchorsOf(data, rules);
   const known = new Set();
@@ -150,16 +155,77 @@ function verify(data, errors) {
   });
   const priority = names(data.priority, "priority");
   priority.forEach((id, i) => identity(id, "priority[" + i + "]"));
-  const frames = new Set();
+  const label = (s, p) => check(typeof s === "string" && s.trim().length && s.length <= 200, p + " 需要 1–200 字的文字");
+  if (own(data, "meta") && fields(data.meta, "meta", ["title","subtitle"],
+      ["arenaLabel","note","stack","modes","modeStart","modeLabel"])) {
+    const m = data.meta;
+    for (const k of ["title","subtitle","arenaLabel","note","modeLabel"])
+      if (own(m,k)) label(m[k],"meta."+k);
+    for (const [key, count] of [["stack",2],["modes",3]]) if (own(m,key)) {
+      const entries = list(m[key],"meta."+key);
+      check(entries.length === count, "meta."+key+" 選項數量不符");
+      entries.forEach(s => label(s,"meta."+key));
+    }
+    if (own(m,"modeStart")) time(m.modeStart,"meta.modeStart");
+  }
+  const options = new Map();
+  if (own(data, "options")) list(data.options,"options",0).forEach((option,i) => {
+    const declare = (item,path,map) => {
+      check(typeof item.id === "string" && namePattern.test(item.id) &&
+        !["constructor","prototype","__proto__","toJSON"].includes(item.id), path+".id 不合法");
+      check(!map.has(item.id),path+".id 重複");
+      label(item.label,path+".label");
+    };
+    const p = "options["+i+"]";
+    if (!fields(option,p,["id","label","choices"])) return;
+    declare(option,p,options);
+    const choices = new Set();
+    options.set(option.id,choices);
+    list(option.choices,p+".choices").forEach((choice,j) => {
+      const path = p+".choices["+j+"]";
+      if (!fields(choice,path,["id","label"])) return;
+      declare(choice,path,choices);
+      choices.add(choice.id);
+    });
+  });
+  function condition(row,p) {
+    if (!own(row,"when")) return;
+    if (!check(record(row.when) && Object.keys(row.when).length, p+".when 必須是非空條件")) return;
+    for (const [id,choice] of Object.entries(row.when))
+      check(options.get(id)?.has(choice),p+".when."+id+" 未宣告的選項或值");
+  }
+  if (own(data,"widgets")) list(data.widgets,"widgets",0).forEach((w,i) => {
+    const p = "widgets["+i+"]";
+    if (w?.type === "strike") {
+      if (!fields(w,p,["type","role","time","duration"])) return;
+      check(roles.includes(w.role),p+".role 隊員不存在");
+      time(w.time,p+".time");
+      check(Number.isFinite(w.duration) && w.duration > 0,p+".duration 必須為正數");
+      return;
+    }
+    if (!fields(w,p,["type","ids","label"],["untilFrom"])) return;
+    check(w.type === "sequence",p+".type 未知元件");
+    label(w.label,p+".label");
+    const ids = names(w.ids,p+".ids");
+    if (own(w,"untilFrom")) check(Number.isInteger(w.untilFrom) && w.untilFrom >= 0 && w.untilFrom < ids.length,p+".untilFrom 超出範圍");
+    ids.forEach((id,j) => {
+      identity(id,p+".ids["+j+"]");
+      const key = j >= w.untilFrom ? "until" : "from";
+      check(Array.isArray(data.statuses) && Number.isFinite(data.statuses.find(s=>s?.who===id)?.[key]),
+        p+".ids["+j+"] 缺少狀態時間 "+key);
+    });
+  });
+  const frames = new Map();
   list(data.moves, "moves").forEach((move, i) => {
     const p = "moves[" + i + "]";
-    if (!fields(move, p, ["time", "group"], ["positions", "id"])) return;
+    if (!fields(move, p, ["time", "group"], ["positions", "id", "when"])) return;
+    condition(move,p);
     time(move.time, p + ".time");
-    check(!i || move.time > data.moves[i - 1]?.time, p + " 關鍵影格時間必須遞增");
+    if (!options.size) check(!i || move.time > data.moves[i - 1]?.time, p + " 關鍵影格時間必須遞增");
     if (own(move, "id")) {
       check(typeof move.id === "string" && namePattern.test(move.id), p + " 影格 id 不合法");
       check(!frames.has(move.id), p + " 重複的影格 id " + move.id);
-      frames.add(move.id);
+      frames.set(move.id,move.when);
     }
     location(move.group, p + ".group");
     if (!own(move, "positions")) return;
@@ -172,19 +238,61 @@ function verify(data, errors) {
   });
   list(data.effects, "effects", 0).forEach((e, i) => {
     const p = "effects[" + i + "]";
-    if (!fields(e, p, ["time", "duration", "at", "type", "size", "color", "alpha"], ["stack", "inside", "hollow"])) return;
-    time(e.time, p + ".time");
-    check(Number.isFinite(e.duration) && e.duration > 0 && Number.isFinite(e.size) && e.size > 0, p + ".duration / " + p + ".size 持續時間和大小必須是正數");
-    check(["circle", "donut"].includes(e.type), p + ".type 形狀不合法");
-    check(e.type === "donut" ? Number.isFinite(e.inside) && e.inside >= 0 && e.inside < e.size : !own(e, "inside"), p + " 內圈半徑不合法");
-    check(typeof e.color === "string" && /^#[\da-f]{6}$/i.test(e.color), p + ".color 顏色不合法");
-    check(Number.isFinite(e.alpha) && e.alpha >= 0 && e.alpha <= 100, p + ".alpha 透明度不合法");
-    for (const k of ["stack", "hollow"]) if (own(e, k)) check(typeof e[k] === "boolean", p + "." + k + " 必須是布林值");
-    if (record(e.at)) {
-      if (!fields(e.at, p + ".at", ["frame", "who"])) return;
-      identity(e.at.who, p + ".at.who");
-      check(frames.has(e.at.frame), p + ".at.frame 找不到參照影格 id " + e.at.frame);
-    } else location(e.at, p + ".at");
+    const shapes = new Map([
+      ["circle", ["at","size"]], ["donut", ["at","size","inside"]],
+      ["fan", ["at","size","dir","angle"]], ["rect", ["at","w","h","rot"]],
+      ["arrow", ["from","to","width"]], ["tether", ["from","to"]]
+    ]);
+    const type = e?.type, shape = shapes.get(type);
+    const area = ["circle","donut"].includes(type);
+    if (!check(shape, p+".type 形狀不合法")) return;
+    const optional = ["stack","when"];
+    if (area) optional.push("hollow");
+    if (type === "tether") optional.push("width");
+    if (type === "circle" || type === "tether") optional.push("visual");
+    if (!area) optional.push("color","alpha");
+    if (!fields(e,p,["type","time","duration",...shape,...(area?["color","alpha"]:[])],optional)) return;
+    condition(e,p);
+    function frame(value, path) {
+      check(frames.has(value),path+" 找不到參照影格 id "+value);
+      const when = frames.get(value);
+      if (when) for (const [k,v] of Object.entries(when))
+        check(e.when?.[k] === v,path+" 引用的影格在部分情境不存在");
+    }
+    if (record(e.time)) {
+      fields(e.time,p+".time",["frame"],["offset"]);
+      frame(e.time.frame,p+".time.frame");
+      if (own(e.time,"offset")) time(e.time.offset,p+".time.offset");
+    } else time(e.time,p+".time");
+    for (const key of ["duration","size","w","h","width"]) if (own(e,key))
+      check(Number.isFinite(e[key]) && e[key] > 0, p+"."+key+" 必須是有限正數");
+    for (const key of ["dir","angle","rot"]) if (own(e,key))
+      check(Number.isFinite(e[key]) && (key==="angle" ? e[key]>0 && e[key]<=360 : e[key]>=0 && e[key]<360),
+        p+"."+key+" 角度超出範圍");
+    if (type==="donut") check(Number.isFinite(e.inside) && e.inside>=0 && e.inside<e.size, p+".inside 內圈半徑不合法");
+    if (own(e,"color")) check(typeof e.color === "string" && /^#[\da-f]{6}$/i.test(e.color), p+".color 顏色不合法");
+    if (own(e,"alpha")) check(Number.isFinite(e.alpha) && e.alpha>=0 && e.alpha<=100,p+".alpha 透明度不合法");
+    for (const k of ["stack","hollow"]) if (own(e,k)) check(typeof e[k] === "boolean",p+"."+k+" 必須是布林值");
+    for (const key of ["at","from","to"]) if (own(e,key)) {
+      const value = e[key], path = p+"."+key;
+      if (!record(value)) { location(value,path); continue; }
+      fields(value,path,type==="tether"?["who"]:["frame","who"]);
+      identity(value.who,path+".who");
+      if (type!=="tether") frame(value.frame,path+".frame");
+    }
+    if (own(e,"visual")) {
+      const v=e.visual, path=p+".visual";
+      if (type==="tether") {
+        if (!fields(v,path,["name","label"])) return;
+        check(v.name==="fire" && !record(e.from) && record(e.to),path+" 火連線需要由座標連向身分");
+        label(v.label,path+".label");
+      } else {
+        if (!fields(v,path,["name","duration"])) return;
+        check(["wing","spark","burst"].includes(v.name),path+".name 未知特效");
+        if (v.name==="spark") check(record(e.at),path+" 雷擊需要身分");
+        check(Number.isFinite(v.duration) && v.duration>0,path+".duration 必須為正數");
+      }
+    }
   });
   list(data.statuses, "statuses", 0).forEach((s, i) => {
     const p = "statuses[" + i + "]";
@@ -206,7 +314,8 @@ function verify(data, errors) {
   }
   list(data.text, "text", 0).forEach((row, i) => {
     const p = "text[" + i + "]";
-    if (!fields(row, p, ["time", "lines"], ["variants"])) return;
+    if (!fields(row, p, ["time", "lines"], ["variants","when"])) return;
+    condition(row,p);
     time(row.time, p + ".time");
     lines(row.lines, p + ".lines");
     if (!own(row, "variants")) return;
@@ -229,6 +338,24 @@ function verify(data, errors) {
       lines(v.lines, p + ".lines");
     }
   });
+  // 同秒可放互斥分支。只枚舉會影響影格、段落的選項，避免不受限的組合展開。
+  if (options.size && !errors.length) {
+    const used = new Set([...data.moves,...data.text].flatMap(row => Object.keys(row.when ?? {})));
+    let cases = [{}];
+    for (const key of used) {
+      const values = [...options.get(key)];
+      if (!check(cases.length * values.length <= 512, "影格與文字情境組合不可超過 512 組")) return;
+      cases = cases.flatMap(s => values.map(v=>({...s,[key]:v})));
+    }
+    for (const values of cases) {
+      const moves = data.moves.filter(m=>enabled(m,values)), text = data.text.filter(r=>enabled(r,values));
+      const id = JSON.stringify(values);
+      if (!check(moves.length >= 2 && moves.every((m,i)=>!i || m.time>moves[i-1].time),
+        "moves "+id+" 需要至少兩個時間遞增的關鍵影格")) break;
+      if (!check(text.length && text[0].time <= moves[0].time && text.every((r,i)=>!i || r.time>text[i-1].time),
+        "text "+id+" 說明須涵蓋首格且時間遞增")) break;
+    }
+  }
 }
 
 // 回傳中文錯誤清單，空陣列表示通過。通過純 JSON 與大小檢查後，逐欄回報。
@@ -310,10 +437,20 @@ export function textSource(row, ids, stack) {
     ?? (available(row.lines, ids) ? row : null);
 }
 
-export function resolveDrill(data, {ids, stack}) {
+// 省略選項時採用每個選單的第一項。校對與播放都用同一個篩選。
+export function optionValues(data, selected = {}) {
+  return Object.fromEntries((data.options ?? []).map(o =>
+    [o.id, o.choices.find(c => c.id === selected[o.id])?.id ?? o.choices[0].id]));
+}
+export function enabled(row, values) {
+  return !row.when || Object.entries(row.when).every(([id,value]) => values[id] === value);
+}
+
+export function resolveDrill(data, {ids, stack, options}) {
+  const values = optionValues(data,options);
   const anchors = anchorsOf(data);
   const frames = new Map();
-  const moves = data.moves.map(({id: frameId, time, group, positions = {}}) => {
+  const moves = data.moves.filter(row=>enabled(row,values)).map(({id: frameId, time, group, positions = {}}) => {
     const players = Object.fromEntries(data.roles.map(role => [role, point(anchors, group, "群")]));
     const placed = new Set();
     for (const id of data.priority) {
@@ -323,30 +460,46 @@ export function resolveDrill(data, {ids, stack}) {
       players[role] = point(anchors, positions[id], id);
       placed.add(role);
     }
-    if (frameId !== undefined) frames.set(frameId, players);
+    if (frameId !== undefined) frames.set(frameId, {time, players});
     return [time, players];
   });
-  // 保留宣告順序（包含同時命中的圖層）。先決定兼任時的站位，再取該玩家的判定座標。
-  const effects = [];
+  // at.frame 只決定座標，time.frame 才連動開始時間。動態連線只解析到隊員，繪製時再取位置。
+  const endpoint = v => !record(v) ? point(anchors,v,"判定") :
+    own(v,"frame") ? frames.get(v.frame)?.players[ids[v.who]] : ids[v.who];
+  const effects = [], overlays = [];
   for (const e of data.effects) {
-    if (own(e, "stack") && e.stack !== stack) continue;
-    if (record(e.at) && !own(ids, e.at.who)) continue;
-    const [x, y] = record(e.at) ? frames.get(e.at.frame)[ids[e.at.who]] : point(anchors, e.at, "判定");
-    const layer = {type: e.type, size: e.size, x, y, color: e.color, alpha: e.alpha, mode: "always", strike15: 0};
-    if (own(e, "inside")) layer.inside = e.inside;
-    if (own(e, "hollow")) layer.hollow = e.hollow;
-    effects.push({time: e.time, duration: e.duration, layer});
+    if (!enabled(e,values) || (own(e,"stack") && e.stack !== stack)) continue;
+    const time = record(e.time) ? frames.get(e.time.frame).time + (e.time.offset ?? 0) : e.time;
+    const type = e.type;
+    if (type === "arrow" || type === "tether") {
+      const from = endpoint(e.from), to = endpoint(e.to);
+      if (from && to) overlays.push({...e, time, from, to});
+      continue;
+    }
+    const at = endpoint(e.at);
+    if (!at) continue;
+    if (type === "fan" || type === "rect") {
+      overlays.push({...e, time, at});
+      continue;
+    }
+    const [x,y] = at;
+    const layer = {type, size:e.size, x, y, color:e.color, alpha:e.alpha, mode:"always", strike15:0};
+    if (own(e,"inside")) layer.inside = e.inside;
+    if (own(e,"hollow")) layer.hollow = e.hollow;
+    effects.push({time, duration:e.duration, layer});
+    if (e.visual) overlays.push({...e.visual, time, at, role:ids[e.at.who]});
   }
   const text = [];
   for (const row of data.text) {
+    if (!enabled(row,values)) continue;
     const source = textSource(row, ids, stack);
     if (!source) continue;
     const lines = source.lines.map(line => line.replace(/\{([^{}]+)\}/g, (_, id) => ids[id]));
     text.push([row.time, ...lines]);
   }
-  return {moves, effects, text};
+  // 保留既有 Canvas 判定輸出，SVG 動畫獨立繪製。
+  return {moves, effects, text, overlays};
 }
-
 // 顯示區間為 [from, until)，提前解除不改變原始倒數終點 due。
 export function statusAt(data, {ids}, t) {
   const players = Object.fromEntries(data.roles.map(k => [k, []]));

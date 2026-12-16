@@ -1,4 +1,18 @@
 {
+  "meta": {
+    "title": "台詞一到第二次火球",
+    "subtitle": "絕巴哈姆特　 /　P2 奈爾　 ·　 三補校對版",
+    "arenaLabel": "北方在上，奈爾位於 A 和 4 號之間",
+    "note": "首輪按順位分左右。二火時中雷就離隊，兼火者留在 A。只有自己也要跟團吃火時，才需先等火球判定。",
+    "stack": ["月環 → 分攤", "月環 → 鋼鐵"],
+    "modes": ["隨機組合", "一般雙雷", "二火兼雷"],
+    "modeLabel": "二火與雷的點名組合",
+    "modeStart": 52
+  },
+  "widgets": [
+    {"type":"sequence", "label":"寒冰球", "ids":["冰#1","冰#2","冰#3","冰#4","冰#5","冰#6","冰#7","冰#8"], "untilFrom":4},
+    {"type":"strike", "role":"MT", "time":49, "duration":4}
+  ],
   "roles": ["MT", "ST", "H1", "H2", "H3", "D1", "D2", "D3"],
   "boss": [0, 57],
   "waymarks": [
@@ -45,21 +59,23 @@
     {"time": 60.65, "group": "@4", "positions": {"雷2a": [-178, -48], "雷2b": [178, -48], "火2": "@A"}}
   ],
   "effects": [
-    {"time": 35, "duration": 0.67, "at": {"frame": "一雷站位", "who": "雷L"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54},
-    {"time": 35, "duration": 0.67, "at": {"frame": "一雷站位", "who": "雷R"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54},
+    {"time": 35, "duration": 0.67, "at": {"frame": "一雷站位", "who": "雷L"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54, "visual": {"name": "spark", "duration": 0.59}},
+    {"time": 35, "duration": 0.67, "at": {"frame": "一雷站位", "who": "雷R"}, "type": "circle", "size": 72, "color": "#c38bff", "alpha": 54, "visual": {"name": "spark", "duration": 0.59}},
     {"time": 36, "duration": 0.66, "at": "boss", "type": "donut", "size": 420, "inside": 124, "color": "#ffba76", "alpha": 45},
     {"time": 39, "duration": 0.72, "stack": true, "at": "@3", "type": "circle", "size": 83, "color": "#ffda71", "alpha": 46},
     {"time": 39, "duration": 0.72, "stack": false, "at": "boss", "type": "circle", "size": 129, "color": "#ff6852", "alpha": 49},
-    {"time": 39, "duration": 3, "at": "@3", "type": "circle", "size": 53, "color": "#fffad7", "alpha": 15, "hollow": true},
+    {"time": 39, "duration": 3, "at": "@3", "type": "circle", "size": 53, "color": "#fffad7", "alpha": 15, "hollow": true, "visual": {"name": "wing", "duration": 5.45}},
     {"time": 42, "duration": 0.43, "at": "@3", "type": "circle", "size": 66, "color": "#fffce0", "alpha": 78},
     {"time": 42.43, "duration": 2.02, "at": "@3", "type": "circle", "size": 22, "color": "#fff9cf", "alpha": 90},
-    {"time": 43, "duration": 3, "at": "@4", "type": "circle", "size": 53, "color": "#fffad7", "alpha": 15, "hollow": true},
+    {"time": 43, "duration": 3, "at": "@4", "type": "circle", "size": 53, "color": "#fffad7", "alpha": 15, "hollow": true, "visual": {"name": "wing", "duration": 5.45}},
     {"time": 46, "duration": 0.43, "at": "@4", "type": "circle", "size": 66, "color": "#fffce0", "alpha": 78},
     {"time": 46.43, "duration": 2.02, "at": "@4", "type": "circle", "size": 22, "color": "#fff9cf", "alpha": 90},
-    {"time": 43, "duration": 0.68, "at": "@4", "type": "circle", "size": 79, "color": "#ff862e", "alpha": 61},
-    {"time": 57, "duration": 0.78, "at": "@A", "type": "circle", "size": 68, "color": "#ff8327", "alpha": 66},
-    {"time": 60, "duration": 0.66, "at": {"frame": "二雷站位", "who": "雷2a"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55},
-    {"time": 60, "duration": 0.66, "at": {"frame": "二雷站位", "who": "雷2b"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55}
+    {"time": 43, "duration": 0.68, "at": "@4", "type": "circle", "size": 79, "color": "#ff862e", "alpha": 61, "visual": {"name": "burst", "duration": 0.68}},
+    {"time": 57, "duration": 0.78, "at": "@A", "type": "circle", "size": 68, "color": "#ff8327", "alpha": 66, "visual": {"name": "burst", "duration": 0.68}},
+    {"time": 60, "duration": 0.66, "at": {"frame": "二雷站位", "who": "雷2a"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55, "visual": {"name": "spark", "duration": 0.59}},
+    {"time": 60, "duration": 0.66, "at": {"frame": "二雷站位", "who": "雷2b"}, "type": "circle", "size": 90, "color": "#bf80ff", "alpha": 55, "visual": {"name": "spark", "duration": 0.59}},
+    {"time": 37, "duration": 6, "type": "tether", "from": [287, 177], "to": {"who": "火1"}, "visual": {"name": "fire", "label": "火角"}},
+    {"time": 52, "duration": 5, "type": "tether", "from": [287, 177], "to": {"who": "火2"}, "visual": {"name": "fire", "label": "火角"}}
   ],
   "statuses": [
     {"who": "雷L", "label": "雷", "until": 35, "due": 35},
