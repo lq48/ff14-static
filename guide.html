@@ -217,7 +217,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=6">
-<link rel="stylesheet" href="./arena-nael.css?v=7">
+<link rel="stylesheet" href="./arena-nael.css?v=8">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
@@ -404,7 +404,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=11" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=12" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
@@ -517,7 +517,17 @@ async function mountDrill(root, b) {
     if (!root.isConnected) return;
     const session = await player.load(source);
     if (!root.isConnected || !canView()) return;
-    player.mount(root, {inline:true, retry, time:b.start, scenario:b.scenario, mode:b.mode}, session);
+    const mounted = player.mount(root, {inline:true, retry, time:b.start, scenario:b.scenario, mode:b.mode}, session);
+    if (mounted) {
+      const title = root.querySelector(".na-title");
+      const cap = card.querySelector(".g-drill-cap");
+      if (cap) {
+        cap.title = cap.textContent;
+        title.querySelector(".na-options").before(cap);
+      }
+      title.append(...card.querySelectorAll('.g-drill-head span.hint, .g-drill-head [data-a="proofread"]'));
+      card.querySelector(".g-drill-head").hidden = true;
+    }
   } catch {
     status.textContent = "演練載入失敗，請再試一次";
     root.innerHTML = '<button type="button" class="btn">重新載入</button>';

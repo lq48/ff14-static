@@ -232,11 +232,82 @@ async def marks(b):
     print("PASS 台詞一共用 P2 場地，場標共用繪圖、外框配色一致，保留編輯命中區")
 
 
+async def layout(b):
+    # 使用作者身分，把校對按鈕也算進標題寬度。量實際 SVG，避免只測到外框。
+    p, _, errors = await article(b, [
+        dict(t="h", id="section", text="轉場"),
+        dict(t="drill", id="trial", src=TRANSITION, start=6, cap="觀察預兆，確認站位。"),
+        dict(t="p", id="after", text="練習後可重新抽點名。")
+    ])
+    for width, height, minimum in [(1920,1080,700), (1366,768,520), (390,844,0)]:
+        await p.set_viewport_size(dict(width=width,height=height))
+        await p.wait_for_selector(".na-inline .na-play")
+        await p.click(".g-drill-hint button")
+        for modal in (False, True):
+            if modal:
+                await p.click(".na-full")
+                await p.wait_for_selector("dialog[open] .na-call")
+            await visible(p, width==390)
+            info = await p.evaluate("""()=>{
+              const root=document.querySelector('.na-app'), $=s=>root.querySelector(s);
+              const box=s=>$(s).getBoundingClientRect();
+              const field=box('.na-board svg'), title=box('.na-title'), player=root.getBoundingClientRect();
+              const row=selectors=>[...root.querySelectorAll(selectors)].map(e=>e.getBoundingClientRect()).filter(r=>r.width);
+              const single=rs=>Math.max(...rs.map(r=>r.top)) < Math.min(...rs.map(r=>r.bottom));
+              const header=row('.na-title small,.na-title h2,.na-title select,.na-title .hint,[data-a=proofread],.na-exit');
+              return {
+                side:field.width, square:field.width===field.height, width:player.width,
+                fits:root.scrollWidth<=root.clientWidth && player.height<=innerHeight,
+                singleTitle:single(header) && title.height<=50 && $('.na-title').scrollWidth<=$('.na-title').clientWidth,
+                singleTime:box('.na-time').height<=parseFloat(getComputedStyle($('.na-time')).lineHeight)+1,
+                singleBar:single(row('.na-control>*')), seek:box('.na-seek').width,
+                right:box('.na-timeline').left>=field.right && box('.na-timeline').bottom<=box('.na-panel').top,
+                columns:new Set(row('.na-row').map(r=>r.left)).size,
+                subtitles:box('.na-call').top<field.bottom && box('.na-call').left>=field.left &&
+                  box('.na-call').right<=field.right && box('.na-timeline').top>=field.bottom
+              }
+            }""")
+            assert info["fits"] and info["square"] and info["singleTime"], info
+            assert info["columns"] == 2 and info["seek"]>=200, info
+            assert await p.inner_text(".na-time")=="00:06"
+            if minimum:
+                assert info["side"]>=max(minimum,.6*info["width"]), info
+                assert info["singleTitle"] and info["singleBar"] and info["right"], info
+                assert await p.is_visible(".na-keys") == modal
+                if not modal:
+                    assert await p.is_visible('.na-title [data-a="proofread"]')
+                    assert await p.is_visible(".na-title .hint")
+                    assert "Space" in await p.get_attribute(".na-play","title")
+            else:
+                assert abs(info["side"]-info["width"])<=1 and info["subtitles"], info
+            if not modal:
+                await capture(p, f"layout-{width}")
+            else:
+                await p.click(".na-exit")
+                await p.wait_for_selector(".na-inline .na-play")
+            print("PASS", width, "全螢幕" if modal else "內嵌", "場地", info["side"], "拉桿", info["seek"])
+    await p.click(".na-fold-time")
+    assert not await p.is_visible(".na-stops") and await p.is_visible(".na-board .na-call")
+    await p.click(".na-fold-time")
+    assert await p.is_visible(".na-stops")
+    await p.click(".na-fold-party")
+    assert not await p.is_visible(".na-rows")
+    await p.reload()
+    await p.wait_for_selector(".na-fold-party")
+    assert await p.get_attribute(".na-fold-party","aria-expanded")=="false" and not await p.is_visible(".na-rows")
+    await p.click(".na-fold-party")
+    assert await p.is_visible(".na-rows")
+    assert not errors and not await writes(p),errors
+    await p.context.close()
+    print("PASS 時間軸可收合，小隊收合狀態跨重新整理保留")
+
+
 async def main():
     subprocess.run(["node","--input-type=module"],input=CHECK,text=True,cwd=REPO,check=True)
     async with async_playwright() as pw:
         b=await browser(pw)
         try:
+            await layout(b)
             await transition(b)
             await custom(b)
             await marks(b)
