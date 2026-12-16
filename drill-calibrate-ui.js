@@ -1,6 +1,6 @@
 // 只有進入校對才載入。使用播放器的場地、判定和小隊，不啟動播放時鐘。
-import {validateDrill} from "./arena-drill.js?v=3";
-import {identityAt, moveAt, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=1";
+import {validateDrill, optionValues} from "./arena-drill.js?v=4";
+import {branchView, writeBranch, identityAt, moveAt, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=2";
 
 export function loadStyle(retry) {
   return new Promise((resolve, reject) => {
@@ -32,7 +32,7 @@ function layout(root, $) {
   root.setAttribute("aria-label", "校對演練");
   $(".na-title small").textContent = "校對中";
   $(".na-exit").remove();
-  $(".na-scenario").title = "切換點名組合，停留在目前影格";
+  if ($(".na-scenario")) $(".na-scenario").title = "切換點名組合，停留在目前影格";
   $(".na-timeline").innerHTML = `<div class="cal-heading">關鍵影格 <span></span></div>
     <div class="cal-frames"></div>`;
   $(".na-control").outerHTML = `<div class="cal-nav">
@@ -47,6 +47,7 @@ function layout(root, $) {
   $(".na-board").insertAdjacentHTML("beforeend", '<output class="cal-coord"></output>');
   $(".na-ph").innerHTML = '<b>本次點名</b><span></span>';
   $(".na-toggle").remove();
+  if (!$(".na-key")) $(".na-side").insertAdjacentHTML("beforeend",'<div class="na-key"></div>');
   $(".na-key").outerHTML = `<section class="cal-copy">
     <div class="cal-heading">說明文字 <span></span></div>
     <select aria-label="說明段落"></select>
@@ -74,8 +75,11 @@ export function calibration(start, apply) {
     const inputs = [...root.querySelectorAll(".cal-copy input,.cal-copy textarea")];
     const original = JSON.stringify(drill);
     let state = historyOf(drill), stack = true, expanded = false;
-    let frame = Math.max(0, drill.moves.findLastIndex(m => m.time <= start));
-    let targets = drawTargets(false, menu.value), row, branch, typing, drag;
+    const values = optionValues(drill);
+    const view = () => branchView(state.data,values);
+    const merge = (key,edited) => writeBranch(state.data,values,key,edited);
+    let frame = Math.max(0, view().moves.findLastIndex(m => m.time <= start));
+    let targets = drawTargets(false, menu?.value ?? "random"), row, branch, typing, drag;
 
     function report(messages = []) {
       errors.hidden = !messages.length;
@@ -92,11 +96,11 @@ export function calibration(start, apply) {
       render();
     }
     function draw(data) {
-      paint(data, frame, targets, stack, expanded);
+      paint(data, frame, targets, stack, expanded, values);
       $(".na-expand").textContent = expanded ? "收合人群" : "展開人群";
       $(".na-expand").setAttribute("aria-pressed", String(expanded));
     }
-    const identity = role => identityAt(state.data, frame, targets.ids, role);
+    const identity = role => identityAt(view(), frame, targets.ids, role);
     function assignments() {
       $(".na-ph span").textContent = targets.rolls.length ? "隨機點名" : "固定點名";
       for (const el of root.querySelectorAll(".na-person")) {
@@ -121,10 +125,10 @@ export function calibration(start, apply) {
     // 有些提醒在兩格之間。可以單獨選取該段，不必把場地移離關鍵影格。
     function selectText(chosen) {
       typing = null;
-      const {text, moves} = state.data;
+      const {text, moves} = view();
       // 佔位符打錯時仍可回到原分支修正，不能讓壞掉的文字消失。
-      const invalid = validateDrill(state.data).length > 0;
-      const sources = text.map((r,i) => sourceAt(invalid ? drill.text[i] : r, targets.ids, stack));
+      const fallback = validateDrill(state.data).length ? branchView(drill,values) : null;
+      const sources = text.map((r,i) => sourceAt(fallback ? fallback.text[i] : r, targets.ids, stack));
       const visible = i => sources[i] != null;
       const active = text.findLastIndex((r,i) => r.time <= moves[frame].time && visible(i));
       row = chosen ?? (active >= 0 ? active : Math.max(0, sources.findIndex(v => v != null)));
@@ -144,7 +148,7 @@ export function calibration(start, apply) {
     }
     function render(chosen) {
       report();
-      const {moves} = state.data, move = moves[frame];
+      const {moves} = view(), move = moves[frame];
       $(".na-timeline .cal-heading span").textContent = (frame + 1) + " / " + moves.length;
       frames.replaceChildren(...moves.map((m,i) => {
         const btn = document.createElement("button");
@@ -169,7 +173,7 @@ export function calibration(start, apply) {
       selectText(chosen);
       assignments();
       buttons();
-      draw(state.data);
+      draw(view());
     }
 
     rows.onchange = () => selectText(+rows.value);
@@ -177,7 +181,7 @@ export function calibration(start, apply) {
       input.onblur = () => { typing = null; };
       input.oninput = () => {
         report();
-        const data = editLine(state.data, row, branch, i, input.value);
+        const data = merge("text",editLine(view(), row, branch, i, input.value));
         state = change(state, typing === input ? "merge" : "edit", data);
         typing = input;
         buttons();
@@ -205,7 +209,9 @@ export function calibration(start, apply) {
       btn.onclick = () => {
         const key = btn.parentElement.dataset.time;
         try {
-          const next = nudge(state.data, key, key === "moves" ? frame : row, +btn.dataset.dir);
+          const next = merge(key,nudge(view(), key, key === "moves" ? frame : row, +btn.dataset.dir));
+          const conflict = validateDrill(next).find(s => /^(moves|text) .*遞增/.test(s));
+          if (conflict) throw new Error(conflict);
           state = change(state, "edit", next);
           render(key === "text" ? row : undefined);
         } catch (e) { report([e.message]); }
@@ -220,12 +226,18 @@ export function calibration(start, apply) {
     $("[data-next]").onclick = () => jump(frame + 1);
     for (const btn of root.querySelectorAll("[data-route]"))
       btn.onclick = () => { stack = btn.dataset.route === "stack"; render(); };
-    menu.onchange = () => {
+    for (const select of root.querySelectorAll("[data-option]")) select.onchange = () => {
+      const at = view().moves[frame].time;
+      values[drill.options[select.dataset.option].id] = select.value;
+      frame = Math.max(0,view().moves.findLastIndex(m => m.time <= at));
+      render();
+    };
+    if (menu) menu.onchange = () => {
       targets = drawTargets(!!targets.rolls.length, menu.value, targets.rolls);
       render();
     };
-    $(".na-shuffle").onclick = () => { targets = drawTargets(true, menu.value); render(); };
-    $(".na-expand").onclick = () => { expanded = !expanded; draw(state.data); };
+    $(".na-shuffle").onclick = () => { targets = drawTargets(true, menu?.value ?? "random"); render(); };
+    $(".na-expand").onclick = () => { expanded = !expanded; draw(view()); };
 
     // 拖曳使用起點的真實座標及指標位移，排除展開人群時的顯示偏移。
     const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
@@ -237,7 +249,7 @@ export function calibration(start, apply) {
       const role = members.find(k => !identity(k)) ?? members[0];
       if (isPack && identity(role)) {
         expanded = true;
-        draw(state.data);
+        draw(view());
         coord.textContent = "多個特殊身分重疊，請分別拖曳";
         return;
       }
@@ -253,7 +265,7 @@ export function calibration(start, apply) {
       const p = point(e), dx = p.x - drag.start.x, dy = p.y - drag.start.y;
       if (!drag.next && Math.hypot(dx,dy) < 2) return;
       const x = Math.round(drag.x + dx), y = Math.round(-drag.y - dy);
-      drag.next = moveAt(state.data,frame,drag.id,[x,y],$(".cal-link input").checked);
+      drag.next = moveAt(view(),frame,drag.id,[x,y],$(".cal-link input").checked);
       const m = drag.next.moves[frame], value = drag.id ? m.positions[drag.id] : m.group;
       draw(drag.next);
       coord.textContent = (drag.id ?? "人群") + "　X " + x + "　Y " + y +
@@ -264,8 +276,8 @@ export function calibration(start, apply) {
       const {token, next, isPack} = drag;
       token.classList.remove("tracked");
       drag = null;
-      if (e.type !== "pointerup") return draw(state.data);
-      if (next) commit(next);
+      if (e.type !== "pointerup") return draw(view());
+      if (next) commit(merge("moves",next));
       else if (isPack) $(".na-expand").click();
     }
     svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = finish;

@@ -1,5 +1,5 @@
 // 編輯操作只複製異動的路徑，不改寫原始範本、已套用的草稿或歷史快照。
-import {textSource} from "./arena-drill.js?v=3";
+import {enabled, textSource} from "./arena-drill.js?v=4";
 
 export function identityAt(data, frame, ids, role) {
   const positions = data.moves[frame].positions ?? {};
@@ -10,7 +10,7 @@ export function identityAt(data, frame, ids, role) {
 export function encodePoint(data, original, [x, y]) {
   if (Array.isArray(original)) return [Math.round(x), Math.round(y)];
   const anchor = original.split("+")[0];
-  const [ax, ay] = anchor === "boss" ? data.boss :
+  const [ax, ay] = anchor === "boss" ? (data.boss.position ?? data.boss) :
     data.waymarks.find(m => "@" + m.name === anchor).position;
   return anchor + "+[" + Math.round(x - ax) + "," + Math.round(y - ay) + "]";
 }
@@ -77,4 +77,14 @@ export function change(state, action, next) {
     {past:[...past,data], data:future[0], future:future.slice(1)};
   if (next === data) return state;
   return {past:action === "merge" ? past : [...past,data], data:next, future:[]};
+}
+
+// 校對只編輯目前可見的列，歷史紀錄和套用則保留所有分支。影格 id 與時間綁定保持原狀。
+export function branchView(data, values) {
+  const pick = row => enabled(row, values);
+  return {...data, moves:data.moves.filter(pick), text:data.text.filter(pick)};
+}
+export function writeBranch(data, values, key, edited) {
+  let index = 0;
+  return {...data,[key]:data[key].map(row => enabled(row,values) ? edited[key][index++] : row)};
 }

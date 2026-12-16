@@ -1,0 +1,202 @@
+"""僅靠測試資料載入另一種演練，驗證實際 SVG、時間軸、閱讀與校對分支。"""
+import asyncio
+import copy
+import json
+import subprocess
+from pathlib import Path
+
+from lib import OUT, REPO, async_playwright, browser
+from test_guide_drill import SRC, TEMPLATE, article, export_file, writes
+
+DATA = json.loads((Path(__file__).parent / "fixtures/drill-generic.json").read_text(encoding="utf8"))
+SAMPLE = dict(id="sample", t="drill", src=SRC, data=json.dumps(DATA, ensure_ascii=False), start=4)
+NAEL = dict(id="nael", t="drill", src=SRC, start=33.55, cap="確認第一輪雙雷的位置，再試著重新抽點名。")
+ENTRY = '.g-drill [data-a="proofread"]'
+ORDER = '.na-options [data-option="0"]'
+
+CHECK = r"""
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {validateDrill, drawAssignment, resolveDrill} from "./arena-drill.js";
+import {moveAt, nudge, branchView, writeBranch} from "./drill-calibrate.js";
+const data=JSON.parse(fs.readFileSync("_tests/fixtures/drill-generic.json"));
+assert.deepEqual(validateDrill(data),[]);
+for (const [key,edit,pattern] of [
+  ["方向", d=>d.effects[0].dir=360,/dir/],
+  ["扇形", d=>d.effects[0].angle=361,/angle/],
+  ["零角度", d=>d.effects[0].angle=0,/angle/],
+  ["旋轉", d=>d.effects[2].rot=-1,/rot/],
+  ["高度", d=>d.effects[2].h=0,/\.h/],
+  ["箭頭", d=>d.effects[3].width=-1,/width/],
+  ["未知時間影格", d=>d.effects[0].time.frame="無",/time.frame/],
+  ["未知連線身分", d=>d.effects[4].to.who="無",/未知身分/],
+  ["跨情境影格", d=>d.effects[3].when.order="east",/情境不存在/],
+  ["未宣告選項", d=>d.text[2].when.bad="east",/when.bad/],
+  ["未宣告值", d=>d.moves[1].when.order="wrong",/when.order/],
+  ["選項重複", d=>d.options[0].choices[1].id="north",/重複/],
+  ["王登場", d=>d.boss.appear="2",/appear/],
+  ["未知外掛", d=>d.widgets=[{type:"script"}],/未知元件/],
+  ["未知欄位", d=>d.effects[1].onload="run()",/未知欄位/]
+]) {
+  const d=structuredClone(data); edit(d);
+  assert.match(validateDrill(d).join(" "),pattern,key);
+}
+console.log("PASS 新欄位拒絕 15 種不合法輸入");
+const pick={order:"north"}, a=drawAssignment(data), view=branchView(data,pick);
+assert.equal(moveAt(view,1,"引導",[-130,77]).moves[1].positions.引導,"boss+[-130,77]");
+const shifted=writeBranch(data,pick,"moves",nudge(view,"moves",1,1));
+assert.deepEqual(validateDrill(shifted),[]);
+assert.equal(resolveDrill(shifted,a).overlays[0].time,4.1);
+assert.equal(resolveDrill(shifted,{...a,options:{order:"east"}}).overlays[0].time,4);
+assert.equal(shifted.moves[2],data.moves[2]);
+console.log("PASS 互斥影格可同秒，時間綁定跟隨調整，另一條分支保持原時刻");
+"""
+
+
+async def seek(p, seconds):
+    await p.eval_on_selector(".na-seek", """(el,t)=>{
+      el.value=t;el.dispatchEvent(new Event("input"));
+    }""", seconds)
+
+
+async def picture(p, label, mobile):
+    await p.mouse.move(0,0)
+    await p.screenshot(path=f"{OUT}/{label}-{'mobile' if mobile else 'desktop'}.png")
+
+
+async def play(p):
+    await p.click(".g-drill [data-a=drill]")
+    await p.wait_for_selector("dialog.na-app[open] .na-row")
+
+
+async def check_fixture(b, mobile):
+    p, requests, errors = await article(b,[SAMPLE],member=True)
+    if not mobile:
+        await p.set_viewport_size({"width":1440,"height":900})
+    assert not await p.locator(ENTRY).count()
+    await play(p)
+    await seek(p,4)
+    assert await p.inner_text(".na-title h2") == DATA["meta"]["title"]
+    assert not await p.locator(".na-ice,.na-scenario,.na-segment,.na-key").count()
+    assert "奈爾" not in await p.inner_text("dialog.na-app")
+    assert not any(url.endswith("nael1.json") for url in requests)
+    assert await p.locator("dialog.na-app").evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+    await picture(p,"generic",mobile)
+    if not mobile:
+        assert await p.input_value(ORDER) == "north"
+        assert "北側扇形" in await p.inner_text(".na-phase")
+        assert await p.get_attribute("[data-unit=MT]","data-world") == "-140,-90"
+        assert await p.evaluate("""()=>{
+          const inside=(name,x,y)=>{
+            const node=document.querySelector('[data-shape='+name+']');
+            const point=new DOMPoint(x,y).matrixTransform(node.transform.baseVal.consolidate().matrix.inverse());
+            return node.isPointInFill(point);
+          };
+          return inside('fan',0,-225)&&!inside('fan',0,-227)&&!inside('fan',90,-100)
+            &&inside('rect',128,93)&&!inside('rect',128,-93)&&inside('rect',78,164)&&!inside('rect',128,0)
+            &&inside('arrow',-170,12.5)&&!inside('arrow',-130,12.5);
+        }""")
+        await seek(p,1.99)
+        assert "foe" not in await p.get_attribute(".na-board svg","data-hits")
+        await seek(p,2)
+        assert "foe" in await p.get_attribute(".na-board svg","data-hits")
+        for t in [0.99,1,2.5,4,6.99,7]:
+            await seek(p,t)
+            if 1 <= t < 7:
+                assert await p.evaluate("""()=>{
+                  const line=document.querySelector('[data-shape=tether]');
+                  return ['MT','H1'].every((role,i)=>{
+                    const unit=document.querySelector('[data-unit='+role+']');
+                    return unit.dataset.world===[line.getAttribute('x'+(i+1)),line.getAttribute('y'+(i+1))].join(',');
+                  });
+                }""")
+            else:
+                assert not await p.locator("[data-shape=tether]").count()
+        await seek(p,4)
+        await p.select_option(ORDER,"east")
+        assert "東側扇形" in await p.inner_text(".na-phase")
+        assert await p.get_attribute("[data-unit=MT]","data-world") == "-100,-150"
+        assert "rotate(90)" in await p.get_attribute("[data-shape=fan]","transform")
+        assert not await p.locator("[data-shape=arrow]").count()
+        print("PASS 四種 SVG 圖形的幾何、連線兩端及起迄、王登場、情境切換同步影格／特效／文字")
+    assert not errors and not await writes(p), errors
+    await p.context.close()
+    print("PASS 一般成員無校對入口，純 JSON 播放不含奈爾元件", "手機" if mobile else "桌機")
+
+
+async def author(b):
+    p, _, errors = await article(b,[NAEL,SAMPLE])
+    await p.locator('[data-vb="sample"] [data-a=drill]:enabled').wait_for()
+    await p.click('[data-vb="sample"] '+ENTRY)
+    await p.wait_for_selector(".cal[open]")
+    assert await p.is_visible('[data-bid="sample"] .drill-fields')
+    assert await p.inner_text(".cal-nav strong")=="北側定位"
+    assert "東側定位" not in await p.inner_text(".cal-frames")
+    assert "東側扇形" not in await p.inner_text(".cal-copy select")
+    await p.fill(".cal-copy textarea","{引導} 沿箭頭移動")
+    await p.click('.cal [data-time=moves] [data-dir="1"]')
+    assert await p.inner_text('.cal [data-time=moves] output')=="00:04.10"
+    assert await p.locator("[data-shape=fan]").count()==1
+    await p.select_option(ORDER,"east")
+    assert await p.inner_text(".cal-nav strong")=="東側定位"
+    assert await p.input_value(".cal-copy textarea")==DATA["text"][3]["lines"][2]
+    await p.click(".cal [data-apply]")
+    await p.wait_for_selector("dialog.cal",state="detached")
+    edited=await export_file(p,p.locator('[data-bid="sample"]'))
+    expected=copy.deepcopy(DATA)
+    expected["moves"][1]["time"]=4.1
+    expected["text"][2]["lines"][2]="{引導} 沿箭頭移動"
+    assert edited==expected and not await writes(p)
+    assert await export_file(p,p.locator('[data-bid="nael"]'))==TEMPLATE
+    assert not errors, errors
+    await p.context.close()
+    print("PASS 作者從第二張卡片進入校對，切換情境只編輯所選分支，套用不寫入資料庫")
+
+
+async def legacy(b,mobile):
+    p, _, errors=await article(b,[NAEL])
+    if mobile:
+        await p.set_viewport_size({"width":390,"height":900})
+    assert (await p.is_visible(ENTRY)) == (not mobile)
+    await picture(p,"card",mobile)
+    await play(p)
+    await seek(p,39)
+    await picture(p,"nael",mobile)
+    assert not errors, errors
+    await p.context.close()
+
+
+async def old_json(b):
+    data=copy.deepcopy(TEMPLATE)
+    del data["meta"], data["widgets"]
+    data["effects"]=[e for e in data["effects"] if e["type"]!="tether"]
+    for e in data["effects"]:
+        e.pop("visual",None)
+    p, _, errors=await article(b,[dict(NAEL,data=json.dumps(data))])
+    await play(p)
+    await seek(p,39)
+    assert await p.is_visible(".na-ice") and await p.locator(".na-line path").count()
+    assert await p.locator(".na-scenario option").all_text_contents()==["隨機組合","一般雙雷","二火兼雷"]
+    await p.select_option(".na-scenario","both")
+    assert await p.input_value(".na-seek")=="52"
+    assert not errors and not await writes(p), errors
+    await p.context.close()
+    print("PASS 舊 JSON 未改寫仍有原有點名、計數器、火連線與切換時間")
+
+
+async def main():
+    subprocess.run(["node","--input-type=module"],input=CHECK,text=True,cwd=REPO,check=True)
+    async with async_playwright() as pw:
+        b=await browser(pw)
+        try:
+            for mobile in (False,True):
+                await check_fixture(b,mobile)
+                await legacy(b,mobile)
+            await author(b)
+            await old_json(b)
+        finally:
+            await b.close()
+
+
+if __name__=="__main__":
+    asyncio.run(main())

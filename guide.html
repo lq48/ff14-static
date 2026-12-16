@@ -154,7 +154,7 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .g-drill>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .g-drill strong{color:var(--accent)}
 .g-drill [role=status]:not(:empty){margin-top:4px;color:var(--warn)}
-@media (width < 740px){.drill-actions [data-action="calibrate"]{display:none}}
+@media (width < 740px){.g-drill [data-a="proofread"],.drill-actions [data-action="calibrate"]{display:none}}
 .drill-actions{border-top:1px solid var(--line);padding-top:10px}
 .drill-actions strong{font-size:13px;color:var(--accent);margin-right:auto}
 .drill-fields{display:flex;flex-wrap:wrap;gap:10px}
@@ -221,7 +221,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=5">
-<link rel="stylesheet" href="./arena-nael.css?v=4">
+<link rel="stylesheet" href="./arena-nael.css?v=5">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
@@ -408,7 +408,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=6" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=7" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
@@ -445,9 +445,9 @@ function drillTime(value) {
   return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
 }
 const invalidDrill = "演練資料有誤，請聯絡攻略作者";
-const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=3" + retry));
+const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=4" + retry));
 const loadCalibration = lazyAction("校對工具", async retry => {
-  const tools = await import("./drill-calibrate-ui.js?v=2" + retry);
+  const tools = await import("./drill-calibrate-ui.js?v=3" + retry);
   await tools.loadStyle(retry);
   return tools;
 });
@@ -472,6 +472,7 @@ function drillView(b) {
     <div><strong>${esc(name)}</strong> <span class="hint">${isCustom(b) ? "自訂資料" : "範本"}</span>
       ${b.cap ? `<div>${esc(b.cap)}</div>` : ""}
       <div class="hint" role="status">${esc(error || "")}</div></div>
+    ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
     ${error ? "" : `<button type="button" class="btn primary" data-a="drill" data-b="${esc(b.id)}" ${isCustom(b) ? "data-custom disabled" : ""}>開始演練</button>`}
   </div>`;
 }
@@ -483,7 +484,11 @@ async function checkCard(button, block) {
   try {
     const {data, errors} = await inspectDrill(block.data);
     if (!button.isConnected) return;
-    if (errors.length) { status.textContent = invalidDrill; button.remove(); return; }
+    if (errors.length) {
+      status.textContent = invalidDrill;
+      button.closest(".g-drill").querySelector('[data-a="proofread"]')?.remove();
+      button.remove(); return;
+    }
     checkedDrills.set(button, data);
   } catch {
     status.textContent = "無法驗證演練資料，請重試。";
@@ -1140,6 +1145,14 @@ async function onClick(e) {
   const b = e.target.closest("[data-a],[data-g]"); if (!b) return;
   if (b.dataset.g != null && !b.dataset.a) { if (editing) { e.preventDefault(); toast("先儲存或取消編輯"); return; } e.preventDefault(); gid = b.dataset.g; history.replaceState(null, "", gHref(gid)); render(); const d = b.closest("details"); if (d) d.open = false; scrollTo(0, 0); return; }
   const a = b.dataset.a;
+  if (a === "proofread") {
+    e.preventDefault();
+    if (editing || !canEdit(curGuide()) || !matchMedia("(min-width:740px)").matches) return;
+    startEdit(b.dataset.b);
+    const entry = document.getElementById("b-" + b.dataset.b)?.querySelector('[data-action="calibrate"]');
+    if (entry) return editDrill(entry);
+    return;
+  }
   if (a === "drill") return playDrill(b);
   if (a === "drill-json") return editDrill(b);
   if (a === "stepgo") {
