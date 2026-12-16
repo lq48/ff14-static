@@ -215,6 +215,9 @@ function verify(data, errors) {
         p+".ids["+j+"] 缺少狀態時間 "+key);
     });
   });
+  const keys = record(data.boss) && own(data.boss,"keys") ? list(data.boss.keys,"boss.keys") : [];
+  // 任一情境拿來定位王的影格，都要在抽選前排除所有回指王的座標。
+  const bossFrames = new Set(keys.map(k=>k?.at?.frame).filter(id=>typeof id==="string"));
   const frames = new Map();
   list(data.moves, "moves").forEach((move, i) => {
     const p = "moves[" + i + "]";
@@ -227,13 +230,18 @@ function verify(data, errors) {
       check(!frames.has(move.id), p + " 重複的影格 id " + move.id);
       frames.set(move.id,move.when);
     }
-    location(move.group, p + ".group");
+    function movePoint(value, path) {
+      location(value,path);
+      if (bossFrames.has(move.id) && relativeToBoss(value))
+        errors.push(path+" 影格「"+move.id+"」由 boss.keys 引用，使用 boss 座標會造成循環參照");
+    }
+    movePoint(move.group, p + ".group");
     if (!own(move, "positions")) return;
     if (!check(record(move.positions), p + " 位置必須是物件")) return;
     for (const [id, pos] of Object.entries(move.positions)) {
       identity(id, p + ".positions." + id);
       check(priority.includes(id), p + " 身分未列入 priority：" + id);
-      location(pos, p + ".positions." + id);
+      movePoint(pos, p + ".positions." + id);
     }
   });
   function frame(row, value, path) {
@@ -242,7 +250,6 @@ function verify(data, errors) {
     if (when) for (const [k,v] of Object.entries(when))
       check(row.when?.[k] === v,path+" 引用的影格在部分情境不存在");
   }
-  const keys = record(data.boss) && own(data.boss,"keys") ? list(data.boss.keys,"boss.keys") : [];
   keys.forEach((key,i) => {
     const p = "boss.keys["+i+"]";
     if (!fields(key,p,["time","at"],["face","when"])) return;
@@ -364,15 +371,12 @@ function verify(data, errors) {
       if (!check(cases.length * values.length <= 512, "影格與文字情境組合不可超過 512 組")) return;
       cases = cases.flatMap(s => values.map(v=>({...s,[key]:v})));
     }
-    const fixed = keys.some(k=>record(k.at)) ? drawAssignment(data).ids : null;
     for (const values of cases) {
       const moves = data.moves.filter(m=>enabled(m,values)), text = data.text.filter(r=>enabled(r,values));
       const id = JSON.stringify(values);
       const track = keys.filter(k=>enabled(k,values));
       if (!check(track.every((k,i)=>!i || k.time>track[i-1].time),
         "boss.keys "+id+" 王的關鍵影格時間必須遞增")) break;
-      // 驗證固定點名時也解析落點，避免王與目標隊員互相參照。
-      if (fixed) motion(data,values,fixed,anchors);
       if (!options.size) continue;
       if (!check(moves.length >= 2 && moves.every((m,i)=>!i || m.time>moves[i-1].time),
         "moves "+id+" 需要至少兩個時間遞增的關鍵影格")) break;
@@ -482,7 +486,7 @@ function bossTrack(data, values, ids, frames, anchors) {
     face = k.face ?? face;
     return {...k,face};
   });
-  // 只解析目標隊員實際採用的座標，其他隊員可以在同一格參照王。
+  // 保留解析時的循環檢查，防止未經驗證的資料無限遞迴。
   function locate(k) {
     if (k.xy) return k.xy;
     check(!k.pending,"boss.keys 與隊員影格循環參照");

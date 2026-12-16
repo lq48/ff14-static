@@ -2,7 +2,7 @@
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=5";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=6";
 import {paintOverlays} from "./drill-overlays.js?v=1";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=1";
 
@@ -235,6 +235,14 @@ function layout(close,session){
   <div class="na-foot">點「群」看成員。展開只方便辨認，實際站位仍在同一點。距離與範圍為示意。<span>FINAL FANTASY XIV © SQUARE ENIX CO., LTD.</span></div>
  </div>`
 }
+function drillFailure(root,err,close){
+ console.warn("演練資料載入失敗",err);
+ root.onclick=root.onkeydown=null;
+ root.innerHTML='<div class="na-wrap"><div class="na-title"><b role="alert">無法載入演練資料，請關閉後重試。</b><button class="na-exit" aria-label="關閉演練">×</button></div></div>';
+ const exit=root.querySelector(".na-exit");
+ exit.onclick=close;
+ if(root.open)exit.focus({preventScroll:true})
+}
 export function mountNael(root,options={},session=defaultScene){
  let {start,end}=session;
  const {roles,counters,widgets,meta,drill}=session;
@@ -328,8 +336,18 @@ export function mountNael(root,options={},session=defaultScene){
    paintOverlays(svg,overlays,widgets,t,shown,esc);
    badges()
  }
+ // 重抽、切換情境和校對重繪都可能在開啟視窗後重新解析。
+ function resolve(targets,isStack,source,choices){
+   try{return sequence(targets,isStack,source,choices)}
+   catch(err){
+     pause();
+     drillFailure(root,err,close);
+     return null
+   }
+ }
  function prepare(){
-   model=sequence(s,stack,session,values);
+   model=resolve(s,stack,session,values);
+   if(!model)return;
    start=model.moves[0][0];end=model.moves.at(-1)[0];
    range.min=start;range.max=end;
    draw=renderClock(svg,model,session);chapter=model.text;
@@ -373,7 +391,8 @@ export function mountNael(root,options={},session=defaultScene){
      paint(data,index,targets,isStack,expand,options,at){
        s=targets;
        t=at??data.moves[index].time;
-       const model=sequence(s,isStack,{...session,drill:data},options);
+       const model=resolve(s,isStack,{...session,drill:data},options);
+       if(!model)return;
        const {pos,overlays,pose}=renderClock(svg,model,session)(t);
        const shown=displayGroup(pos,expand,"");
        paintOverlays(svg,overlays,widgets,t,shown,esc);
@@ -452,6 +471,7 @@ export function mountNael(root,options={},session=defaultScene){
    if(e.shiftKey)jump(t+dir*.5);else stepTo(dir)
  };
  party();prepare();
+ if(!model)return;
  return {pause,play(){if(!playing&&t<end)toggle()},get stepMode(){return stepMode}}
 }
 export async function openNael(opts={}){
@@ -467,10 +487,7 @@ export async function openNael(opts={}){
    el.setAttribute("aria-label",session.meta.title??"動態演練");
    player=mountNael(el,{...opts,close:()=>el.close()},session)
  }catch(err){
-   console.warn("演練資料載入失敗",err);
-   el.innerHTML='<div class="na-wrap"><div class="na-title"><b role="alert"></b><button class="na-exit" aria-label="關閉演練">×</button></div></div>';
-   el.querySelector("[role=alert]").textContent="無法載入演練資料，請關閉後重試。";
-   el.querySelector(".na-exit").onclick=()=>el.close()
+   drillFailure(el,err,()=>el.close())
  }
  el.showModal();
  el.querySelector(player?.focusTarget??(player?".na-play":".na-exit")).focus({preventScroll:true});

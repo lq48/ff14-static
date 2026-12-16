@@ -1,6 +1,6 @@
 // 只有進入校對才載入。使用播放器的場地、判定和小隊，不啟動播放時鐘。
-import {validateDrill, optionValues, enabled} from "./arena-drill.js?v=5";
-import {branchView, writeBranch, identityAt, moveAt, editBoss, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=3";
+import {validateDrill, optionValues, enabled} from "./arena-drill.js?v=6";
+import {branchView, writeBranch, identityAt, moveAt, editBoss, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=4";
 
 export function loadStyle(retry) {
   return new Promise((resolve, reject) => {
@@ -149,6 +149,7 @@ export function calibration(start, apply) {
     }
     function draw(data) {
       pose = paint(data, frame, targets, stack, expanded, values, bossTime);
+      if (!root.contains(svg)) return; // 解析失敗時播放器已換成錯誤卡片。
       if (keyed) {
         handle.style.display = pose && bossIndex>=0 ? "" : "none";
         if (pose) handle.setAttribute("transform","translate("+pose.position[0]+" "+(-pose.position[1])+")");
@@ -360,6 +361,7 @@ export function calibration(start, apply) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(".na-expand").click(); }
     };
     render();
+    if (!root.contains(svg)) return;
     return {focusTarget:".cal-frames [aria-current]"};
   };
 }
