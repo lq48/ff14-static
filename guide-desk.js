@@ -374,6 +374,27 @@ export function createDesk(api){
     if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowRight"?1:-1)}
     else if(e.key==="Escape"){e.preventDefault();exitStudy()}
   });
+  // 手機目錄每次重繪都會換節點，捲動監聽只在手機寬度掛一次。
+  const mobile=matchMedia("(max-width:860px)");
+  let lastY=scrollY;
+  function scrollToc(){
+    const toc=one(".tocm"),y=Math.max(0,scrollY);
+    const down=y>lastY;
+    lastY=y;
+    if(!toc)return;
+    const atEnd=y+innerHeight>=document.documentElement.scrollHeight-1;
+    toc.classList.toggle("toc-hidden",down&&!atEnd&&!toc.open);
+  }
+  function watchToc(){
+    lastY=scrollY;
+    if(mobile.matches)addEventListener("scroll",scrollToc,{passive:true});
+    else{
+      removeEventListener("scroll",scrollToc);
+      one(".tocm")?.classList.remove("toc-hidden");
+    }
+  }
+  mobile.addEventListener("change",watchToc);
+  watchToc();
   document.addEventListener("click",e=>{
     if(e.target.closest(".tocm a"))e.target.closest(".tocm").open=false;
     if(e.target.closest("#app"))onDesk(e);
