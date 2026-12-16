@@ -133,12 +133,13 @@ assert.notDeepEqual(...landings);
 
 async def playback(b, mobile):
     device = "mobile" if mobile else "desktop"
-    page, requests, errors = await article(b, [dict(id="transition", t="drill", src=SRC)], member=True)
+    page, requests, errors = await article(b, [dict(id="transition", t="drill", src=SRC)], member=True, below_fold=True)
     try:
         await page.set_viewport_size(dict(width=390, height=844) if mobile else dict(width=1440, height=960))
         assert "絕巴哈 P2 轉場" in await page.inner_text(".g-drill")
         assert SRC + ".json" not in requests
-        await page.click('.g-drill [data-a="drill"]')
+        await page.locator(".g-drill").scroll_into_view_if_needed()
+        await page.click(".na-full")
         dialog = page.locator("dialog.na-app[open]")
         await dialog.locator(".na-row").first.wait_for()
         assert SRC + ".json" in requests and "ucob-p2-nael1.json" not in requests

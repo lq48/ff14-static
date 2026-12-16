@@ -17,7 +17,7 @@ CAP = '到 A 點 <img src=x onerror="window.injected=1"> & 放雷'
 ASSETS = {"arena-nael.js", "arena-drill.js", SRC + ".json"}
 
 
-async def article(browser, blocks, member=False):
+async def article(browser, blocks, member=False, *, below_fold=False):
     ctx = await browser.new_context(viewport={"width": 390 if member else 1440, "height": 900})
     await ctx.add_init_script(FIX + """
         const db = window.__MOCK.db;
@@ -27,6 +27,13 @@ async def article(browser, blocks, member=False):
         db["statics/s1/guides/g1"]={did:"ucob",by:"u2",title:"P2",order:0,stage:"p2",blocks:
     """ + json.dumps(blocks) + "};")
     await ctx.route("**/*", route)
+    if below_fold:
+        # 把演練排在視窗與預載範圍之外，保留進場前的網路斷言和失敗攔截。
+        await ctx.add_init_script("""document.addEventListener('DOMContentLoaded',()=>{
+          const style=document.createElement('style');
+          style.textContent='.art .vb:has(>.g-drill){padding-top:240vh}';
+          document.head.append(style);
+        })""")
     page = await ctx.new_page()
     page.set_default_timeout(9000)
     requests, errors = [], []
@@ -44,7 +51,10 @@ async def writes(page):
 
 async def play(page, requests):
     assert not ASSETS.intersection(requests)
-    await page.locator(".g-drill button").click()
+    await page.locator(".g-drill").scroll_into_view_if_needed()
+    assert await page.locator(".na-play").inner_text() == "開始演練"
+    await page.click(".na-full")
+    await page.click("dialog .na-play")
     await page.wait_for_selector('dialog.na-app[open] .na-play[aria-label="暫停"]')
     assert ASSETS.issubset(requests)
     assert await page.input_value(".na-scenario") == "both"
@@ -56,7 +66,7 @@ async def play(page, requests):
 
 
 async def author(browser):
-    p, requests, errors = await article(browser, LEGACY)
+    p, requests, errors = await article(browser, LEGACY, below_fold=True)
     assert await p.locator(".g-nael").count() == 2
     assert not ASSETS.intersection(requests) and not await writes(p)
     print("PASS 舊攻略保留兩個標題入口，閱讀不載入播放器、解析器或 JSON，也不回寫")
@@ -85,10 +95,9 @@ async def author(browser):
     assert await p.locator(".g-nael").count() == 0
     assert "奈爾" in await card.inner_text() and CAP in await card.text_content()
     assert await card.locator("img").count() == 0
-    assert await card.locator("button").inner_text() == "開始演練"
     print("PASS 插入、排序、時間驗證與儲存，卡片以純文字顯示說明，整篇停用舊入口")
     await play(p, requests)
-    print("PASS 點擊才載入，從 00:52 自動播放二火兼雷")
+    print("PASS 捲到附近才載入，開全螢幕後從 00:52 播放二火兼雷")
     await p.click('[data-a="edit"]')
     assert await start.input_value() == "00:52"
     await start.fill("33.6")
@@ -108,7 +117,7 @@ async def author(browser):
 
 
 async def reader(browser, blocks):
-    p, requests, errors = await article(browser, blocks, member=True)
+    p, requests, errors = await article(browser, blocks, member=True, below_fold=True)
     assert await p.locator('.g-drill').count() == 1
     assert await p.locator('[data-a="edit"],[data-a="editat"],[data-a="newg"],.g-nael').count() == 0
     assert await p.evaluate("document.documentElement.scrollWidth <= innerWidth+1")
@@ -130,7 +139,7 @@ async def invalid(browser):
     bad = [dict(src="../evil"), dict(src="a" * 65), dict(scenario="other"), dict(start="52")]
     p, requests, errors = await article(browser, LEGACY + [
         dict({"id": f"d{i}", "t": "drill", "src": SRC}, **fields) for i, fields in enumerate(bad)
-    ])
+    ], below_fold=True)
     await p.click('[data-a="edit"]')
     for i, (key, value) in enumerate([("src", SRC), ("src", SRC), ("scenario", "random"), ("start", "00:30")]):
         await p.click('[data-a="save"]')
@@ -140,6 +149,7 @@ async def invalid(browser):
             await el.fill(value)
         else:
             await el.select_option(value)
+    await p.evaluate("scrollTo(0,0)")  # 完成編輯時會保留閱讀位置
     await p.click('[data-a="done"]')
     await p.locator(".g-drill").first.wait_for()
     assert (await writes(p))[-1][-4] == dict(id="d0", t="drill", src=SRC)
@@ -149,14 +159,14 @@ async def invalid(browser):
 
 
 async def retry(browser, asset):
-    p, requests, errors = await article(browser, [dict(id="d", t="drill", src=SRC)] + LEGACY)
+    p, requests, errors = await article(browser, [dict(id="d", t="drill", src=SRC)] + LEGACY, below_fold=True)
     await p.route("**/" + asset + "*", lambda route: route.fulfill(status=503), times=1)
-    await p.click(".g-drill button")
+    await p.locator(".g-drill").scroll_into_view_if_needed()
     await p.wait_for_selector(".g-drill [role=status]:not(:empty)")
     assert "載入失敗" in await p.inner_text(".g-drill")
     assert await p.is_enabled(".g-drill button") and "再看火球" in await p.inner_text(".art")
     await p.click(".g-drill button")
-    await p.wait_for_selector("dialog.na-app[open] .na-seek")
+    await p.wait_for_selector(".na-inline .na-seek")
     assert await p.input_value(".na-scenario") == "random"
     assert requests.count(asset) == 2 and not errors, (requests, errors)
     print("PASS", asset, "載入失敗可在卡片重試")
@@ -176,17 +186,22 @@ async def export_file(p, row):
     return json.loads(raw)
 
 
-async def check_player(p, custom, preview=False):
+async def check_player(p, custom, preview=False, key=None):
+    if not preview:
+        card = p.locator(f'[data-vb="{key}"] .g-drill' if key else ".g-drill")
+        await card.evaluate("el=>el.scrollIntoView({block:'center'})")
+        await card.locator(".na-full").click()
+        await p.click("dialog .na-play")
     await p.wait_for_selector("dialog.na-app[open] .na-seek")
     if preview:
         assert await p.get_attribute(".na-play", "aria-label") == "播放"
     else:
-        await p.wait_for_selector('.na-play[aria-label="暫停"]')
-    await p.locator(".na-seek").evaluate("""el=>{
+        await p.wait_for_selector('dialog .na-play[aria-label="暫停"]')
+    await p.locator("dialog .na-seek").evaluate("""el=>{
         el.value=35; el.dispatchEvent(new Event('input'));
     }""")
-    assert await p.inner_text(".na-phase") == ("雙雷判定 · 左側微調" if custom else "雙雷判定")
-    assert await p.get_attribute("[data-unit=H3]", "data-world") == ("-90,-115" if custom else "-75,-115")
+    assert await p.inner_text("dialog .na-phase") == ("雙雷判定 · 左側微調" if custom else "雙雷判定")
+    assert await p.get_attribute("dialog [data-unit=H3]", "data-world") == ("-90,-115" if custom else "-75,-115")
     if preview:
         await p.screenshot(path=OUT + "/drill-preview.png")
     await p.click(".na-exit")
@@ -259,8 +274,7 @@ async def roundtrip(browser):
     assert blocks[3] == second
     print("PASS 檔案匯入摘要、預覽文字和座標、確認後才更新草稿，儲存為 JSON 字串")
     for key, custom in [("custom", True), ("standard", False), ("custom", True)]:
-        await p.locator(f'[data-vb="{key}"] .g-drill button').click()
-        await check_player(p, custom)
+        await check_player(p, custom, key=key)
     assert not errors, errors
     print("PASS 同頁自訂與範本交替播放，文字與座標互不覆蓋")
     await p.click('[data-a="edit"]')
@@ -272,15 +286,13 @@ async def roundtrip(browser):
     await reset.click()
     assert not await reset.count()
     await p.click('[data-a="done"]')
-    await p.locator('[data-vb="custom"] .g-drill button').click()
-    await check_player(p, False)
+    await check_player(p, False, key="custom")
     assert (await writes(p))[-1][2] == first and not errors, errors
     print("PASS 取消還原保留資料，確認還原移除 data 並播放原範本")
     await p.context.close()
 
     p, requests, errors = await article(browser, [blocks[2]], member=True)
     assert not await p.locator('[data-a="drill-json"]').count()
-    await p.locator(".g-drill button").click()
     await check_player(p, True)
     assert not {SRC + ".json", "guide-drill-editor.js"}.intersection(requests)
     assert not errors and not await writes(p)

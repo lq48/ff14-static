@@ -150,10 +150,6 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .alseg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px;flex:none}
 .alseg button{border:0;background:transparent;border-radius:999px;min-height:32px;padding:0 12px;font-size:13px;color:var(--muted)}
 .alseg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
-.g-drill{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 18px;margin:16px 0;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px}
-.g-drill>div{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
-.g-drill strong{color:var(--accent)}
-.g-drill [role=status]:not(:empty){margin-top:4px;color:var(--warn)}
 @media (width < 740px){.g-drill [data-a="proofread"],.drill-actions [data-action="calibrate"]{display:none}}
 .drill-actions{border-top:1px solid var(--line);padding-top:10px}
 .drill-actions strong{font-size:13px;color:var(--accent);margin-right:auto}
@@ -220,8 +216,8 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
-<link rel="stylesheet" href="./guide-desk.css?v=5">
-<link rel="stylesheet" href="./arena-nael.css?v=5">
+<link rel="stylesheet" href="./guide-desk.css?v=6">
+<link rel="stylesheet" href="./arena-nael.css?v=6">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
@@ -229,7 +225,7 @@ a.btn{text-decoration:none;color:inherit}
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=8";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=9";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
@@ -408,19 +404,19 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=9" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=10" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
     load: lazyAction("演練", async retry => {
-      const { loadDrill, openNael } = await naelModule(retry);
-      return {load:loadDrill, open:openNael};
+      const { loadDrill, openNael, mountNael } = await naelModule(retry);
+      return {load:loadDrill, open:openNael, mount:mountNael};
     })
   }],
-  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=1", ...source}), open:openNael}; })}]
+  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=1", ...source}), open:openNael, mount:mountNael}; })}]
 ]);
 const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
-/* 播放模式：不指定時沿用讀者自己上次的選擇；step＝每個機制提醒時暫停 */
+/* 播放模式：未指定時內嵌預設逐步，全螢幕沿用讀者設定；step＝每個機制提醒時暫停 */
 const playModes = new Map([["", "依讀者設定"], ["step","逐步（每個機制暫停）"], ["continuous","連續播放"]]);
 
 function drillError(b) {
@@ -469,59 +465,65 @@ function drillView(b) {
   const entry = drills.get(b.src);
   const error = drillError(b) || (!entry && "找不到這個演練，請聯絡攻略作者。");
   const name = entry?.name || "動態演練";
-  return `<div class="g-drill">
-    <div><strong>${esc(name)}</strong> <span class="hint">${isCustom(b) ? "自訂資料" : "範本"}</span>
-      ${b.cap ? `<div>${esc(b.cap)}</div>` : ""}
-      <div class="hint" role="status">${esc(error || "")}</div></div>
-    ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
-    ${error ? "" : `<button type="button" class="btn primary" data-a="drill" data-b="${esc(b.id)}" ${isCustom(b) ? "data-custom disabled" : ""}>開始演練</button>`}
-  </div>`;
+  return `<section class="g-drill" aria-label="${esc(name)}">
+    <div class="g-drill-head">
+      <div><strong>${esc(name)}</strong> <span class="hint">${isCustom(b) ? "自訂資料" : "範本"}</span>
+        ${b.cap ? `<span class="g-drill-cap">${esc(b.cap)}</span>` : ""}
+        <div class="hint" role="status">${esc(error || "")}</div>
+      </div>
+      ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
+    </div>
+    ${error ? "" : `<div class="na-inline" tabindex="0" data-b="${esc(b.id)}"></div>`}
+  </section>`;
 }
 
-// 僅檢查目前顯示的自訂卡片。無效資料不能退回範本，也不需載入播放器。
-const checkedDrills = new WeakMap();
-async function checkCard(button, block) {
-  const status = button.closest(".g-drill").querySelector("[role=status]");
-  try {
-    const {data, errors} = await inspectDrill(block.data);
-    if (!button.isConnected) return;
-    if (errors.length) {
-      status.textContent = invalidDrill;
-      button.closest(".g-drill").querySelector('[data-a="proofread"]')?.remove();
-      button.remove(); return;
+// 逐步閱讀只保留目前這一節。排版完成後才觀察，重繪時丟棄舊節點的非同步結果。
+let drillObserver;
+function observeDrills(app, blocks) {
+  const roots = app.querySelectorAll(".na-inline");
+  if (!roots.length) return;
+  const drillsById = new Map(blocks.filter(b => b?.t === "drill").map(b => [b.id, b]));
+  const load = root => mountDrill(root, drillsById.get(root.dataset.b));
+  if (!window.IntersectionObserver) return roots.forEach(load);
+  drillObserver = new IntersectionObserver((entries, observer) => {
+    for (const {target, isIntersecting} of entries) if (isIntersecting) {
+      observer.unobserve(target);
+      load(target);
     }
-    checkedDrills.set(button, data);
-  } catch {
-    status.textContent = "無法驗證演練資料，請重試。";
-    button.textContent = "重新驗證";
-  }
-  button.disabled = false;
+  }, {rootMargin:"600px 0px"});
+  roots.forEach(root => drillObserver.observe(root));
 }
-async function playDrill(button) {
-  const g = curGuide();
-  if (!g || !canView() || (editing && !desk.preview)) return;
-  const b = (editing ? draft : g).blocks.find(x => x?.t === "drill" && x.id === button.dataset.b);
-  const entry = b && drills.get(b.src);
-  if (!entry || drillError(b)) return;
-  const status = button.closest(".g-drill").querySelector("[role=status]");
+async function mountDrill(root, b) {
+  if (!b || !root.isConnected || !canView() || (editing && !desk.preview)) return;
+  const card = root.closest(".g-drill"), status = card.querySelector("[role=status]");
+  const retry = () => mountDrill(root, b);
   status.textContent = "";
-  button.disabled = true;
-  button.textContent = "載入中…";
+  root.setAttribute("aria-busy", "true");
+  root.textContent = "演練載入中…";
   try {
-    if (isCustom(b) && !checkedDrills.has(button)) {
-      await checkCard(button, b);
-      if (!checkedDrills.has(button)) return;
+    let source = {};
+    if (isCustom(b)) {
+      const {data, errors} = await inspectDrill(b.data);
+      if (!root.isConnected) return;
+      if (errors.length) {
+        status.textContent = invalidDrill;
+        card.querySelector('[data-a="proofread"]')?.remove();
+        root.remove();
+        return;
+      }
+      source = {data};
     }
-    const player = await entry.load();
-    const session = await player.load(isCustom(b) ? {data: checkedDrills.get(button)} : {});
-    if (button.isConnected && canView() && curGuide()?.id === g.id) {
-      await player.open({session, time:b.start, scenario:b.scenario, mode:b.mode, autoplay:true});
-    }
+    const player = await drills.get(b.src).load();
+    if (!root.isConnected) return;
+    const session = await player.load(source);
+    if (!root.isConnected || !canView()) return;
+    player.mount(root, {inline:true, retry, time:b.start, scenario:b.scenario, mode:b.mode}, session);
   } catch {
     status.textContent = "演練載入失敗，請再試一次";
+    root.innerHTML = '<button type="button" class="btn">重新載入</button>';
+    root.firstElementChild.onclick = retry;
   } finally {
-    button.disabled = false;
-    button.textContent = "開始演練";
+    root.removeAttribute("aria-busy");
   }
 }
 
@@ -642,6 +644,7 @@ let startNael=runParams.get("run")==="nael1"?runParams.get("g"):"";
 const deskRoles=()=>st?.comp==="233"?[...SLOTS.slice(0,4),"H3","D1","D2","D3"]:SLOTS;
 const desk = createDesk({
   esc, uid, rich, parseVideo, toast, render, touch, cleanBlocks, xpEntries, rowXp,
+  drillName: b => drills.get(b.src)?.name || "動態演練",
   ctx: () => ({ key: [me?.uid, tid, did, gid].join("/"), g: curGuide(), draft, editing,
     canWrite: canView() && canEdit(curGuide()) && !saving, user: me?.uid, lastB,
     roles: deskRoles(),
@@ -649,6 +652,7 @@ const desk = createDesk({
     list: myGuides(), xpState }),
 });
 function render() {
+  drillObserver?.disconnect();
   desk.beforeRender();
   const app = $("#app");
   if (!tid) { app.innerHTML = '<div class="empty">請從固團頁面的「攻略法整理」進來。</div>'; return; }
@@ -673,10 +677,7 @@ function render() {
   h += '<footer class="cr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.<br>本站為非官方的玩家網站，遊戲圖示依 FF14 素材使用授權非商業使用。</footer></main></div>';
   app.innerHTML = h;
   if (g) desk.install();
-  for (const button of app.querySelectorAll(".g-drill [data-custom]")) {
-    const block = (editing ? draft : g).blocks.find(b => b?.t === "drill" && b.id === button.dataset.b);
-    if (block) checkCard(button, block);
-  }
+  if (g) observeDrills(app, (editing ? draft : g).blocks || []);
   // 校對入口只在原文與逐步預習出現，文章和減傷軸資料不變。
   if(g && !editing && canEdit(g) && did==="ucob" && deskRoles().includes("H3")
       && !g.blocks?.some(b => b?.t === "drill")){
@@ -1154,7 +1155,6 @@ async function onClick(e) {
     if (entry) return editDrill(entry);
     return;
   }
-  if (a === "drill") return playDrill(b);
   if (a === "drill-json") return editDrill(b);
   if (a === "stepgo") {
     if (desk.follow(b)) return;

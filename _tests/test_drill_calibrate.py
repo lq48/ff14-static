@@ -168,7 +168,7 @@ async def reader(b, blocks):
     p, req, errors = await article(b, blocks, member=True)
     await p.set_viewport_size({"width": 1440, "height": 900})
     assert not await p.locator(ENTRY).count()
-    await p.click(".g-drill button")
+    await p.click(".g-drill .na-play")
     await p.wait_for_selector('.na-play[aria-label="暫停"]')
     # 擷取實際 Canvas 畫紫色判定圈的中心，轉回場地座標，避免只測資料解析結果。
     await p.evaluate("""()=>{

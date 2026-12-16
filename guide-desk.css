@@ -224,3 +224,21 @@
   .drill-summary{padding:12px}
   .drill-summary dt,.drill-summary dd{padding:6px 0}
 }
+
+/* 演練入口跟著文章標題，桌機與抽屜共用目錄標記。 */
+.g-drill-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;background:#e2ebdb;color:#285540;font:700 11px/1.55 system-ui;vertical-align:middle}
+.g-drill-hint{margin:8px 0 13px;color:var(--muted);font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.g-drill-hint span{color:var(--accent);font-weight:650}
+.g-drill-hint button{min-width:32px;min-height:32px;border-radius:50%;border:none;color:#fff;background:#285540;cursor:pointer;font-size:12px}
+.g-drill-hint button:hover{background:#40705a}
+.g-drill{margin:18px 0;min-width:0;scroll-margin-top:86px;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:16px;background:#f4efe3}
+.g-drill-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 16px;color:var(--muted);font-size:14px}
+.g-drill-head strong{color:var(--accent);font-size:16px}
+.g-drill-head .hint{font-size:12px}
+.g-drill-head .g-drill-cap{margin-left:8px}
+.g-drill:has(.na-title h2) .g-drill-head strong{display:none}
+.g-drill:has(.na-title h2) .g-drill-head span.hint{background:#e7dec9;color:#6a5939;padding:3px 7px;border-radius:6px;font-weight:600}
+.g-drill-head [role=status]:not(:empty){margin-top:4px;color:var(--warn)}
+.g-drill-head .btn{flex:none}
+.na-inline:empty,.na-inline[aria-busy]{display:grid;place-items:center;min-height:640px;color:var(--muted)}
+.na-inline:not(.na-app):not(:empty){padding:12px}

@@ -25,6 +25,7 @@ function shape(e, pos) {
 
 // 只有資料明確指定的動畫才會繪製，時間與目標由解析後的資料提供。
 export function paintOverlays(svg, overlays, widgets, t, pos, esc) {
+ const prefix=svg.dataset.prefix??"";
  let lines="",light="",sparks="";
  for(const e of overlays){
    if(t<e.time || t>=e.time+e.duration)continue;
@@ -35,10 +36,10 @@ export function paintOverlays(svg, overlays, widgets, t, pos, esc) {
    }else if(e.name==="wing"){
      const [x,y]=xy(e.at,pos), d=t-e.time;
      light+=`<g transform="translate(${x} ${y})">`;
-     if(d<.57)light+=`<path d="M-13 -208H13L6 0H-6Z" fill="url(#na-beam)" opacity="${1-d/.57}"/><circle r="${35+d*75}" fill="url(#na-sun)" opacity="${1-d/.57}"/>`;
+     if(d<.57)light+=`<path d="M-13 -208H13L6 0H-6Z" fill="url(#${prefix}na-beam)" opacity="${1-d/.57}"/><circle r="${35+d*75}" fill="url(#${prefix}na-sun)" opacity="${1-d/.57}"/>`;
      if(d<3)light+=`<circle r="${53-d*14}" fill="none" stroke="#fffce4" stroke-width="2" stroke-dasharray="5 5"/><circle r="53" stroke="#fffee9" fill="#fffade1e" stroke-width="3"/>`;
-     else if(d<3.43)light+=`<circle r="${60+(d-3)*90}" fill="url(#na-sun)"/>`;
-     else light+=`<circle r="34" fill="url(#na-sun)"/><circle r="21" stroke="white" stroke-width="3" fill="none"/><path d="M0 -15 4 -4 15 0 4 4 0 15 -4 4 -15 0 -4 -4Z" fill="#c39839"/>`;
+     else if(d<3.43)light+=`<circle r="${60+(d-3)*90}" fill="url(#${prefix}na-sun)"/>`;
+     else light+=`<circle r="34" fill="url(#${prefix}na-sun)"/><circle r="21" stroke="white" stroke-width="3" fill="none"/><path d="M0 -15 4 -4 15 0 4 4 0 15 -4 4 -15 0 -4 -4Z" fill="#c39839"/>`;
      light+="</g>"
    }else if(e.name==="spark"){
      const [x,y]=pos[e.role], at=e.time;

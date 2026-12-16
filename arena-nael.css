@@ -152,3 +152,49 @@ body:has(dialog.na-app[open]){overflow:hidden}
 @media(max-width:740px){
  .na-options.na-choices label select{flex:1}
 }
+
+/* 保留提示的空間與跳段鍵，播放／暫停不推動文章。 */
+.na-practice{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;font-size:13px;margin:0 0 10px}
+.na-practice label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;min-height:30px}
+.na-playing:has(.na-hide:checked) :is(.na-call>div,.na-phase,.na-stops span,.na-key p,.na-priority){visibility:hidden}
+
+/* 文章可與站位圖並排，依容器實際寬度安排時間軸、場地和小隊。 */
+.na-inline{container-type:inline-size;border-radius:0 0 16px 16px}
+.na-inline .na-wrap{padding:0 14px 12px}
+.na-inline .na-title{border-top:1px solid var(--sep);padding-top:12px;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.na-inline .na-title h2{font-size:20px;margin:0}
+.na-inline .na-options{gap:7px;font-size:13px;flex-wrap:wrap}
+.na-inline .na-draw:empty{display:none}
+.na-inline .na-grid{--size:calc(100cqw - 470px);grid-template-columns:190px minmax(0,1fr) 224px;gap:14px}
+.na-inline :is(.na-panel,.na-key,.na-timeline){padding:10px}
+.na-inline .na-stops button{padding:6px;gap:7px;font-size:13px}
+.na-inline .na-control{gap:6px;flex-wrap:wrap}
+.na-inline .na-play{display:flex;align-items:center;justify-content:center;gap:5px;width:90px;font-size:13px;padding:0 6px}
+.na-inline .na-practice{justify-content:space-between}
+.na-inline .na-shuffle{color:#285540;border-color:#a4bba9;background:#e3ebdf}
+.na-inline .na-keys{text-align:center}
+.na-playing:has(.na-hide:checked) .na-call{position:relative}
+.na-playing:has(.na-hide:checked) .na-call::after{content:"暫停可查看說明";position:absolute;inset:0 34px;display:grid;place-items:center;font-size:14px;color:var(--quiet)}
+.na-inline .na-foot{flex-wrap:wrap;gap:4px}
+@container (max-width:900px){
+ .na-inline .na-grid{grid-template-columns:minmax(0,1fr) 218px;gap:10px}
+ .na-inline .na-timeline{grid-column:1/-1;padding:4px}
+ .na-inline .na-timeline>.na-eyebrow{display:none}
+ .na-inline .na-stops{display:flex;max-height:none;scrollbar-width:thin}
+ .na-inline .na-stops button{display:grid;gap:0;white-space:nowrap;padding:4px 8px}
+ .na-inline .na-mode{margin-left:auto}
+ .na-inline .na-control .na-seek{order:9;flex-basis:100%}
+}
+@container (max-width:640px){
+ .na-inline .na-wrap{padding:0 8px 10px}
+ .na-inline .na-grid{display:flex;flex-direction:column;gap:8px}
+ .na-inline .na-grid>*{width:100%}
+ .na-inline .na-title .na-options{margin:0;width:100%;display:flex;justify-content:space-between;font-size:12px;gap:5px}
+ .na-inline .na-options .na-draw,.na-inline .na-options .na-segment{width:auto;margin:0}
+ .na-inline .na-options :is(select,button){padding-inline:5px;max-width:100%}
+ .na-inline .na-control,.na-inline .na-practice{gap:4px}
+ .na-inline .na-control .na-play{width:78px;padding:0 4px;font-size:12px}
+ .na-inline .na-control select{padding-inline:2px;font-size:12px}
+ .na-inline .na-practice button{padding-inline:8px}
+ .na-inline .na-time{font-size:14px}
+}

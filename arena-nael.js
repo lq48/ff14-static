@@ -3,7 +3,7 @@
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
 import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=6";
-import {paintOverlays} from "./drill-overlays.js?v=1";
+import {paintOverlays} from "./drill-overlays.js?v=2";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=1";
 
 const src=id=>statusArt[id];
@@ -71,15 +71,15 @@ function commentary(s,stack){
 
 const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join("");
 const colors={M:"#345db3",S:"#345db3",H:"#268255",D:"#b64338"};
-function arena({roles,waymarks,meta}){
+function arena({roles,waymarks,meta},prefix){
  return `<svg viewBox="-346 -346 692 692" role="img" aria-label="${esc(meta.arenaLabel??"北方在上")}">
  <defs>
-  <radialGradient id="na-ground"><stop stop-color="#493f37"/><stop offset=".75" stop-color="#332e2a"/><stop offset="1" stop-color="#211f1d"/></radialGradient>
-  <radialGradient id="na-sun"><stop stop-color="#fffffe"/><stop offset=".43" stop-color="#fffadc" stop-opacity=".9"/><stop offset="1" stop-color="#fff1af" stop-opacity="0"/></radialGradient>
-  <linearGradient id="na-beam" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff8ce" stop-opacity="0"/><stop offset="1" stop-color="#fffde2"/></linearGradient>
+  <radialGradient id="${prefix}na-ground"><stop stop-color="#493f37"/><stop offset=".75" stop-color="#332e2a"/><stop offset="1" stop-color="#211f1d"/></radialGradient>
+  <radialGradient id="${prefix}na-sun"><stop stop-color="#fffffe"/><stop offset=".43" stop-color="#fffadc" stop-opacity=".9"/><stop offset="1" stop-color="#fff1af" stop-opacity="0"/></radialGradient>
+  <linearGradient id="${prefix}na-beam" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff8ce" stop-opacity="0"/><stop offset="1" stop-color="#fffde2"/></linearGradient>
  </defs>
  <g class="flr">
- <circle r="300" fill="url(#na-ground)" stroke="#9e8664" stroke-width="2"/>
+ <circle r="300" fill="url(#${prefix}na-ground)" stroke="#9e8664" stroke-width="2"/>
  <g stroke="#d0a979" fill="none" opacity=".33">
  ${seq(12,i=>`<path transform="rotate(${i*30})" d="M0 -296V-105M-8 -275L0 -288 8 -275 0 -262Z"/>`)}
  ${seq(4,i=>`<path transform="rotate(${i*45})" d="M0 -298V298" stroke="#f7e0b2"/>`)}
@@ -187,7 +187,8 @@ function renderClock(svg,model,{boss,roles,appear}){
 }
 const playIcon='<svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1 15 8 3 15Z"/></svg>';
 const pauseIcon='<svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1H7V15H3ZM10 1H14V15H10Z"/></svg>';
-function layout(close,session){
+let instance=0;
+function layout(close,session,prefix){
  const {roles,start,end,meta,drill,counters}=session;
  const menus=(drill.options??[]).map((o,i)=>`<label>${esc(o.label)}
    <select data-option="${i}" aria-label="${esc(o.label)}">${o.choices.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join("")}</select></label>`).join("");
@@ -207,7 +208,7 @@ function layout(close,session){
   <div class="na-grid">
    <div class="na-timeline"><div class="na-eyebrow">機制時間軸</div><div class="na-stops"></div></div>
    <div class="na-center">
-    <div class="na-board">${arena(session)}<div class="na-phase"></div><button class="na-expand" aria-pressed="false">展開人群</button><button class="na-mini" aria-label="收合小隊" aria-expanded="true"></button></div>
+    <div class="na-board">${arena(session,prefix)}<div class="na-phase"></div><button class="na-expand" aria-pressed="false">展開人群</button><button class="na-mini" aria-label="收合小隊" aria-expanded="true"></button></div>
     <div class="na-control">
      <button class="na-play" aria-label="播放">${playIcon}</button>
      <button class="na-reset" title="從頭開始" aria-label="從頭開始">↺</button>
@@ -246,22 +247,26 @@ function drillFailure(root,err,close){
 export function mountNael(root,options={},session=defaultScene){
  let {start,end}=session;
  const {roles,counters,widgets,meta,drill}=session;
- const values=optionValues(drill);
- const {time=start,close=null,scenario="random"}=options;
- // 播放模式：區塊指定優先，否則沿用這台裝置上次的選擇。逐步模式在每段機制提醒出現時暫停。
- let stepMode=false;
- try{stepMode=localStorage.getItem("nael-play-mode")==="step"}catch{}
+ const {time=start,close=null,scenario="random",inline=false,snapshot}=options;
+ const values=snapshot?.values??optionValues(drill);
+ // 未指定模式的內嵌演練從逐步開始，獨立視窗沿用本機偏好。
+ let stepMode=inline;
+ if(!inline)try{stepMode=localStorage.getItem("nael-play-mode")==="step"}catch{}
  if(options.mode==="step"||options.mode==="continuous")stepMode=options.mode==="step";
+ let dialogMode=options.mode;
  const drawTargets=(random,mode,rolls)=>targeting(random,mode,rolls,session);
  root.classList.add("na-app");
- root.innerHTML=layout(!!close,session);
+ // 同頁多個場地的 SVG 漸層需各自命名，避免折疊或移除第一個時影響其他場地。
+ const prefix=inline?`inline-${++instance}-`:"";
+ root.innerHTML=layout(!!close,session,prefix);
  const $=s=>root.querySelector(s),all=s=>Array.from(root.querySelectorAll(s));
  const svg=$(".na-board svg"),range=$(".na-seek"),play=$(".na-play"),stops=$(".na-stops");
+ if(prefix)svg.dataset.prefix=prefix;
  const displayGroup=groupView(svg,session),expandButton=$(".na-expand");
  let expanded=false;
  const scenarioMenu=$(".na-scenario");
  if(scenarioMenu)scenarioMenu.value=scenario;
- let s=drawTargets(false,scenarioMenu?.value??"random"),stack=true,model,draw,chapter,active=-1,selected="",sorting=false,order=roles.slice(),cached="";
+ let s=snapshot?.targets??drawTargets(false,scenarioMenu?.value??"random"),stack=snapshot?.stack??true,model,draw,chapter,active=-1,selected="",sorting=false,order=roles.slice(),cached="";
  let t=time,playing=false,stamp=0,raf=0,speed=1;
  try{
    const pref=JSON.parse(localStorage.getItem("nael-party-order"));
@@ -341,7 +346,7 @@ export function mountNael(root,options={},session=defaultScene){
    try{return sequence(targets,isStack,source,choices)}
    catch(err){
      pause();
-     drillFailure(root,err,close);
+     drillFailure(root,err,close??options.retry);
      return null
    }
  }
@@ -355,8 +360,15 @@ export function mountNael(root,options={},session=defaultScene){
    all("[data-route]").forEach(el=>el.setAttribute("aria-pressed",stack===(el.dataset.route==="stack")));
    active=-1;seek(t)
  }
+ function playState(){
+   const label=playing?"暫停":t>=end?"重新播放":"播放";
+   play.setAttribute("aria-label",label);
+   play.innerHTML=(playing?pauseIcon:playIcon)+(inline?`<span>${label}</span>`:"")
+ }
  function pause(){
-   playing=false;cancelAnimationFrame(raf);play.innerHTML=playIcon;play.setAttribute("aria-label",t>=end?"重新播放":"播放")
+   document.removeEventListener("drill-play",pause);
+   root.classList.remove("na-playing");
+   playing=false;cancelAnimationFrame(raf);playState()
  }
  function frame(now){
    if(!playing||!root.isConnected||document.hidden){pause();return}
@@ -371,7 +383,11 @@ export function mountNael(root,options={},session=defaultScene){
    if(playing){pause();return}
    if(t>=end)seek(start);
    if(matchMedia("(max-width:740px)").matches)$(".na-board").scrollIntoView({block:"nearest"});
-   stamp=performance.now();playing=true;play.innerHTML=pauseIcon;play.setAttribute("aria-label","暫停");
+   // 只有正在播放的實例監聽，包含不同延遲載入批次的播放器。
+   document.dispatchEvent(new Event("drill-play"));
+   document.addEventListener("drill-play",pause);
+   root.classList.add("na-playing");
+   stamp=performance.now();playing=true;playState();
    raf=requestAnimationFrame(frame)
  }
  function jump(to){
@@ -401,6 +417,39 @@ export function mountNael(root,options={},session=defaultScene){
      }
    })
  }
+ const practice=document.createElement("div");
+ practice.className="na-practice";
+ practice.innerHTML='<label><input type="checkbox" class="na-hide"> 隱藏說明</label>';
+ $(".na-control").after(practice);
+ const hide=$(".na-hide");
+ try{hide.checked=localStorage.getItem("drill-hide-notes")==="1"}catch{}
+ hide.onchange=()=>{
+   try{localStorage.setItem("drill-hide-notes",hide.checked?"1":"0")}catch{}
+   document.querySelectorAll(".na-hide").forEach(input=>input.checked=hide.checked)
+ };
+ if(inline){
+   play.insertAdjacentHTML("beforeend","<span>開始演練</span>");
+   practice.prepend($(".na-shuffle"));
+   practice.insertAdjacentHTML("beforeend",'<button class="na-full">全螢幕</button>');
+   $(".na-full").onclick=()=>{
+     if(document.querySelector("dialog.na-app"))return;
+     pause();
+     const y=scrollY,slot=document.createElement("div");
+     slot.style.height=root.getBoundingClientRect().height+"px";
+     root.replaceWith(slot);
+     openNael({
+       session,time:t,scenario:scenarioMenu?.value,mode:dialogMode,
+       snapshot:{targets:{...s,rolls:s.rolls.slice()},stack,values:{...values}},
+       onClose(){
+         if(!slot.isConnected)return;
+         try{hide.checked=localStorage.getItem("drill-hide-notes")==="1"}catch{}
+         slot.replaceWith(root);
+         $(".na-full").focus({preventScroll:true});
+         scrollTo({top:y,behavior:"instant"})
+       }
+     })
+   }
+ }
  expandButton.onclick=toggleGroup;
  const pack=$(".na-pack");
  pack.onclick=()=>{toggleGroup();expandButton.focus({preventScroll:true})};
@@ -415,6 +464,7 @@ export function mountNael(root,options={},session=defaultScene){
  $(".na-speed").onchange=e=>{speed=+e.target.value};
  const modeMenu=$(".na-mode");modeMenu.value=stepMode?"step":"continuous";
  modeMenu.onchange=()=>{
+   dialogMode=modeMenu.value;
    stepMode=modeMenu.value==="step";
    try{localStorage.setItem("nael-play-mode",modeMenu.value)}catch{}
  };
@@ -431,10 +481,11 @@ export function mountNael(root,options={},session=defaultScene){
  };
  $(".na-show").onchange=e=>{$(".na-icons").style.display=e.target.checked?"":"none"};
  $(".na-ways").onchange=e=>{$(".na-marks").style.display=e.target.checked?"":"none"};
- for(const menu of all("[data-option]"))menu.onchange=()=>{
-   values[drill.options[menu.dataset.option].id]=menu.value;
-   pause();prepare()
- };
+ for(const menu of all("[data-option]")){
+   const id=drill.options[menu.dataset.option].id;
+   menu.value=values[id];
+   menu.onchange=()=>{values[id]=menu.value;pause();prepare()}
+ }
  if(scenarioMenu)scenarioMenu.onchange=()=>{
    s=drawTargets(s.rolls.length>0,scenarioMenu.value,s.rolls);
    t=meta.modeStart??start;pause();prepare()
@@ -481,7 +532,7 @@ export async function openNael(opts={}){
  el.setAttribute("aria-label","動態演練");
  document.body.append(el);
  let player;
- el.onclose=()=>{player?.pause?.();el.remove()};
+ el.onclose=()=>{player?.pause?.();el.remove();opts.onClose?.()};
  try{
    const session=opts.session??await loadDrill(opts);
    el.setAttribute("aria-label",session.meta.title??"動態演練");
