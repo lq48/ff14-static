@@ -156,6 +156,8 @@
  .g-lesson.with-map{grid-template-columns:1fr}.g-arena{position:static}.g-in{min-width:0}
 }
 @media(max-width:860px){
+ .tocm:not([open])>summary{transition:transform .18s ease-out}
+ .tocm.toc-hidden:not([open])>summary:not(:focus-visible){transform:translateX(calc(-100% - 40px));pointer-events:none}
  #app>.lay{display:block;padding-inline:12px}#app>.lay>main{padding-top:10px}
  .g-shell>.art{padding:15px}
  .g-author .art{padding-top:0}
@@ -176,6 +178,9 @@
  .g-author .eb-h b{font-size:12px}
  .g-party .gd{min-height:30px}
  .g-shell .bh{font-size:19px}.g-shell .bp,.g-shell .bul{font-size:15px}
+}
+@media(max-width:860px) and (prefers-reduced-motion:reduce){
+ .tocm:not([open])>summary{transition:none}
 }
 @media(max-width:620px){
  #app>.bar{padding:11px 14px;gap:9px}

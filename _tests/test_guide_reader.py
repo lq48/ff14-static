@@ -32,6 +32,7 @@ async def main():
     # 捲到第三節後開始逐步閱讀
     await p.locator('[data-vb="h3"]').evaluate("el=>el.scrollIntoView({block:'start'})");await p.wait_for_timeout(400)
     ok(await p.locator('.toc a.sub.cur').inner_text()=="第三節 集合","捲動時左欄目錄標出目前這一節")
+    ok(await p.locator("nav.toc").is_visible() and not await p.locator(".tocm>summary").is_visible(),"桌機捲動後仍只顯示左欄目錄")
     await p.click('.g-tools [data-desk="study"]');await p.wait_for_selector(".g-lesson")
     await p.wait_for_timeout(300);await p.screenshot(path=OUT+"/guide-reader-study.png")
     ok("04 / 05" in await p.inner_text(".g-count"),"從目前讀到的段落開始逐步閱讀："+await p.inner_text(".g-count"))
@@ -79,14 +80,45 @@ async def main():
     # 手機目錄抽屜
     await p.set_viewport_size({"width":390,"height":844});await p.wait_for_timeout(300)
     sm=p.locator(".tocm>summary")
+    # transform 移出視窗後仍有尺寸，不能只看 is_visible()。
+    async def scroll_toc(y):
+        return await sm.evaluate("""async (el,y)=>{
+          scrollTo(0,y);
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          await Promise.all(el.getAnimations().map(a=>a.finished));
+          const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+          return {outside:r.right<=0||r.top>=innerHeight,
+                  clickable:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el,
+                  pointer:style.pointerEvents,duration:style.transitionDuration};
+        }""",y)
+    top=await scroll_toc(0)
     ok(await sm.is_visible() and await sm.evaluate("e=>getComputedStyle(e).position")=="fixed","手機：浮動的目錄按鈕")
+    ok(top["clickable"],"手機：頁首可點目錄")
+    box=await sm.bounding_box()
+    down=await scroll_toc(560)
+    ok(down["outside"] and down["pointer"]=="none","手機：往下捲時目錄滑出畫面且不接收點擊")
+    await p.mouse.click(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
+    ok(not await p.locator(".tocm .toc2").is_visible(),"手機：點原位置不會打開隱藏的目錄")
+    ok((await scroll_toc(320))["clickable"],"手機：往上捲時目錄重新出現")
+    await sm.click()
+    await scroll_toc(620)
+    ok(await p.locator(".tocm .toc2").is_visible() and await p.evaluate("document.elementFromPoint(370,420).matches('.tocm>summary')"),"抽屜開啟時往下捲仍保留抽屜和背景")
+    await p.mouse.click(370,420)
+    ok(not await p.locator(".tocm .toc2").is_visible(),"點背景關閉抽屜")
+    await p.emulate_media(reduced_motion="reduce")
+    hidden=await scroll_toc(800)
+    ok(hidden["outside"] and hidden["duration"]=="0s","減少動態：目錄直接隱藏")
+    bottom=await scroll_toc(await p.evaluate("document.documentElement.scrollHeight"))
+    ok(bottom["clickable"] and bottom["duration"]=="0s","減少動態：捲到頁底直接顯示目錄")
+    await p.emulate_media(reduced_motion="no-preference")
+    await scroll_toc(0)
     await sm.click();await p.wait_for_timeout(200)
     ok(await p.locator(".tocm .toc2").is_visible(),"點開後出現目錄抽屜")
     await p.screenshot(path=OUT+"/guide-reader-drawer.png")
     await p.locator(".tocm .toc2 a.sub",has_text="第四節").click();await p.wait_for_timeout(300)
     ok(not await p.locator(".tocm .toc2").is_visible(),"點目錄連結後抽屜自動關閉")
-    await sm.click();await p.wait_for_timeout(150);await p.mouse.click(370,420);await p.wait_for_timeout(150)
-    ok(not await p.locator(".tocm .toc2").is_visible(),"點背景關閉抽屜")
+    ok(await p.evaluate("location.hash==='#b-h4'"),"目錄連結跳到第四節")
     ok(await p.evaluate("document.documentElement.scrollWidth<=innerWidth"),"手機無水平溢位")
+    ok(not errs,"手機目錄沒有 JS 錯誤 "+str(errs[:1]))
     await b.close();print(RES)
 asyncio.run(main())
