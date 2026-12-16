@@ -416,7 +416,8 @@ const drills = new Map([
       const { loadDrill, openNael } = await naelModule(retry);
       return {load:loadDrill, open:openNael};
     })
-  }]
+  }],
+  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=1", ...source}), open:openNael}; })}]
 ]);
 const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
 /* 播放模式：不指定時沿用讀者自己上次的選擇；step＝每個機制提醒時暫停 */
