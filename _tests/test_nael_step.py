@@ -31,9 +31,9 @@ async def main():
     async with async_playwright() as pw:
         b = await browser(pw)
         p, errors = await article(b, [dict(id="d", t="drill", src=SRC, start=30), dict(id="p", t="p", text="文字")])
-        await p.click(".g-drill button")
+        await p.click(".g-drill .na-full")
         await p.wait_for_selector("dialog.na-app[open] .na-mode")
-        await p.click(".na-play"); await wait_paused(p)    # 自動播放先停下
+        await wait_paused(p)    # 全螢幕承接內嵌時間，先暫停
         await p.click(".na-reset")
         ok(await p.input_value(".na-mode") == "continuous", "預設為連續播放")
         ok(await p.is_visible(".na-keys") and "Space" in await p.inner_text(".na-keys"), "桌機顯示快捷鍵說明")
@@ -59,10 +59,10 @@ async def main():
         await p.click(".na-play")
         await p.select_option(".na-mode", "step")
         await p.click(".na-exit"); await p.wait_for_selector("dialog.na-app", state="detached")
-        await p.click(".g-drill button"); await p.wait_for_selector("dialog.na-app[open] .na-mode")
+        await p.click(".g-drill .na-full"); await p.wait_for_selector("dialog.na-app[open] .na-mode")
         ok(await p.input_value(".na-mode") == "step", "重新開啟沿用上次的模式")
-        await wait_paused(p)
-        ok(await T(p) == 33, "逐步模式下自動播放也會在第一個提醒停下")
+        await p.click(".na-play"); await wait_paused(p)
+        ok(await T(p) == 33, "全螢幕逐步播放會在第一個提醒停下")
         await p.click(".na-exit"); await p.wait_for_selector("dialog.na-app", state="detached")
         # 攻略作者指定模式
         await p.click('[data-a="edit"]')
@@ -71,7 +71,7 @@ async def main():
         await mode.select_option("continuous"); await p.click('[data-a="done"]'); await p.locator(".g-drill").wait_for()
         w = await p.evaluate("window.__writes.filter(x=>x.path==='statics/s1/guides/g1').map(x=>x.data.blocks)")
         ok(w[-1][0] == dict(id="d", t="drill", src=SRC, start=30, mode="continuous"), "儲存播放模式：" + str(w[-1][0]))
-        await p.click(".g-drill button"); await p.wait_for_selector("dialog.na-app[open] .na-mode")
+        await p.click(".g-drill .na-full"); await p.wait_for_selector("dialog.na-app[open] .na-mode")
         ok(await p.input_value(".na-mode") == "continuous", "區塊指定的模式優先於讀者上次的選擇")
         await p.click(".na-exit"); await p.wait_for_selector("dialog.na-app", state="detached")
         await p.click('[data-a="edit"]'); await mode.select_option(""); await p.click('[data-a="done"]'); await p.locator(".g-drill").wait_for()
@@ -80,7 +80,7 @@ async def main():
         ok(not errors, "沒有 JS 錯誤 " + str(errors[:1]))
         await p.context.close()
         p, errors = await article(b, [dict(id="d", t="drill", src=SRC, mode="step")], 390)
-        await p.click(".g-drill button"); await p.wait_for_selector("dialog.na-app[open] .na-mode")
+        await p.click(".g-drill .na-full"); await p.wait_for_selector("dialog.na-app[open] .na-mode")
         ok(not await p.is_visible(".na-keys"), "手機不顯示快捷鍵說明")
         ok(await p.locator("dialog.na-app").evaluate("el=>el.scrollWidth<=el.clientWidth+1"), "手機加了模式選單仍不溢位")
         await p.context.close(); await b.close()

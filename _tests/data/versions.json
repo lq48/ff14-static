@@ -40,12 +40,12 @@
   "sha": "9cea683372e85211"
  },
  "guide-desk.css": {
-  "v": 5,
-  "sha": "14c055e3281fa454"
+  "v": 6,
+  "sha": "c4af8ea20d20a4d4"
  },
  "guide-desk.js": {
-  "v": 8,
-  "sha": "9a854ff23a76365c"
+  "v": 9,
+  "sha": "14d1b8fca927b6ac"
  },
  "guide-copy.js": {
   "v": 1,
@@ -84,12 +84,12 @@
   "sha": "75b917d67adfe05c"
  },
  "arena-nael.css": {
-  "v": 5,
-  "sha": "92cab64f351a87e1"
+  "v": 6,
+  "sha": "8ad8b6da88d9eda3"
  },
  "arena-nael.js": {
-  "v": 9,
-  "sha": "4f794ff147df90d3"
+  "v": 10,
+  "sha": "a997e85f93efd3bc"
  },
  "nael-icons.js": {
   "v": 1,
@@ -128,8 +128,8 @@
   "sha": "d762d595c7200578"
  },
  "drill-overlays.js": {
-  "v": 1,
-  "sha": "be09a5f14df2a9f3"
+  "v": 2,
+  "sha": "87d9b8434487bae6"
  },
  "nael-compat.js": {
   "v": 1,

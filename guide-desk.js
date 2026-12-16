@@ -66,7 +66,10 @@ export function createDesk(api){
     const stage=c.stage||"攻略手冊";
     const mark=`<div class="g-kicker">CHAPTER　${nn(1+c.list.findIndex(x=>x.id===c.g.id))}<i></i>${esc(stage)}</div>`;
     if(edit)author(art,mark,bs,c);
-    else reader(art,mark,bs,c);
+    else {
+      reader(art,mark,bs,c);
+      drillHints(art);
+    }
     const links=one(".g-links");if(links)links.scrollTop=railY;
     if(role)all(".g-role").forEach(s=>s.value=role);
     if(!edit){
@@ -142,6 +145,36 @@ export function createDesk(api){
     art.append(page);
     if(!step.map)shell.classList.add("text-only");
     markToc();
+  }
+  // 同一標題可能被多張站位圖分成數節。目錄標記歸屬原標題，預告可直接切到演練所在節。
+  function drillHints(art){
+    const marked=new Set();
+    let heading,anchor;
+    for(const [i,part] of parts.entries()){
+      if(part.heading)heading=part.id;
+      for(const b of part.items){
+        if(b.t!=="drill")continue;
+        if(heading)marked.add("#b-"+heading);
+        const current=mode==="study" && i===index;
+        const header=current&&!part.heading?one(".g-prose>h3",art):
+          heading?document.getElementById("b-"+heading):one(".meta",art);
+        if(!header || (mode==="study"&&!current&&parts[index].id!==heading))continue;
+        const hint=document.createElement("div");
+        hint.className="g-drill-hint";
+        hint.innerHTML=`<span>本段有動態演練：${esc(b.cap?.trim()||api.drillName(b))}</span> · 讀完可在段落中練習 <button type="button" aria-label="捲到演練">▶</button>`;
+        one("button",hint).onclick=()=>{
+          if(mode==="study"&&index!==i)jump(i);
+          const card=one(`[data-vb="${CSS.escape(b.id)}"] .g-drill`);
+          card?.scrollIntoView({block:"start"});
+          if(card)one(".na-inline",card)?.focus({preventScroll:true});
+        };
+        (anchor?.header===header?anchor.hint:header).after(hint);
+        anchor={header,hint};
+      }
+    }
+    for(const link of all(".toc a.sub,.tocm a.sub")){
+      if(marked.has(link.hash))link.insertAdjacentHTML("beforeend",'<span class="g-drill-tag">演練</span>');
+    }
   }
   // 左欄目錄（含手機抽屜）標出目前這一節。
   function markToc(){

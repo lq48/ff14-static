@@ -118,7 +118,7 @@ async def picture(p, label, mobile):
 
 
 async def play(p):
-    await p.click(".g-drill [data-a=drill]")
+    await p.click(".g-drill .na-full")
     await p.wait_for_selector("dialog.na-app[open] .na-row")
 
 
@@ -186,7 +186,7 @@ async def check_fixture(b, mobile):
 
 async def author(b):
     p, _, errors = await article(b,[NAEL,SAMPLE])
-    await p.locator('[data-vb="sample"] [data-a=drill]:enabled').wait_for()
+    await p.locator('[data-vb="sample"] [data-a=proofread]').wait_for()
     await p.click('[data-vb="sample"] '+ENTRY)
     await p.wait_for_selector(".cal[open]")
     assert await p.is_visible('[data-bid="sample"] .drill-fields')
@@ -248,7 +248,7 @@ async def boss_editor(b):
 
 
 async def resolution_failure(b):
-    p, _, errors = await article(b,[NAEL])
+    p, _, errors = await article(b,[NAEL],below_fold=True)
     # 只替換解析函式，驗證、抽選、播放器和校對都使用正式模組。
     shim = """
       export * from './arena-drill.js';
@@ -263,7 +263,9 @@ async def resolution_failure(b):
     """
     await p.route("**/arena-drill.js?v=*",lambda r:r.fulfill(body=shim,content_type="text/javascript"))
     try:
-        entry = ".g-drill [data-a=drill]"
+        await p.locator(".g-drill").scroll_into_view_if_needed()
+        entry = ".g-drill .na-full"
+        await p.wait_for_selector(entry)
         for action in [entry, ".na-shuffle", "[data-route=iron]", ".cal .na-shuffle"]:
             if action != entry:
                 await p.click(ENTRY if action.startswith(".cal") else entry)
