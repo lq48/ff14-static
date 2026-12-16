@@ -60,8 +60,8 @@
   "sha": "e06468fec0f947a7"
  },
  "arena-player.js": {
-  "v": 5,
-  "sha": "72ad9baa11573cea"
+  "v": 6,
+  "sha": "b3407d8a41106b04"
  },
  "arena-core.js": {
   "v": 1,
@@ -84,12 +84,12 @@
   "sha": "75b917d67adfe05c"
  },
  "arena-nael.css": {
-  "v": 6,
-  "sha": "8ad8b6da88d9eda3"
+  "v": 7,
+  "sha": "82fbec7f233f3a72"
  },
  "arena-nael.js": {
-  "v": 10,
-  "sha": "a997e85f93efd3bc"
+  "v": 11,
+  "sha": "396bf0d50dd36559"
  },
  "nael-icons.js": {
   "v": 1,
@@ -108,31 +108,39 @@
   "sha": "84b0f22da9f654fa"
  },
  "arena-drill.js": {
-  "v": 6,
-  "sha": "b9b2354d1b9219e4"
+  "v": 7,
+  "sha": "130b756626b1e314"
  },
  "guide-drill-editor.js": {
   "v": 1,
   "sha": "bee527798ad9b952"
  },
  "drill-calibrate-ui.js": {
-  "v": 5,
-  "sha": "f2f65f4a624f3bcc"
+  "v": 6,
+  "sha": "3cc8c38fdc4583fe"
  },
  "drill-calibrate.js": {
-  "v": 4,
-  "sha": "7fe71aee44006539"
+  "v": 5,
+  "sha": "db28d6491ee5b216"
  },
  "drill-calibrate.css": {
   "v": 3,
   "sha": "d762d595c7200578"
  },
  "drill-overlays.js": {
-  "v": 2,
-  "sha": "87d9b8434487bae6"
+  "v": 3,
+  "sha": "5fe000fa4017e567"
  },
  "nael-compat.js": {
+  "v": 2,
+  "sha": "a51e27525b01bf3c"
+ },
+ "arena-marks.js": {
   "v": 1,
-  "sha": "088c99e4e5ae2c46"
+  "sha": "8725580e35bc4b1e"
+ },
+ "drill-floors.js": {
+  "v": 1,
+  "sha": "0faf94fe61a5cad5"
  }
 }

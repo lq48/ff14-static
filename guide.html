@@ -217,7 +217,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=6">
-<link rel="stylesheet" href="./arena-nael.css?v=6">
+<link rel="stylesheet" href="./arena-nael.css?v=7">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
 <body>
@@ -230,7 +230,7 @@ import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
 import { safeUrl } from "./common.js?v=5";
 import { validArena, encodeArena, blankArena } from "./arena-data.js?v=2";
-import { loadArenaEditor, mountArena } from "./arena-player.js?v=5";
+import { loadArenaEditor, mountArena } from "./arena-player.js?v=6";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
 import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=3";
@@ -404,7 +404,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=10" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=11" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
@@ -413,7 +413,7 @@ const drills = new Map([
       return {load:loadDrill, open:openNael, mount:mountNael};
     })
   }],
-  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=1", ...source}), open:openNael, mount:mountNael}; })}]
+  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=2", ...source}), open:openNael, mount:mountNael}; })}]
 ]);
 const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
 /* 播放模式：未指定時內嵌預設逐步，全螢幕沿用讀者設定；step＝每個機制提醒時暫停 */
@@ -442,9 +442,9 @@ function drillTime(value) {
   return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
 }
 const invalidDrill = "演練資料有誤，請聯絡攻略作者";
-const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=6" + retry));
+const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=7" + retry));
 const loadCalibration = lazyAction("校對工具", async retry => {
-  const tools = await import("./drill-calibrate-ui.js?v=5" + retry);
+  const tools = await import("./drill-calibrate-ui.js?v=6" + retry);
   await tools.loadStyle(retry);
   return tools;
 });

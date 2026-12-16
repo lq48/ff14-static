@@ -2,9 +2,18 @@
 const xy = (value, pos) => Array.isArray(value) ? [value[0],-value[1]] : pos[value];
 const seq = (n,f) => Array.from({length:n},(_,i)=>f(i)).join("");
 
-function shape(e, pos) {
+function shape(e, pos, flash) {
   const color = e.color ?? "#ffb456";
-  const style = `data-shape="${e.type}" stroke="${color}" stroke-width="2" fill="${color}" fill-opacity="${(e.alpha ?? 40)/100}"`;
+  const alpha = (e.alpha ?? 40) / 100;
+  const style = flash!==undefined
+    ? `data-hit-flash="${e.type}" stroke="white" stroke-width="3.5" fill="${color}" fill-opacity=".8" opacity="${flash}" style="filter:brightness(1.35)"`
+    : `data-shape="${e.type}" stroke="${color}" stroke-width="${e.hit?2.8:2}" fill="${color}" fill-opacity="${e.hit?alpha*.5:alpha}"`;
+  if (e.type === "circle" || e.type === "donut") {
+    const [x,y] = xy(e.at,pos);
+    if (e.type==="circle") return `<circle ${style} cx="${x}" cy="${y}" r="${e.size}"/>`;
+    const ring=r=>`M-${r} 0a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 -${2*r} 0Z`;
+    return `<path ${style} transform="translate(${x} ${y})" fill-rule="evenodd" d="${ring(e.size)+ring(e.inside)}"/>`;
+  }
   if (e.type === "rect") {
     const [x,y] = xy(e.at,pos);
     return `<rect ${style} transform="translate(${x} ${y}) rotate(${e.rot})" x="${-e.w/2}" y="${-e.h/2}" width="${e.w}" height="${e.h}"/>`;
@@ -27,8 +36,20 @@ function shape(e, pos) {
 export function paintOverlays(svg, overlays, widgets, t, pos, esc) {
  const prefix=svg.dataset.prefix??"";
  let lines="",light="",sparks="";
+ const hits=[];
  for(const e of overlays){
-   if(t<e.time || t>=e.time+e.duration)continue;
+   if(t<e.time)continue;
+   if(e.hit){
+     // 依戰鬥秒數算透明度，停在判定時保持亮起，倒帶或拖曳也能重現。
+     const at=e.hit==="start"?e.time:e.time+e.duration;
+     if(t<at)lines+=shape(e,pos);
+     else if(t<at+.3){
+       hits.push(e.type);
+       lines+=shape(e,pos,1-(t-at)/.3);
+     }
+     continue;
+   }
+   if(t>=e.time+e.duration)continue;
    if(e.visual?.name==="fire"){
      const [x,y]=pos[e.to], [a,b]=xy(e.from,pos);
      const d=`M${a} ${b}L${x} ${y}`;
@@ -54,6 +75,8 @@ export function paintOverlays(svg, overlays, widgets, t, pos, esc) {
    const [x,y]=pos[w.role],d=(t-w.time)%.8;
    if(d<.45)sparks+=`<g transform="translate(${x} ${y})" opacity="${1-d/.46}"><path d="M-28 -18L12 26M-18 -25L22 21M-8 -29L30 13" stroke="#ffc4ab" stroke-width="5"/><circle r="25" stroke="#ff5641" stroke-width="4" fill="none"/></g>`
  }
+ // clockFrame 每次重繪會重設 Canvas 命中清單，再加入此刻的 SVG 判定。
+ if(hits.length)svg.dataset.hits=[svg.dataset.hits,...hits].filter(Boolean).join(" ");
  svg.querySelector(".na-line").innerHTML=lines;
  svg.querySelector(".na-rays").innerHTML=light;
  svg.querySelector(".na-impacts").innerHTML=sparks;

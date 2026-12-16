@@ -1,3 +1,4 @@
+import {waymarkSVG} from "./arena-marks.js?v=1";
 import {branchReader} from "./arena-branches.js?v=2";
 import {decodeArena,slotOf,arrowOwners} from "./arena-data.js?v=2";
 import {clockFrame,statuses} from "./arena-core.js?v=1";
@@ -27,7 +28,6 @@ const op = o => Math.max(0, Math.min(1, num(o?.opacity, 100) / 100));
 const rad = d => d * Math.PI / 180;
 const dir = (b, r) => [r * Math.sin(rad(b)), -r * Math.cos(rad(b))];
 const SUPPORTED = new Set(["party", "marker", "enemy", "cone", "circle", "donut", "rect", "line", "arrow", "text"]);
-const MARK_COLOR = { A: "#e8485f", B: "#e3c93c", C: "#4aa3e8", D: "#c77de0", 1: "#e8485f", 2: "#e3c93c", 3: "#4aa3e8", 4: "#c77de0" };
 
 function arenaInfo(sc) {
   const a = sc.arena || {}, w = num(a.width, 600), h = num(a.height, 600);
@@ -130,10 +130,8 @@ function arrowSVG(o, mine) {
 }
 const markOn = () => { try { return localStorage.getItem("xpMarks") !== "0"; } catch (_) { return true; } };
 function markerSVG(o) {
-  /* 場標：只畫發光的字（A～D、1～4），不畫底框，畫面比較乾淨；透明圓只用來讓編輯時好抓 */
-  const x = num(o.x), y = -num(o.y), n = String(o.name || "").trim().slice(0, 2), c = col(o.color, MARK_COLOR[n] || "#cccccc");
-  return `<g class="xm" data-oid="${esc(o.id)}" transform="translate(${x} ${y})" style="color:${c}"><circle r="17" fill="transparent"/>` +
-    `<text class="gl" y="9">${esc(n)}</text><text y="9">${esc(n)}</text></g>`;
+  const x = num(o.x), y = -num(o.y), n = String(o.name || "").trim().slice(0, 2);
+  return `<g class="xm" data-oid="${esc(o.id)}" transform="translate(${x} ${y})"><circle r="17" fill="transparent"/>${waymarkSVG(n,col(o.color,"#cccccc"))}</g>`;
 }
 /* 王：中間是王的圖示，外圈是「身位圈」——
    有面向（ring 不是 omni）：正前方三角形、左右兩側雙箭頭、背後留缺口，一眼看出正面／側面／背面 */
@@ -244,7 +242,6 @@ const CSS = `.xpv{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .xpv-me input,.xpv-mk input{width:18px;height:18px;accent-color:#c9a400;margin:0}
 .xpv-stage{position:relative;border-radius:14px;overflow:hidden;background:#2a2a2a;aspect-ratio:1;touch-action:pan-y}
 .xpv-stage svg{display:block;width:100%;height:100%}
-.xpv .xm text{font:600 26px system-ui,sans-serif;text-anchor:middle;fill:currentColor;stroke:#fff;stroke-width:.8px;stroke-opacity:.7}.xpv .xm text.gl{fill:none;stroke:currentColor;stroke-width:6px;stroke-opacity:.5;filter:blur(2.5px)}.xpv .xm{filter:drop-shadow(0 0 3px currentColor)}
 .xpv .xx{font-weight:800;font-family:system-ui,sans-serif;paint-order:stroke;stroke:#0d1220;stroke-width:4px}
 .xpv .xpt{font:900 16px system-ui,sans-serif;fill:#fff;text-anchor:middle;letter-spacing:.02em}
 .xpv .tok{transition:opacity .3s}

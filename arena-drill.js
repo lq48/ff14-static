@@ -157,8 +157,9 @@ function verify(data, errors) {
   priority.forEach((id, i) => identity(id, "priority[" + i + "]"));
   const label = (s, p) => check(typeof s === "string" && s.trim().length && s.length <= 200, p + " 需要 1–200 字的文字");
   if (own(data, "meta") && fields(data.meta, "meta", ["title","subtitle"],
-      ["arenaLabel","note","stack","modes","modeStart","modeLabel"])) {
+      ["arenaLabel","note","stack","modes","modeStart","modeLabel","floor"])) {
     const m = data.meta;
+    if (own(m,"floor")) check(m.floor==="ucob-p2","meta.floor 未知場地");
     for (const k of ["title","subtitle","arenaLabel","note","modeLabel"])
       if (own(m,k)) label(m[k],"meta."+k);
     for (const [key, count] of [["stack",2],["modes",3]]) if (own(m,key)) {
@@ -277,11 +278,13 @@ function verify(data, errors) {
     const area = ["circle","donut"].includes(type);
     if (!check(shape, p+".type 形狀不合法")) return;
     const optional = ["stack","when"];
+    if (area || type==="fan" || type==="rect") optional.push("hit");
     if (area) optional.push("hollow");
     if (type === "tether") optional.push("width");
     if (type === "circle" || type === "tether") optional.push("visual");
     if (!area) optional.push("color","alpha");
     if (!fields(e,p,["type","time","duration",...shape,...(area?["color","alpha"]:[])],optional)) return;
+    if (own(e,"hit")) check(e.hit==="start" || e.hit==="end",p+".hit 只能是 start 或 end");
     condition(e,p);
     if (record(e.time)) {
       fields(e.time,p+".time",["frame"],["offset"]);
@@ -338,9 +341,11 @@ function verify(data, errors) {
   }
   list(data.text, "text", 0).forEach((row, i) => {
     const p = "text[" + i + "]";
-    if (!fields(row, p, ["time", "lines"], ["variants","when"])) return;
+    if (!fields(row, p, ["time", "lines"], ["variants","when","pause"])) return;
     condition(row,p);
     time(row.time, p + ".time");
+    if (own(row,"pause") && row.pause!==false)
+      check(Number.isFinite(row.pause) && row.pause>=row.time,p+".pause 必須為 false 或不早於本段的秒數");
     lines(row.lines, p + ".lines");
     if (!own(row, "variants")) return;
     const path = p + ".variants";
@@ -363,7 +368,7 @@ function verify(data, errors) {
     }
   });
   // 同秒可放互斥分支。只枚舉會影響影格、段落的選項，避免不受限的組合展開。
-  if ((options.size || keys.length) && !errors.length) {
+  if (!errors.length && (options.size || keys.length || data.text.some(r=>own(r,"pause")))) {
     const used = new Set([...data.moves,...data.text,...keys].flatMap(row => Object.keys(row.when ?? {})));
     let cases = [{}];
     for (const key of used) {
@@ -377,6 +382,12 @@ function verify(data, errors) {
       const track = keys.filter(k=>enabled(k,values));
       if (!check(track.every((k,i)=>!i || k.time>track[i-1].time),
         "boss.keys "+id+" 王的關鍵影格時間必須遞增")) break;
+      // 相同秒數的互斥文字分支不會彼此限制，只檢查該情境實際出現的下一段。
+      for (const [i,row] of text.entries()) {
+        if (!Number.isFinite(row.pause)) continue;
+        const valid = i+1<text.length ? row.pause<text[i+1].time : row.pause<=moves.at(-1).time;
+        if (!check(valid,"text["+data.text.indexOf(row)+"].pause 須早於下一段且不超出演練時間 "+id)) return;
+      }
       if (!options.size) continue;
       if (!check(moves.length >= 2 && moves.every((m,i)=>!i || m.time>moves[i-1].time),
         "moves "+id+" 需要至少兩個時間遞增的關鍵影格")) break;
@@ -557,26 +568,29 @@ export function resolveDrill(data, {ids, stack, options}) {
         overlays.push({...e, time, at, ...(e.dir==="face" ? {dir:pose?.face ?? 0} : {})});
         continue;
       }
+      // 圓形仍是可查詢的判定。指定閃光時四種形狀都由同一個 SVG 圖層繪製。
+      if (e.hit) overlays.push({...e,time,at});
       const [x,y] = at;
       const layer = {type, size:e.size, x, y, color:e.color, alpha:e.alpha, mode:"always", strike15:0};
       if (own(e,"inside")) layer.inside = e.inside;
       if (own(e,"hollow")) layer.hollow = e.hollow;
-      effects.push({time, duration:e.duration, layer});
+      effects.push({time, duration:e.duration, layer, ...(e.hit?{hit:e.hit}:{})});
       if (e.visual) overlays.push({...e.visual, time, at, role:ids[e.at.who]});
     }
     return {effects,overlays};
   }
-  const text = [];
+  const text = [], pauses = [];
   for (const row of data.text) {
     if (!enabled(row,values)) continue;
     const source = textSource(row, ids, stack);
     if (!source) continue;
     const lines = source.lines.map(line => line.replace(/\{([^{}]+)\}/g, (_, id) => ids[id]));
     text.push([row.time, ...lines]);
+    if (row.pause!==false) pauses.push(row.pause??row.time);
   }
   // 保留既有 Canvas 判定輸出，SVG 動畫獨立繪製。
   const {effects,overlays} = layersAt();
-  const model = {moves,effects,text,overlays};
+  const model = {moves,effects,text,overlays,pauses};
   // 預設保留判定起始時的位置。播放時依當下的王位置重算參照，不累積位移。
   if (bossAt) Object.assign(model,{bossAt,layersAt});
   return model;
