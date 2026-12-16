@@ -40,12 +40,12 @@
   "sha": "9cea683372e85211"
  },
  "guide-desk.css": {
-  "v": 7,
-  "sha": "06c639b0f54492bf"
+  "v": 8,
+  "sha": "07a122b3ba75c2a2"
  },
  "guide-desk.js": {
-  "v": 10,
-  "sha": "713019ea24408d2b"
+  "v": 11,
+  "sha": "e77475b9a7737957"
  },
  "guide-copy.js": {
   "v": 1,
@@ -142,5 +142,9 @@
  "drill-floors.js": {
   "v": 1,
   "sha": "0faf94fe61a5cad5"
+ },
+ "guide-phases.js": {
+  "v": 1,
+  "sha": "3023a14593fb8caf"
  }
 }

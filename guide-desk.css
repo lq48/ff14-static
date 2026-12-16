@@ -247,3 +247,64 @@
 .g-drill-head .btn{flex:none}
 .na-inline:empty,.na-inline[aria-busy]{display:grid;place-items:center;min-height:640px;color:var(--muted)}
 .na-inline:not(.na-app):not(:empty){padding:12px}
+
+/* 章節標記只影響有階段的閱讀頁。網站頂列已由全站的 scroll-padding 預留。 */
+.g-heading-fields{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px}
+.g-heading-fields label{display:flex;align-items:center;gap:5px}
+.g-heading-fields label:has(:disabled){opacity:.6}
+.g-heading-fields input.f{width:175px;padding:6px;font-size:13px}
+body:has(.g-phased){height:auto;min-height:100%}
+.g-phased{--phase-h:40px;--phase-top:calc(var(--sb-h,60px) + var(--phase-h))}
+.g-phased .bh,.g-phased .vb{scroll-margin-top:calc(var(--phase-h) + 10px)}
+.g-phased .g-drill:has(>.na-inline){scroll-margin-top:calc(var(--phase-h) + 8px)}
+.g-phased :is(.g-move,.sg-f,.g-arena,.g-preview){top:var(--phase-top)}
+.g-phased:has(.g-preview) .g-move{top:calc(var(--phase-top) + 52px)}
+.g-study .g-phased .g-drill{scroll-margin-top:calc(var(--phase-h) + 64px)}
+.g-progress{position:sticky;top:var(--sb-h,60px);z-index:8;display:flex;align-items:center;gap:10px;height:var(--phase-h);margin:0 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.g-phase-list{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow:auto;scrollbar-width:thin}
+.g-progress button,.g-topics button,.g-kb-toggle{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.g-phase-list button{display:flex;justify-content:center;align-items:center;gap:4px;padding:4px 8px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:650;line-height:20px;background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
+.g-phase-list .g-phase{flex:1;min-width:5.6em}
+.g-phase-list button span:first-child,.g-progress-toggle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-phase-list .g-book{flex:none;background:none;padding-inline:5px;font-size:16px}
+.g-book span,.g-progress-toggle{display:none}
+.g-phase-list .done{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.g-phase-list [aria-current=step]{background:var(--accent);color:var(--accent-ink);font-weight:800}
+.g-star{color:var(--gold)}
+.g-phase-list [aria-current=step] .g-star{color:inherit}
+.g-phase-count{flex:none;font:700 13px/1.4 system-ui;color:var(--accent);font-variant-numeric:tabular-nums}
+.g-phase-list button:hover,.g-topics button:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.g-phase-list button:focus-visible{outline-offset:-2px}
+.g-phase-card,.g-phase-meta,.g-topics,.g-phase-card .g-drill-hint{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.g-phase-card{background:var(--wash);border-radius:12px;padding:10px 14px;margin:0 0 16px;gap:8px 16px;font-size:13px}
+.g-phase-meta{color:var(--muted);font-variant-numeric:tabular-nums}
+.g-phase-meta b,.g-topics button{color:var(--accent)}
+.g-topics{gap:6px}
+.g-topics button{padding:4px 10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-width:100%;overflow-wrap:anywhere}
+.g-phase-card .g-drill-hint{margin:0 0 0 auto;gap:6px;font-size:13px}
+.g-phase-card .g-drill-hint button{min-width:28px;min-height:28px}
+.g-kb,.g-kb-body{background:color-mix(in srgb,var(--gold) 8%,var(--surface));border-inline-start:3px solid color-mix(in srgb,var(--gold) 60%,var(--surface));padding:1px 14px;display:flow-root}
+.g-kb{margin-top:18px;border-radius:0 10px 10px 0}
+.g-kb:has([aria-expanded=true]){border-radius:0 10px 0 0}
+.g-shell .g-kb .bh{margin:0;padding:8px 0;font-size:15px;border:0;color:var(--gold)}
+.g-kb-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:6px 14px;text-align:left;flex-wrap:wrap;padding:3px 0}
+.g-kb-toggle small{font-weight:500;font-size:12px;color:var(--muted);margin-left:auto}
+.g-kb-toggle small::after{content:" ⌄"}
+.g-kb-toggle[aria-expanded=true] small::after{content:" ⌃"}
+.g-phased .sg:has(.sg-f[hidden]){grid-template-columns:1fr}
+@media(max-width:860px){
+ .g-progress{border:none;margin-bottom:10px}
+ .g-progress .g-progress-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;height:100%;font-size:14px;font-weight:750;padding:0 3px;color:var(--accent);background:linear-gradient(to right,var(--accent) var(--progress),var(--line) var(--progress)) bottom/100% 3px no-repeat}
+ .g-progress-toggle::after{content:"⌄";margin-left:8px}
+ .g-progress-toggle[aria-expanded=true]::after{content:"⌃"}
+ .g-progress-toggle[aria-expanded=false]+.g-phase-list,.g-phase-count{display:none}
+ .g-phase-list{position:absolute;top:100%;inset-inline:0;max-height:55dvh;align-items:stretch;flex-direction:column;padding:8px;border:1px solid var(--line);border-radius:0 0 12px 12px;background:var(--surface);box-shadow:var(--lift)}
+ .g-phase-list button,.g-phase-list .g-phase{flex:none;min-height:38px;justify-content:flex-start;text-align:left}
+ .g-book span{display:inline;font-size:13px}
+ .g-phase-card{padding:10px}
+ .g-phase-card .g-drill-hint{margin-left:0}
+ .g-kb-toggle{gap:2px;flex-wrap:nowrap}
+ .g-kb-toggle small{margin:0;font-size:0}
+ .g-kb-toggle small::after{font-size:14px}
+ .g-kb-toggle[aria-expanded=false] span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}

@@ -1,4 +1,5 @@
 // 閱讀進度、對照原文與草稿工具只存在瀏覽器。資料寫入沿用 guide.html 的權限檢查與儲存流程。
+import {mountPhases} from "./guide-phases.js?v=1";
 import {lazyAction} from "./lazy-action.js?v=1";
 const loadCopyDesk=lazyAction("草稿工具", retry=>import("./guide-copy.js?v=1"+retry));
 const one=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>[...p.querySelectorAll(s)];
@@ -52,6 +53,7 @@ export function createDesk(api){
     const c=ctx();
     observer?.disconnect();
     scrollWatch?.disconnect();
+    scrollWatch=phases=null;
     navY=one(".toc")?.scrollTop||0;railY=one(".g-links")?.scrollTop||0;
     if(key!==c.key||!c.g){key=c.key;full();preview=false;tab="outline";chosen="";closed.clear();saved=null;role="";navY=railY=0;mapOnly=false}
     if(!c.editing){preview=false;saved=null;lastDraft=null}
@@ -68,7 +70,13 @@ export function createDesk(api){
     if(edit)author(art,mark,bs,c);
     else {
       reader(art,mark,bs,c);
+      phases=mountPhases(art,bs,{esc,key,study:mode==="study",go:goHeading,read,write,
+        refresh:()=>scrollWatch?.refresh()});
       drillHints(art);
+      if(phases){
+        markToc();
+        scrollWatch?.refresh();
+      }
     }
     const links=one(".g-links");if(links)links.scrollTop=railY;
     if(role)all(".g-role").forEach(s=>s.value=role);
@@ -116,12 +124,17 @@ export function createDesk(api){
       const heads=parts.map(p=>one('[data-vb="'+p.id+'"]',art));
       let raf=0;
       const spy=()=>{raf=0;if(mode!=="full"||!shell.isConnected)return;
-        const line=innerHeight*.3;let i=0;
-        heads.forEach((el,j)=>{if(el&&el.getBoundingClientRect().top<=line)i=j});
+        // 末段太短時無法捲到視窗上方三成，抵達頁底就同步到最後一節。
+        const atEnd=phases && scrollY>0 && scrollY+innerHeight>=document.documentElement.scrollHeight-1;
+        const line=atEnd?innerHeight:innerHeight*.3;let i=0;
+        heads.forEach((el,j)=>{if(el&&(!phases||el.getClientRects().length)&&el.getBoundingClientRect().top<=line)i=j});
         if(i!==index){index=i;markToc()}};
       const onScroll=()=>{if(!raf)raf=requestAnimationFrame(spy)};
       addEventListener("scroll",onScroll,{passive:true});
-      scrollWatch?.disconnect();scrollWatch={disconnect(){removeEventListener("scroll",onScroll);cancelAnimationFrame(raf)}};
+      if(bs.some(b=>b.t==="h"&&b.phase))addEventListener("resize",onScroll);
+      scrollWatch={refresh:onScroll,disconnect(){
+        removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf)
+      }};
       spy();
       markToc();
       return;
@@ -158,16 +171,32 @@ export function createDesk(api){
         const current=mode==="study" && i===index;
         const header=current&&!part.heading?one(".g-prose>h3",art):
           heading?document.getElementById("b-"+heading):one(".meta",art);
-        if(!header || (mode==="study"&&!current&&parts[index].id!==heading))continue;
+        const phaseCard=phases?.cardFor(b.id);
+        if(!phaseCard && (!header || (mode==="study"&&!current&&parts[index].id!==heading)))continue;
         const hint=document.createElement("div");
         hint.className="g-drill-hint";
-        hint.innerHTML=`<span>本段有動態演練：${esc(b.cap?.trim()||api.drillName(b))}</span> · 讀完可在段落中練習 <button type="button" aria-label="捲到演練">▶</button>`;
+        const name=b.cap?.trim()||api.drillName(b);
+        const label=phaseCard?"<span>本段有動態演練</span>":`<span>本段有動態演練：${esc(name)}</span> · 讀完可在段落中練習`;
+        hint.innerHTML=`${label} <button type="button" aria-label="捲到演練">▶</button>`;
         one("button",hint).onclick=()=>{
           if(mode==="study"&&index!==i)jump(i);
+          reveal(b.id);
           const card=one(`[data-vb="${CSS.escape(b.id)}"] .g-drill`);
           card?.scrollIntoView({block:"start"});
           if(card)one(".na-inline",card)?.focus({preventScroll:true});
         };
+        if(phaseCard){
+          const existing=one(".g-drill-hint",phaseCard);
+          if(existing){
+            const btn=one("button",hint);
+            btn.setAttribute("aria-label","捲到演練："+name);
+            existing.append(" · "+name+" ",btn);
+          }else{
+            one("button",hint).title=name;
+            phaseCard.append(hint);
+          }
+          continue;
+        }
         (anchor?.header===header?anchor.hint:header).after(hint);
         anchor={header,hint};
       }
@@ -179,9 +208,20 @@ export function createDesk(api){
   // 左欄目錄（含手機抽屜）標出目前這一節。
   function markToc(){
     const id=parts[index]?.heading?parts[index].id:parts.slice(0,index+1).findLast(p=>p.heading)?.id;
+    phases?.sync(parts[index]?.id);
     all(".toc a.sub,.tocm a.sub").forEach(a=>a.classList.toggle("cur",!!id&&a.hash==="#b-"+id));
   }
-  let scrollWatch,lastDraft,entry=null;
+  let scrollWatch,lastDraft,entry=null,phases=null;
+  function reveal(id){phases?.reveal(id)}
+  function goHeading(id){
+    if(mode==="study"){
+      const i=parts.findIndex(p=>p.id===id);
+      if(i>=0)jump(i);
+      return;
+    }
+    reveal(id);
+    document.getElementById("b-"+id)?.scrollIntoView({block:"start"});
+  }
 
 
   function ranks(c){
@@ -364,6 +404,7 @@ export function createDesk(api){
     entry=null;full();index=Math.max(0,i);mode="full";render();
     // 站位圖會非同步撐開高度，稍後再補一次，避免被頁面高度截斷。
     if(back!=null){scrollTo(0,back);requestAnimationFrame(()=>scrollTo(0,back));setTimeout(()=>scrollTo(0,back),250);return}
+    reveal(target);
     const el=target&&one('[data-vb="'+target+'"]');if(el)el.scrollIntoView({block:"start"});else scrollTo(0,0);
   }
   // 逐步閱讀的快捷鍵：← → 上／下一節，Esc 結束。輸入框、選單、站位圖與演練視窗保留自己的按鍵。
@@ -399,6 +440,7 @@ export function createDesk(api){
     if(e.target.closest(".tocm a"))e.target.closest(".tocm").open=false;
     if(e.target.closest("#app"))onDesk(e);
     const link=e.target.closest('.toc a.sub,.tocm a.sub');
+    if(link && mode==="full" && !e.ctrlKey && !e.metaKey)reveal(link.hash.slice(3));
     if(link&&mode!=="full"&&!e.ctrlKey&&!e.metaKey){
       const i=parts.findIndex(p=>p.id===link.hash.slice(3));
       if(i>=0){e.preventDefault();jump(i)}
@@ -409,5 +451,5 @@ export function createDesk(api){
     if(e.target.matches(".g-role")){role=e.target.value;render()}
     if(e.target.matches(".g-partymode")){partyMode=e.target.value;const y=scrollY;render();scrollTo(0,y)}
   });
-  return {install,decorateNav,beforeRender,full,follow,get preview(){return preview},get role(){return role}};
+  return {install,reveal,decorateNav,beforeRender,full,follow,get preview(){return preview},get role(){return role}};
 }
