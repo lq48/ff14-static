@@ -2,7 +2,7 @@
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=4";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=5";
 import {paintOverlays} from "./drill-overlays.js?v=1";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=1";
 
@@ -160,25 +160,29 @@ function groupView(svg,{roles,waymarks}){
 function renderClock(svg,model,{boss,roles,appear}){
  const pos={},box=[-346,-346,692,692];
  const place=(k,xy)=>{pos[k]=xy};
- let active,draw;
+ let active,draw,overlays;
  return t=>{
    const i=Math.max(0,Math.min(model.moves.length-2,model.moves.findLastIndex(([at])=>at<=t)));
    const [start,from]=model.moves[i],[finish,to]=model.moves[i+1];
    const pct=x=>100*(x-start)/(finish-start);
    const showBoss=appear===undefined||t>=appear;
-   const key=i*2+Number(showBoss);
+   const pose=model.bossAt?.(t);
+   const [x,y]=pose?.position??boss,angle=pose?.face??0;
+   const key=pose?[i,showBoss,x,y,angle].join("/"):i*2+Number(showBoss);
    if(active!==key){
-     const layers=model.effects.filter(e=>e.time<finish&&e.time+e.duration>start).map(e=>({
+     const current=pose?model.layersAt(pose):model;
+     overlays=current.overlays;
+     const layers=current.effects.filter(e=>e.time<finish&&e.time+e.duration>start).map(e=>({
        ...e.layer,begin:Math.max(0,pct(e.time)),until:Math.min(100,pct(e.time+e.duration))
      }));
-     if(showBoss)layers.push({type:"foe",size:40,x:boss[0],y:boss[1],angle:0,positional:true});
+     if(showBoss)layers.push({type:"foe",size:40,x,y,angle,positional:true});
      const motion=Object.fromEntries(roles.map(r=>[r,[0,100]]));
      const XY=new Map(roles.map(k=>[k,[to[k][0],-to[k][1]]]));
      draw=clockFrame(svg,box,{layers,start:from,motion},new Map(),XY,[],place);
      active=key
    }
    draw(pct(t)/100);
-   return pos
+   return {pos,overlays,pose:showBoss?pose:null}
  }
 }
 const playIcon='<svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1 15 8 3 15Z"/></svg>';
@@ -319,9 +323,9 @@ export function mountNael(root,options={},session=defaultScene){
      counter.dataset.n=n+":"+who;
      counter.innerHTML=`<div>${esc(w.label)}　${n} / ${w.ids.length}　${esc(who)}</div><div>${seq(w.ids.length,j=>`<i class="${j<n?"lit":""}"></i>`)}</div>`;
    });
-   const xy=draw(t);
-   const shown=displayGroup(xy,expanded,selected);
-   paintOverlays(svg,model.overlays,widgets,t,shown,esc);
+   const {pos,overlays}=draw(t);
+   const shown=displayGroup(pos,expanded,selected);
+   paintOverlays(svg,overlays,widgets,t,shown,esc);
    badges()
  }
  function prepare(){
@@ -366,14 +370,15 @@ export function mountNael(root,options={},session=defaultScene){
    party();
    return options.calibrate(root,session,{
      drawTargets, close,
-     paint(data,index,targets,isStack,expand,options){
+     paint(data,index,targets,isStack,expand,options,at){
        s=targets;
-       t=data.moves[index].time;
+       t=at??data.moves[index].time;
        const model=sequence(s,isStack,{...session,drill:data},options);
-       const xy=renderClock(svg,model,session)(t);
-       const shown=displayGroup(xy,expand,"");
-       paintOverlays(svg,model.overlays,widgets,t,shown,esc);
-       badges()
+       const {pos,overlays,pose}=renderClock(svg,model,session)(t);
+       const shown=displayGroup(pos,expand,"");
+       paintOverlays(svg,overlays,widgets,t,shown,esc);
+       badges();
+       return pose
      }
    })
  }

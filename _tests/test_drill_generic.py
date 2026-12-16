@@ -50,6 +50,44 @@ assert.equal(resolveDrill(shifted,a).overlays[0].time,4.1);
 assert.equal(resolveDrill(shifted,{...a,options:{order:"east"}}).overlays[0].time,4);
 assert.equal(shifted.moves[2],data.moves[2]);
 console.log("PASS 互斥影格可同秒，時間綁定跟隨調整，另一條分支保持原時刻");
+
+for (const [edit,pattern] of [
+  [k=>k[2].time=2,/boss.keys.*遞增/],
+  [k=>k[2].time=1,/boss.keys.*遞增/],
+  [k=>k[1].face=360,/face/],
+  [k=>k[2].face=-1,/face/],
+  [k=>k[1].at.who="不存在",/未知身分/],
+  [k=>k[1].at.frame="無",/at.frame/],
+  [k=>k[0].at.frame="東側定位",/情境不存在/],
+  [k=>k[0].when.order="無",/when.order/],
+  [k=>k[3].at="boss",/參照自己/],
+  [k=>k[4].at="@Z",/參照點/]
+]) {
+  const d=structuredClone(data); edit(d.boss.keys);
+  assert.match(validateDrill(d).join(" "),pattern);
+}
+const cycle=structuredClone(data);
+cycle.moves[0].positions.引導="boss+[1,2]";
+assert.match(validateDrill(cycle).join(" "),/循環參照/);
+console.log("PASS 王的影格依情境檢查時間、角度、座標和影格身分參照");
+const north=resolveDrill(data,a),east=resolveDrill(data,{...a,options:{order:"east"}});
+assert.deepEqual(north.bossAt(2),{position:north.moves[0][1][a.ids.引導],face:350});
+assert.deepEqual(east.bossAt(2),{position:east.moves[0][1][a.ids.連線],face:90});
+assert.deepEqual(north.bossAt(3).position,[-100,0]);
+assert.deepEqual(north.bossAt(5),{position:[50,50],face:0});
+assert.deepEqual(north.bossAt(6),{position:[100,100],face:10});
+assert.deepEqual(north.bossAt(8),{position:[258,0],face:10});
+assert.equal(north.bossAt(4.5).face,353.125);
+assert.equal(north.bossAt(5.5).face,6.875);
+const sample=north.layersAt(north.bossAt(5));
+assert.deepEqual(sample.overlays.at(-1).at,[50,50]);
+assert.equal(sample.overlays.at(-1).dir,0);
+const {x,y}=sample.effects[0].layer;
+assert.deepEqual([x,y],[65,30]);
+const follow=structuredClone(data);
+follow.moves.at(-1).group="boss+[1,2]";
+assert.deepEqual(resolveDrill(follow,a).moves.at(-1)[1].ST,[259,2]);
+console.log("PASS 依情境跳向指定身分，朝向 350° 經北轉到 10°，省略沿用，判定與跑位跟著當時的王");
 """
 
 
@@ -100,6 +138,13 @@ async def check_fixture(b, mobile):
         assert "foe" not in await p.get_attribute(".na-board svg","data-hits")
         await seek(p,2)
         assert "foe" in await p.get_attribute(".na-board svg","data-hits")
+        for t, transform in [(5,"translate(50 -50) rotate(0)"),
+                             (6,"translate(100 -100) rotate(10)"),
+                             (7,"translate(258 0) rotate(10)"),
+                             (4.5,"translate(15.625 -15.625) rotate(353.125)")]:
+            await seek(p,t)
+            assert await p.locator("[data-shape=fan]").last.get_attribute("transform")==transform
+        print("PASS 實際扇形 SVG 隨王移動與轉向，倒轉時間仍一致")
         for t in [0.99,1,2.5,4,6.99,7]:
             await seek(p,t)
             if 1 <= t < 7:
@@ -153,6 +198,40 @@ async def author(b):
     print("PASS 作者從第二張卡片進入校對，切換情境只編輯所選分支，套用不寫入資料庫")
 
 
+async def boss_editor(b):
+    from test_drill_calibrate import drag
+    p, _, errors = await article(b,[SAMPLE])
+    await p.click(ENTRY)
+    menu, face, handle = ".cal-boss select", ".cal-boss input", ".cal-boss-handle"
+    await p.select_option(menu,"2")
+    assert await p.get_attribute(handle,"transform")=="translate(-200 0)"
+    await p.fill(face,"20")
+    await p.locator(face).blur()
+    await p.select_option(ORDER,"east")
+    await p.select_option(menu,"2")
+    assert await p.get_attribute(handle,"transform")=="translate(200 0)"
+    assert await p.input_value(face)=="90"
+    await drag(p,handle,-20,30)
+    assert await p.get_attribute(handle,"transform")=="translate(180 -30)"
+    await p.click(".cal [data-undo]")
+    assert await p.get_attribute(handle,"transform")=="translate(200 0)"
+    await p.click(".cal [data-redo]")
+    await p.select_option(menu,"6")
+    await drag(p,handle,10,20)
+    assert await p.get_attribute(handle,"transform")=="translate(110 -120)"
+    await p.click(".cal [data-apply]")
+    await p.wait_for_selector("dialog.cal",state="detached")
+    edited=await export_file(p,p.locator('[data-bid="sample"]'))
+    expected=copy.deepcopy(DATA)
+    keys=expected["boss"]["keys"]
+    keys[0]["face"]=20
+    keys[1]["at"]=[180,30]
+    keys[3]["at"]="@A+[110,-138]"
+    assert edited==expected and not await writes(p) and not errors, errors
+    await p.context.close()
+    print("PASS 王的獨立影格可拖曳及復原重做，保留場標，修改朝向保留隊員參照，分支互不覆蓋")
+
+
 async def legacy(b,mobile):
     p, _, errors=await article(b,[NAEL])
     if mobile:
@@ -194,6 +273,7 @@ async def main():
                 await legacy(b,mobile)
             await author(b)
             await old_json(b)
+            await boss_editor(b)
         finally:
             await b.close()
 

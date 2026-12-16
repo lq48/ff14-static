@@ -74,7 +74,7 @@ function checks(errors) {
 
 function anchorsOf({boss, waymarks}, {check, fields, list, position} = checks()) {
   if (record(boss)) {
-    fields(boss,"boss",["position","appear"]);
+    fields(boss,"boss",["position","appear"],["keys"]);
     check(Number.isFinite(boss.appear),"boss.appear 必須是數字秒數");
     boss = boss.position;
   }
@@ -92,11 +92,11 @@ function anchorsOf({boss, waymarks}, {check, fields, list, position} = checks())
 }
 
 // 字串只接受場標、王或其加上一組數字位移。無運算式求值。
-function point(anchors, value, path) {
+function point(anchors, value, path, boss) {
   if (Array.isArray(value)) return pair(value, path);
   const m = typeof value === "string" && pointPattern.exec(value);
   check(m && anchors.has(m[1]), path + " 座標或參照點不合法");
-  const [x, y] = anchors.get(m[1]);
+  const [x, y] = m[1] === "boss" && boss ? boss : anchors.get(m[1]);
   return pair([x + Number(m[2] ?? 0), y + Number(m[3] ?? 0)], path);
 }
 // 結構與資料大小先檢查，通過後才走訪欄位。收集診斷不改變原本的判定條件。
@@ -236,6 +236,29 @@ function verify(data, errors) {
       location(pos, p + ".positions." + id);
     }
   });
+  function frame(row, value, path) {
+    check(frames.has(value),path+" 找不到參照影格 id "+value);
+    const when = frames.get(value);
+    if (when) for (const [k,v] of Object.entries(when))
+      check(row.when?.[k] === v,path+" 引用的影格在部分情境不存在");
+  }
+  const keys = record(data.boss) && own(data.boss,"keys") ? list(data.boss.keys,"boss.keys") : [];
+  keys.forEach((key,i) => {
+    const p = "boss.keys["+i+"]";
+    if (!fields(key,p,["time","at"],["face","when"])) return;
+    condition(key,p);
+    time(key.time,p+".time");
+    if (own(key,"face")) check(Number.isFinite(key.face) && key.face>=0 && key.face<=359,
+      p+".face 朝向必須在 0–359 度之間");
+    if (record(key.at)) {
+      fields(key.at,p+".at",["frame","who"]);
+      frame(key,key.at.frame,p+".at.frame");
+      identity(key.at.who,p+".at.who");
+    } else {
+      location(key.at,p+".at");
+      check(!relativeToBoss(key.at),p+".at 王的位置不能參照自己");
+    }
+  });
   list(data.effects, "effects", 0).forEach((e, i) => {
     const p = "effects[" + i + "]";
     const shapes = new Map([
@@ -253,20 +276,14 @@ function verify(data, errors) {
     if (!area) optional.push("color","alpha");
     if (!fields(e,p,["type","time","duration",...shape,...(area?["color","alpha"]:[])],optional)) return;
     condition(e,p);
-    function frame(value, path) {
-      check(frames.has(value),path+" 找不到參照影格 id "+value);
-      const when = frames.get(value);
-      if (when) for (const [k,v] of Object.entries(when))
-        check(e.when?.[k] === v,path+" 引用的影格在部分情境不存在");
-    }
     if (record(e.time)) {
       fields(e.time,p+".time",["frame"],["offset"]);
-      frame(e.time.frame,p+".time.frame");
+      frame(e,e.time.frame,p+".time.frame");
       if (own(e.time,"offset")) time(e.time.offset,p+".time.offset");
     } else time(e.time,p+".time");
     for (const key of ["duration","size","w","h","width"]) if (own(e,key))
       check(Number.isFinite(e[key]) && e[key] > 0, p+"."+key+" 必須是有限正數");
-    for (const key of ["dir","angle","rot"]) if (own(e,key))
+    for (const key of ["dir","angle","rot"]) if (own(e,key) && !(type==="fan" && key==="dir" && e.dir==="face"))
       check(Number.isFinite(e[key]) && (key==="angle" ? e[key]>0 && e[key]<=360 : e[key]>=0 && e[key]<360),
         p+"."+key+" 角度超出範圍");
     if (type==="donut") check(Number.isFinite(e.inside) && e.inside>=0 && e.inside<e.size, p+".inside 內圈半徑不合法");
@@ -278,7 +295,7 @@ function verify(data, errors) {
       if (!record(value)) { location(value,path); continue; }
       fields(value,path,type==="tether"?["who"]:["frame","who"]);
       identity(value.who,path+".who");
-      if (type!=="tether") frame(value.frame,path+".frame");
+      if (type!=="tether") frame(e,value.frame,path+".frame");
     }
     if (own(e,"visual")) {
       const v=e.visual, path=p+".visual";
@@ -339,17 +356,24 @@ function verify(data, errors) {
     }
   });
   // 同秒可放互斥分支。只枚舉會影響影格、段落的選項，避免不受限的組合展開。
-  if (options.size && !errors.length) {
-    const used = new Set([...data.moves,...data.text].flatMap(row => Object.keys(row.when ?? {})));
+  if ((options.size || keys.length) && !errors.length) {
+    const used = new Set([...data.moves,...data.text,...keys].flatMap(row => Object.keys(row.when ?? {})));
     let cases = [{}];
     for (const key of used) {
       const values = [...options.get(key)];
       if (!check(cases.length * values.length <= 512, "影格與文字情境組合不可超過 512 組")) return;
       cases = cases.flatMap(s => values.map(v=>({...s,[key]:v})));
     }
+    const fixed = keys.some(k=>record(k.at)) ? drawAssignment(data).ids : null;
     for (const values of cases) {
       const moves = data.moves.filter(m=>enabled(m,values)), text = data.text.filter(r=>enabled(r,values));
       const id = JSON.stringify(values);
+      const track = keys.filter(k=>enabled(k,values));
+      if (!check(track.every((k,i)=>!i || k.time>track[i-1].time),
+        "boss.keys "+id+" 王的關鍵影格時間必須遞增")) break;
+      // 驗證固定點名時也解析落點，避免王與目標隊員互相參照。
+      if (fixed) motion(data,values,fixed,anchors);
+      if (!options.size) continue;
       if (!check(moves.length >= 2 && moves.every((m,i)=>!i || m.time>moves[i-1].time),
         "moves "+id+" 需要至少兩個時間遞增的關鍵影格")) break;
       if (!check(text.length && text[0].time <= moves[0].time && text.every((r,i)=>!i || r.time>text[i-1].time),
@@ -446,48 +470,97 @@ export function enabled(row, values) {
   return !row.when || Object.entries(row.when).every(([id,value]) => values[id] === value);
 }
 
+const relativeToBoss = v => typeof v === "string" && v.startsWith("boss");
+
+// 王與隊員各用自己的時間軸。首格晚於登場時，從登場座標、正北開始移動。
+function bossTrack(data, values, ids, frames, anchors) {
+  const {appear,position} = data.boss;
+  const keys = data.boss.keys.filter(k=>enabled(k,values) && (!record(k.at) || own(ids,k.at.who)));
+  if (!keys.length || keys[0].time>appear) keys.unshift({time:appear,at:position});
+  let face = 0;
+  const track = keys.map(k=>{
+    face = k.face ?? face;
+    return {...k,face};
+  });
+  // 只解析目標隊員實際採用的座標，其他隊員可以在同一格參照王。
+  function locate(k) {
+    if (k.xy) return k.xy;
+    check(!k.pending,"boss.keys 與隊員影格循環參照");
+    k.pending = true;
+    if (record(k.at)) {
+      const {time,players} = frames.get(k.at.frame);
+      const v = players[ids[k.at.who]];
+      k.xy = point(anchors,v,"王的落點",relativeToBoss(v) ? pose(time).position : null);
+    } else k.xy = point(anchors,k.at,"王的落點");
+    k.pending = false;
+    return k.xy;
+  }
+  function pose(t) {
+    const i = Math.max(0,track.findLastIndex(k=>k.time<=t));
+    const a = track[i], b = track[i+1], start = locate(a);
+    if (!b || t<=a.time) return {position:start,face:a.face};
+    const end = locate(b), q = (t-a.time)/(b.time-a.time), u = q*q*(3-2*q);
+    const turn = (b.face-a.face+540)%360-180;
+    return {position:start.map((v,j)=>v+(end[j]-v)*u),face:(a.face+turn*u+360)%360};
+  }
+  track.forEach(locate);
+  return pose;
+}
+
+function motion(data, values, ids, anchors) {
+  const frames = new Map();
+  const rows = data.moves.filter(row=>enabled(row,values)).map(({id,time,group,positions={}}) => {
+    const players = Object.fromEntries(data.roles.map(role => {
+      const who = data.priority.find(k=>own(positions,k) && ids[k]===role);
+      return [role,who===undefined ? group : positions[who]];
+    }));
+    const row = {time,players,id};
+    if (id !== undefined) frames.set(id,row);
+    return row;
+  });
+  const bossAt = Array.isArray(data.boss.keys) ? bossTrack(data,values,ids,frames,anchors) : null;
+  const moves = rows.map(({time,players,id})=>{
+    const boss = bossAt?.(time).position;
+    const resolved = Object.fromEntries(data.roles.map(role=>[role,point(anchors,players[role],role,boss)]));
+    if (id !== undefined) frames.set(id,{time,players:resolved});
+    return [time,resolved];
+  });
+  return {moves,frames,bossAt};
+}
+
 export function resolveDrill(data, {ids, stack, options}) {
   const values = optionValues(data,options);
   const anchors = anchorsOf(data);
-  const frames = new Map();
-  const moves = data.moves.filter(row=>enabled(row,values)).map(({id: frameId, time, group, positions = {}}) => {
-    const players = Object.fromEntries(data.roles.map(role => [role, point(anchors, group, "群")]));
-    const placed = new Set();
-    for (const id of data.priority) {
-      if (!own(positions, id) || !own(ids, id)) continue;
-      const role = ids[id];
-      if (placed.has(role)) continue;
-      players[role] = point(anchors, positions[id], id);
-      placed.add(role);
-    }
-    if (frameId !== undefined) frames.set(frameId, {time, players});
-    return [time, players];
-  });
+  const {moves,frames,bossAt} = motion(data,values,ids,anchors);
   // at.frame 只決定座標，time.frame 才連動開始時間。動態連線只解析到隊員，繪製時再取位置。
-  const endpoint = v => !record(v) ? point(anchors,v,"判定") :
+  const endpoint = (v,pose) => !record(v) ? point(anchors,v,"判定",pose?.position) :
     own(v,"frame") ? frames.get(v.frame)?.players[ids[v.who]] : ids[v.who];
-  const effects = [], overlays = [];
-  for (const e of data.effects) {
-    if (!enabled(e,values) || (own(e,"stack") && e.stack !== stack)) continue;
-    const time = record(e.time) ? frames.get(e.time.frame).time + (e.time.offset ?? 0) : e.time;
-    const type = e.type;
-    if (type === "arrow" || type === "tether") {
-      const from = endpoint(e.from), to = endpoint(e.to);
-      if (from && to) overlays.push({...e, time, from, to});
-      continue;
+  const active = data.effects.filter(e=>enabled(e,values) && (!own(e,"stack") || e.stack===stack));
+  function layersAt(current) {
+    const effects = [], overlays = [];
+    for (const e of active) {
+      const time = record(e.time) ? frames.get(e.time.frame).time + (e.time.offset ?? 0) : e.time;
+      const pose = current ?? bossAt?.(time);
+      const type = e.type;
+      if (type === "arrow" || type === "tether") {
+        const from = endpoint(e.from,pose), to = endpoint(e.to,pose);
+        if (from && to) overlays.push({...e, time, from, to});
+        continue;
+      }
+      const at = endpoint(e.at,pose);
+      if (!at) continue;
+      if (type === "fan" || type === "rect") {
+        overlays.push({...e, time, at, ...(e.dir==="face" ? {dir:pose?.face ?? 0} : {})});
+        continue;
+      }
+      const [x,y] = at;
+      const layer = {type, size:e.size, x, y, color:e.color, alpha:e.alpha, mode:"always", strike15:0};
+      if (own(e,"inside")) layer.inside = e.inside;
+      if (own(e,"hollow")) layer.hollow = e.hollow;
+      effects.push({time, duration:e.duration, layer});
+      if (e.visual) overlays.push({...e.visual, time, at, role:ids[e.at.who]});
     }
-    const at = endpoint(e.at);
-    if (!at) continue;
-    if (type === "fan" || type === "rect") {
-      overlays.push({...e, time, at});
-      continue;
-    }
-    const [x,y] = at;
-    const layer = {type, size:e.size, x, y, color:e.color, alpha:e.alpha, mode:"always", strike15:0};
-    if (own(e,"inside")) layer.inside = e.inside;
-    if (own(e,"hollow")) layer.hollow = e.hollow;
-    effects.push({time, duration:e.duration, layer});
-    if (e.visual) overlays.push({...e.visual, time, at, role:ids[e.at.who]});
+    return {effects,overlays};
   }
   const text = [];
   for (const row of data.text) {
@@ -498,7 +571,11 @@ export function resolveDrill(data, {ids, stack, options}) {
     text.push([row.time, ...lines]);
   }
   // 保留既有 Canvas 判定輸出，SVG 動畫獨立繪製。
-  return {moves, effects, text, overlays};
+  const {effects,overlays} = layersAt();
+  const model = {moves,effects,text,overlays};
+  // 預設保留判定起始時的位置。播放時依當下的王位置重算參照，不累積位移。
+  if (bossAt) Object.assign(model,{bossAt,layersAt});
+  return model;
 }
 // 顯示區間為 [from, until)，提前解除不改變原始倒數終點 due。
 export function statusAt(data, {ids}, t) {

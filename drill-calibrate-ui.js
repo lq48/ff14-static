@@ -1,12 +1,12 @@
 // 只有進入校對才載入。使用播放器的場地、判定和小隊，不啟動播放時鐘。
-import {validateDrill, optionValues} from "./arena-drill.js?v=4";
-import {branchView, writeBranch, identityAt, moveAt, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=2";
+import {validateDrill, optionValues, enabled} from "./arena-drill.js?v=5";
+import {branchView, writeBranch, identityAt, moveAt, editBoss, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=3";
 
 export function loadStyle(retry) {
   return new Promise((resolve, reject) => {
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = "./drill-calibrate.css?v=2" + retry;
+    css.href = "./drill-calibrate.css?v=3" + retry;
     css.onload = resolve;
     css.onerror = () => { css.remove(); reject(new Error("校對樣式載入失敗")); };
     document.head.append(css);
@@ -81,6 +81,58 @@ export function calibration(start, apply) {
     let frame = Math.max(0, view().moves.findLastIndex(m => m.time <= start));
     let targets = drawTargets(false, menu?.value ?? "random"), row, branch, typing, drag;
 
+    // 王可能在兩個隊員影格之間轉向。可獨立跳到王的時間，避免誤改前一格的隊員。
+    const keyed = Array.isArray(drill.boss.keys);
+    let bossTime, pose, bossIndex = -1, handle, selector, facing;
+    const currentTime = () => bossTime ?? view().moves[frame].time;
+    const between = () => currentTime() !== view().moves[frame].time;
+    if (keyed) {
+      $(".cal-link").insertAdjacentHTML("afterend", `<div class="cal-boss">
+        <label>王的影格 <select></select></label>
+        <label>朝向 <input type="number" min="0" max="359" step="any" aria-label="王的朝向">°</label>
+        <span>北 0°　東 90°</span></div>`);
+      selector = $(".cal-boss select");
+      facing = $(".cal-boss input");
+      handle = document.createElementNS(svg.namespaceURI,"circle");
+      handle.setAttribute("r",44);
+      handle.setAttribute("class","cal-boss-handle");
+      svg.querySelector(".na-units").before(handle);
+      selector.onchange = () => {
+        bossTime = selector.value === "" ? undefined : Number(selector.value);
+        if (bossTime !== undefined) frame = Math.max(0,view().moves.findLastIndex(m=>m.time<=bossTime));
+        render();
+      };
+      facing.onchange = () => {
+        try {
+          const face = facing.value === "" ? null : facing.valueAsNumber;
+          commit(editBoss(state.data,bossIndex,{face}));
+        } catch (e) { render(); report([e.message]); }
+      };
+    }
+    function bossControls() {
+      const at = currentTime();
+      bossIndex = -1;
+      selector.replaceChildren(new Option("選擇時間",""));
+      state.data.boss.keys.forEach((key,i)=>{
+        if (key.time<drill.boss.appear || !enabled(key,values) ||
+            (key.at.who && !Object.hasOwn(targets.ids,key.at.who))) return;
+        selector.add(new Option(clock(key.time),key.time));
+        if (key.time===at) bossIndex=i;
+      });
+      const key = state.data.boss.keys[bossIndex];
+      selector.value = key ? String(at) : "";
+      facing.disabled = !key;
+      facing.value = key?.face ?? "";
+      facing.title = "留空沿用上一格的朝向";
+      coord.textContent = key ? "拖曳王的紅圈" + (key.at.who ? "會解除與「"+key.at.who+"」的位置連動" : "調整位置") :
+        "拖曳隊員或「群」調整位置";
+      for (const btn of root.querySelectorAll('[data-time="moves"] button')) btn.disabled = between();
+      if (between()) {
+        $(".cal-nav strong").textContent = "王的影格";
+        $('[data-time="moves"] output').textContent = clock(at);
+      }
+    }
+
     function report(messages = []) {
       errors.hidden = !messages.length;
       errors.textContent = messages.join("\n");
@@ -96,7 +148,11 @@ export function calibration(start, apply) {
       render();
     }
     function draw(data) {
-      paint(data, frame, targets, stack, expanded, values);
+      pose = paint(data, frame, targets, stack, expanded, values, bossTime);
+      if (keyed) {
+        handle.style.display = pose && bossIndex>=0 ? "" : "none";
+        if (pose) handle.setAttribute("transform","translate("+pose.position[0]+" "+(-pose.position[1])+")");
+      }
       $(".na-expand").textContent = expanded ? "收合人群" : "展開人群";
       $(".na-expand").setAttribute("aria-pressed", String(expanded));
     }
@@ -125,12 +181,12 @@ export function calibration(start, apply) {
     // 有些提醒在兩格之間。可以單獨選取該段，不必把場地移離關鍵影格。
     function selectText(chosen) {
       typing = null;
-      const {text, moves} = view();
+      const {text} = view(), at = currentTime();
       // 佔位符打錯時仍可回到原分支修正，不能讓壞掉的文字消失。
       const fallback = validateDrill(state.data).length ? branchView(drill,values) : null;
       const sources = text.map((r,i) => sourceAt(fallback ? fallback.text[i] : r, targets.ids, stack));
       const visible = i => sources[i] != null;
-      const active = text.findLastIndex((r,i) => r.time <= moves[frame].time && visible(i));
+      const active = text.findLastIndex((r,i) => r.time <= at && visible(i));
       row = chosen ?? (active >= 0 ? active : Math.max(0, sources.findIndex(v => v != null)));
       branch = sources[row] ?? -1;
       const source = (r,i) => sources[i] >= 0 ? r.variants[sources[i]] : r;
@@ -163,7 +219,7 @@ export function calibration(start, apply) {
       if (item.offsetTop < frames.scrollTop || item.offsetTop + item.offsetHeight > frames.scrollTop + frames.clientHeight)
         frames.scrollTop = item.offsetTop - frames.clientHeight / 2;
       if (frames.scrollWidth > frames.clientWidth) frames.scrollLeft = item.offsetLeft - frames.clientWidth/2;
-      $("[data-prev]").disabled = frame === 0;
+      $("[data-prev]").disabled = frame === 0 && !between();
       $("[data-next]").disabled = frame === moves.length - 1;
       $(".cal-nav strong").textContent = move.id ?? "第 " + (frame + 1) + " 格";
       $('[data-time="moves"] output').textContent = clock(move.time);
@@ -173,7 +229,9 @@ export function calibration(start, apply) {
       selectText(chosen);
       assignments();
       buttons();
+      if (keyed) bossControls();
       draw(view());
+      if (keyed) facing.placeholder = pose ? String(Math.round(pose.face)%360) : "—";
     }
 
     rows.onchange = () => selectText(+rows.value);
@@ -210,25 +268,27 @@ export function calibration(start, apply) {
         const key = btn.parentElement.dataset.time;
         try {
           const next = merge(key,nudge(view(), key, key === "moves" ? frame : row, +btn.dataset.dir));
-          const conflict = validateDrill(next).find(s => /^(moves|text) .*遞增/.test(s));
+          const conflict = validateDrill(next).find(s => /^(moves|text) .*遞增|^boss.keys .*循環參照/.test(s));
           if (conflict) throw new Error(conflict);
+          if (key === "moves") bossTime = undefined;
           state = change(state, "edit", next);
           render(key === "text" ? row : undefined);
         } catch (e) { report([e.message]); }
       };
     }
-    function jump(i) { frame = i; render(); }
+    function jump(i) { bossTime = undefined; frame = i; render(); }
     frames.onclick = e => {
       const btn = e.target.closest("[data-frame]");
       if (btn) jump(+btn.dataset.frame);
     };
-    $("[data-prev]").onclick = () => jump(frame - 1);
+    $("[data-prev]").onclick = () => jump(between() ? frame : frame - 1);
     $("[data-next]").onclick = () => jump(frame + 1);
     for (const btn of root.querySelectorAll("[data-route]"))
       btn.onclick = () => { stack = btn.dataset.route === "stack"; render(); };
     for (const select of root.querySelectorAll("[data-option]")) select.onchange = () => {
-      const at = view().moves[frame].time;
+      const at = currentTime();
       values[drill.options[select.dataset.option].id] = select.value;
+      if (keyed && !state.data.boss.keys.some(k=>k.time===at && enabled(k,values))) bossTime = undefined;
       frame = Math.max(0,view().moves.findLastIndex(m => m.time <= at));
       render();
     };
@@ -242,8 +302,17 @@ export function calibration(start, apply) {
     // 拖曳使用起點的真實座標及指標位移，排除展開人群時的顯示偏移。
     const point = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     svg.onpointerdown = e => {
-      const token = e.target.closest("[data-unit],.na-pack");
+      const token = e.target.closest("[data-unit],.na-pack,.cal-boss-handle");
       if (!token || e.button !== 0 || drag) return;
+      if (token === handle) {
+        const [x,y] = pose.position;
+        drag = {pointer:e.pointerId,start:point(e),x,y:-y,token,boss:true};
+        svg.setPointerCapture(e.pointerId);
+        token.classList.add("tracked");
+        e.preventDefault();
+        return;
+      }
+      if (between()) { report(["請先選擇隊員的關鍵影格再拖曳隊員"]); return; }
       const isPack = token.classList.contains("na-pack");
       const members = isPack ? token.dataset.members.split(" ") : [token.dataset.unit];
       const role = members.find(k => !identity(k)) ?? members[0];
@@ -265,7 +334,13 @@ export function calibration(start, apply) {
       const p = point(e), dx = p.x - drag.start.x, dy = p.y - drag.start.y;
       if (!drag.next && Math.hypot(dx,dy) < 2) return;
       const x = Math.round(drag.x + dx), y = Math.round(-drag.y - dy);
-      drag.next = moveAt(view(),frame,drag.id,[x,y],$(".cal-link input").checked);
+      if (drag.boss) {
+        drag.next = editBoss(state.data,bossIndex,{position:[x,y]});
+        draw(branchView(drag.next,values));
+        coord.textContent = "王　X " + x + "　Y " + y;
+        return;
+      }
+      drag.next = moveAt(view(),frame,drag.id,[x,y],$(".cal-link input").checked,pose?.position);
       const m = drag.next.moves[frame], value = drag.id ? m.positions[drag.id] : m.group;
       draw(drag.next);
       coord.textContent = (drag.id ?? "人群") + "　X " + x + "　Y " + y +
@@ -273,11 +348,11 @@ export function calibration(start, apply) {
     };
     function finish(e) {
       if (!drag || drag.pointer !== e.pointerId) return;
-      const {token, next, isPack} = drag;
+      const {token, next, isPack, boss} = drag;
       token.classList.remove("tracked");
       drag = null;
       if (e.type !== "pointerup") return draw(view());
-      if (next) commit(merge("moves",next));
+      if (next) commit(boss ? next : merge("moves",next));
       else if (isPack) $(".na-expand").click();
     }
     svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = finish;
