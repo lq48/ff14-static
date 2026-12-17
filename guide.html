@@ -217,6 +217,7 @@ a.btn{text-decoration:none;color:inherit}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 <link rel="stylesheet" href="./guide-desk.css?v=8">
+<link rel="stylesheet" href="./guide-dragons.css?v=2">
 <link rel="stylesheet" href="./arena-nael.css?v=9">
 <link rel="stylesheet" href="./arena.css?v=4">
 </head>
@@ -225,6 +226,7 @@ a.btn{text-decoration:none;color:inherit}
 <div id="app"><div class="empty">載入中…</div></div>
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
+import { enhanceDragons } from "./guide-dragons.js?v=2";
 import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=11";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=12";
@@ -695,6 +697,9 @@ function render() {
   else h += editing && draft ? (desk.preview ? viewHTML({ ...g, ...draft }) : editHTML(g)) : viewHTML(g);
   h += '<footer class="cr">FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.<br>本站為非官方的玩家網站，遊戲圖示依 FF14 素材使用授權非商業使用。</footer></main></div>';
   app.innerHTML = h;
+  if (g && did === "ucob" && (!editing || desk.preview)) {
+    enhanceDragons(app.querySelector("article.art"), cleanBlocks((editing ? draft : g).blocks));
+  }
   if (g) desk.install();
   if (g) observeDrills(app, (editing ? draft : g).blocks || []);
   // 校對入口只在原文與逐步預習出現，文章和減傷軸資料不變。
