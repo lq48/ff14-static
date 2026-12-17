@@ -40,12 +40,12 @@
   "sha": "9cea683372e85211"
  },
  "guide-desk.css": {
-  "v": 9,
-  "sha": "73a2b12bf99ed2bc"
+  "v": 10,
+  "sha": "f390d77b80be200b"
  },
  "guide-desk.js": {
-  "v": 12,
-  "sha": "22b74c706b9fc9b5"
+  "v": 13,
+  "sha": "b547a9475124271e"
  },
  "guide-copy.js": {
   "v": 1,
@@ -144,8 +144,8 @@
   "sha": "0faf94fe61a5cad5"
  },
  "guide-phases.js": {
-  "v": 2,
-  "sha": "1b05ea7cbe60cc26"
+  "v": 3,
+  "sha": "dc74649c5c3939ac"
  },
  "guide-dragons.css": {
   "v": 2,
