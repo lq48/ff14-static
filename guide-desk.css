@@ -259,10 +259,10 @@ body:has(.g-phased){height:auto;min-height:100%}
 .g-phased .g-drill:has(>.na-inline){scroll-margin-top:calc(var(--phase-h) + 8px)}
 .g-phased :is(.g-move,.sg-f,.g-arena,.g-preview){top:var(--phase-top)}
 .g-phased:has(.g-preview) .g-move{top:calc(var(--phase-top) + 52px)}
-.g-study .g-phased .g-drill{scroll-margin-top:calc(var(--phase-h) + 64px)}
+.g-study .g-drill:has(>.na-inline){--study-h:56px;scroll-margin-top:calc(var(--phase-h,0px) + var(--study-h) + 8px)}
 .g-progress{position:sticky;top:var(--sb-h,60px);z-index:8;display:flex;align-items:center;gap:10px;height:var(--phase-h);margin:0 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
 .g-phase-list{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow:auto;scrollbar-width:thin}
-.g-progress button,.g-topics button,.g-kb-toggle{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.g-progress button,.g-prereqs button,.g-topics button,.g-kb-toggle{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
 .g-phase-list button{display:flex;justify-content:center;align-items:center;gap:4px;padding:4px 8px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:650;line-height:20px;background:color-mix(in srgb,var(--surface2) 60%,var(--surface))}
 .g-phase-list .g-phase{flex:1;min-width:5.6em}
 .g-phase-list button span:first-child,.g-progress-toggle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -279,6 +279,11 @@ body:has(.g-phased){height:auto;min-height:100%}
 .g-phase-card{background:var(--wash);border-radius:12px;padding:10px 14px;margin:0 0 16px;gap:8px 16px;font-size:13px}
 .g-phase-meta{color:var(--muted);font-variant-numeric:tabular-nums}
 .g-phase-meta b,.g-topics button{color:var(--accent)}
+.g-prereqs{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;flex-basis:100%;order:1;color:var(--muted)}
+.g-prereqs button{padding:3px 0;color:var(--accent);font-weight:650;overflow-wrap:anywhere;text-align:left}
+.g-prereqs button:hover{text-decoration:underline}
+#app .toc:not(:has(.g-search:not(:placeholder-shown))) a.g-folded,#app .tocm a.g-folded{display:none}
+.g-toc-book{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .g-topics{gap:6px}
 .g-topics button{padding:4px 10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-width:100%;overflow-wrap:anywhere}
 .g-phase-card .g-drill-hint{margin:0 0 0 auto;gap:6px;font-size:13px}

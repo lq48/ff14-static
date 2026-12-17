@@ -1,5 +1,5 @@
 // 閱讀進度、對照原文與草稿工具只存在瀏覽器。資料寫入沿用 guide.html 的權限檢查與儲存流程。
-import {mountPhases} from "./guide-phases.js?v=1";
+import {mountPhases} from "./guide-phases.js?v=2";
 import {lazyAction} from "./lazy-action.js?v=1";
 const loadCopyDesk=lazyAction("草稿工具", retry=>import("./guide-copy.js?v=1"+retry));
 const one=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>[...p.querySelectorAll(s)];

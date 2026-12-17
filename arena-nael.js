@@ -269,12 +269,14 @@ function playerLayout(root, $, practice){
 
  // 標題、兩層控制列、快捷鍵與註腳依實際字體和內容計高，場地取剩餘高度。
  const bars=[".na-title",".na-control",".na-practice",".na-keys",".na-foot"].map($);
+ const caption=$(".na-call");
  const measure=new ResizeObserver(()=>{
    if(!root.isConnected)return;
    const h=bars.reduce((sum,bar)=>sum+bar.getBoundingClientRect().height,0);
-   root.style.setProperty("--bars",Math.ceil(h)+"px")
+   root.style.setProperty("--bars",Math.ceil(h)+"px");
+   root.style.setProperty("--caption",Math.ceil(caption.getBoundingClientRect().height)+"px")
  });
- bars.forEach(bar=>measure.observe(bar));
+ [...bars,caption].forEach(bar=>measure.observe(bar));
  return restoreParty
 }
 

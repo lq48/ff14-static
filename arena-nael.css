@@ -182,13 +182,9 @@ body:has(dialog.na-app[open]){overflow:hidden}
  --limit:max(860px,var(--available) / .605)
 }
 dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
-.na-inline:not(.cal){--room:calc(100dvh - var(--sb-h,60px) - 16px);width:min(100%,var(--limit));margin:auto;background:none}
-/* 從窄版切回桌機時，先讓場地跨過控制列的 510px 換行點，再依單行高度重算。 */
-@media(min-height:768px){
- .na-app:not(.cal){--field-min:520px}
-}
+.na-inline:not(.cal){--room:calc(100dvh - var(--sb-h,60px) - var(--phase-h,0px) - var(--study-h,0px) - 16px);width:min(100%,var(--limit));margin:auto;background:none}
 .na-app:not(.cal) .na-wrap{
- --field:min(72cqw,100cqw - 296px,max(var(--field-min,470px),var(--available)));
+ --field:min(72cqw,100cqw - 296px,max(0px,var(--available)));
  width:100%;padding:0;max-height:var(--room);
  background:#f4efe3;border-radius:14px;overflow:auto;scrollbar-width:thin
 }
@@ -287,6 +283,11 @@ dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
  .na-sidebar .na-stops [data-stop]{display:grid;gap:0;font-size:12px;padding:3px 7px;white-space:nowrap}
  /* 字幕只疊在圓場下緣的留黑處，南側角色仍可辨認。 */
  .na-board:has(.na-call){aspect-ratio:auto}
+ /* 字幕與場地下緣重疊 7%，其餘高度連同場地一起放進控制列上方。 */
+ @media(min-width:500px){
+  .na-app:not(.cal) .na-board{width:min(100%,var(--available));margin-inline:auto}
+  .na-app:not(.cal) .na-board:has(.na-call){width:min(100%,(var(--available) - var(--caption,0px)) / .93)}
+ }
  .na-board:has(.na-call)>svg{height:auto;aspect-ratio:1}
  .na-board .na-call{position:relative;margin-top:-7%;color:#fff8dd;background:linear-gradient(#10161dcb,#10161df5);border:0;border-radius:0;gap:3px;padding:6px 4px;min-height:60px;overflow-wrap:anywhere}
  .na-board .na-call>div{max-height:116px;overflow:auto;min-width:0}
@@ -296,7 +297,11 @@ dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
  .na-playing:has(.na-hide:checked) .na-board .na-call::after{color:#c3c7c9}
  .na-board:has(.na-call) .na-expand{bottom:auto;top:9%}
 }
-@container (width < 510px){
+/* 由單欄切回桌機時，控制列先以較小間距排成一行，避免多扣一列高度。 */
+@container (500px <= width < 525px){
+ .na-app:not(.cal) .na-control{gap:3px}
+}
+@container (width < 500px){
  .na-app:not(.cal) .na-control{flex-wrap:wrap;padding:5px 6px 0;gap:3px 6px}
  .na-center .na-control .na-seek{order:9;flex-basis:100%;min-width:0}
  .na-center .na-control select{padding-inline:2px;font-size:12px}

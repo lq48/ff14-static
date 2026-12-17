@@ -81,6 +81,8 @@ async def reader(b):
     assert colors[0] == colors[1] and len(set(colors[:4])) == 3
     card = p.locator('[data-vb="p3"] .g-phase-card')
     assert await card.is_visible()
+    assert await p.locator('[data-vb="p1"] .g-prereqs button').all_text_contents() == ["📖 場地方向與標記"]
+    assert await card.locator(".g-prereqs button").all_text_contents() == ["📖 為什麼要先放雷再吃火？"]
     text = await card.inner_text()
     assert all(x in text for x in ["階段 3 / 6", "01:00–01:35", "★ 重點"])
     assert await card.locator(".g-topics button").all_text_contents() == ["雙雷站位","第二次火球"]
@@ -107,6 +109,8 @@ async def reader(b):
     await at_heading(p,"why")
     assert await p.is_visible('[data-vb="reason"]')
     await p.click("#b-why button")
+    assert not await p.is_visible('.toc a[href="#b-north"]')
+    await p.click('.toc a[href="#b-intro"]')
     await p.click('.toc a[href="#b-north"]')
     await at_heading(p,"north")
     assert await p.is_visible('[data-vb="northText"]')
@@ -126,6 +130,83 @@ async def reader(b):
     assert not errors and not await writes(p), errors
     await p.context.close()
     print("PASS 六階段、導讀與階段內知識、標題定位、閱讀進度、卡片及跨節演練")
+
+
+async def recommendations(b):
+    blocks = [
+        heading("guide", "導讀"), paragraph("start", "熟悉場標後，再練習從轉場進入台詞。"),
+        heading("change", "P2 轉場", phase=True),
+        heading("practice", "全程練習", sub=True),
+        dict(t="drill", id="trial", src="ucob-p2-transition", start=6),
+        heading("dragon", "龍神的加護", kb=True),
+        heading("five", "五龍技能", sub=True), paragraph("dragonText", "先看狀態圖示，再確認是哪一隻龍出招。"),
+        heading("lines", "奈爾台詞", kb=True), paragraph("words", "先辨認台詞中的關鍵字，再決定集合或分散。"),
+        heading("first", "台詞一", phase=True, key=True, span="00:18–01:00"),
+        paragraph("firstText", "先確認自己的狀態，再看火連線和雷點名。"),
+        heading("ice", "冰火處理", sub=True), paragraph("iceText", "觀察小隊列表裡的冰狀態，確認下一次火球的集合位置。"),
+        heading("bolt", "雙雷站位", sub=True), paragraph("boltText", "雷點名的兩人分別往左右散開，判定後再回到集合點。"),
+        heading("second", "台詞二", phase=True),
+        paragraph("next", "確認台詞與下一次判定順序。"),
+        heading("stack", "分攤", sub=True), paragraph("stackText", "集合後確認下一次點名。"),
+        heading("spread", "散開", sub=True), paragraph("spreadText", "散開時先看隊友的位置，確認彼此保持距離。"*30),
+    ]
+    p, _, errors = await article(b, blocks, member=True)
+    await p.set_viewport_size(dict(width=1366,height=768))
+    card = p.locator('[data-vb="first"] .g-phase-card')
+    assert await p.locator(".g-prereqs").count() == 1
+    assert "建議先讀" in await card.inner_text()
+    assert await card.locator(".g-prereqs button").all_text_contents() == ["📖 龍神的加護","📖 奈爾台詞"]
+    change = p.locator('[data-vb="change"] .g-phase-card')
+    assert await change.locator(".g-drill-hint").count() == 1
+    assert not await change.locator(".g-topics").count()
+    assert await card.locator(".g-topics button").all_text_contents() == ["冰火處理","雙雷站位"]
+    await p.wait_for_selector(".na-inline .na-play")
+
+    async def shown(toc=".toc"):
+        return await p.locator(toc+" a.sub:visible").evaluate_all("a=>a.map(x=>x.hash.slice(3))")
+
+    third = ["guide","change","dragon","lines","first","second","stack","spread"]
+    second = ["guide","change","dragon","lines","first","ice","bolt","second"]
+    await p.eval_on_selector("#b-second","e=>e.scrollIntoView()")
+    await at_heading(p,"second")
+    await p.wait_for_selector('.toc a[href="#b-stack"]')
+    assert await shown() == third
+    await p.locator(".toc").screenshot(path=f"{OUT}/phases-toc.jpg",quality=95)
+    await p.click('.toc a[href="#b-first"]')
+    await at_heading(p,"first")
+    await p.wait_for_selector('.toc a[href="#b-ice"]')
+    assert await shown() == second
+    await p.locator('[data-vb="first"]').screenshot(path=f"{OUT}/phases-first.jpg",quality=95)
+    for id,body in [("dragon","dragonText"),("lines","words")]:
+        assert not await p.is_visible(f'[data-vb="{body}"]')
+        await card.locator(f'.g-prereqs [data-phase-target="{id}"]').click()
+        await at_heading(p,id)
+        assert await p.is_visible(f'[data-vb="{body}"]')
+        if id=="dragon":
+            await p.wait_for_selector('.toc a[href="#b-five"]')
+        await p.click('.toc a[href="#b-first"]')
+        await at_heading(p,"first")
+        await p.wait_for_selector('.toc a[href="#b-ice"]')
+        assert await shown() == second
+    await p.fill(".g-search","分攤")
+    assert await shown() == ["stack"]
+    await p.fill(".g-search","")
+    assert await shown() == second
+
+    await p.set_viewport_size(dict(width=390,height=844))
+    await p.eval_on_selector("#b-second","e=>e.scrollIntoView()")
+    await at_heading(p,"second")
+    await p.evaluate("scrollBy(0,-10)")
+    await p.click(".tocm>summary")
+    assert await shown(".tocm") == third
+    await p.click('.tocm a[href="#b-first"]')
+    await at_heading(p,"first")
+    assert not await p.is_visible(".tocm .toc2")
+    await p.click(".tocm>summary")
+    assert await shown(".tocm") == second
+    assert not errors and not await writes(p), errors
+    await p.context.close()
+    print("PASS P2 連續前置知識、建議先讀跳轉、純演練標籤、桌機與手機目錄及搜尋")
 
 
 async def mobile(b):
@@ -158,6 +239,7 @@ async def mobile(b):
 async def editor(b):
     p, _, errors = await article(b,[heading("a","導讀",kb=True),heading("b","集合")])
     assert not await p.locator(".g-progress,.g-phase-card,.g-kb").count()
+    assert await p.locator(".toc a.sub:visible").all_text_contents() == ["導讀","集合"]
     await p.click('[data-a="edit"]')
     def field(id,name):
         return p.locator(f'[data-b="{id}"][data-bf="{name}"]')
@@ -187,6 +269,7 @@ async def main():
         b=await browser(pw)
         try:
             await reader(b)
+            await recommendations(b)
             await mobile(b)
             await editor(b)
         finally:
