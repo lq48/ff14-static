@@ -73,5 +73,9 @@ async def main():
     ok("allow create, update: if isOwner()" in seg and "allow delete: if isOwner();" in seg,"規則：只有總團長能改名單")
     seg=R[R.index("match /enclaveReq/{uid}"):R.index("match /users/{uid}")]
     ok("isDiscordUser(uid)" in seg and "hasOnly(['dc', 'dcName', 'avatar', 'at'])" in seg,"規則：申請只能建立自己的，欄位固定")
+    sig=R[R.index("function signedIn()"):R.index("function isDiscordUser")]
+    ok("exists(/databases/$(database)/documents/enclaveMembers/$(request.auth.uid))" in sig and "isOwner()" in sig,"規則（第二階段）：signedIn 要求在核可名單裡")
+    en=R[R.index("function enclaveMember()"):R.index("function enclaveMember()")+80]
+    ok("return signedIn();" in en,"規則（第二階段）：enclaveMember 與 signedIn 相同")
     await b.close();print(RES)
 asyncio.run(main())
