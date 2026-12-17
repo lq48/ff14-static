@@ -1,5 +1,5 @@
 // 絕巴哈 P2。原文使用既有的標題、條列與表格，閱讀時才加上圖解。
-// 表格內容由作者維護。時間用 mm:ss 或 mm:ss–mm:ss，事件以頓號分隔。
+// 總覽和各輪的處理順序沿用文章。詳細判定時間只用來繪製附圖。
 import { icons } from "./nael-compat.js?v=2";
 
 const dragons = ["火角", "冰爪", "雷翼", "光牙", "暗尾"];
@@ -36,19 +36,6 @@ function fire() {
   return `<div class="dg-fire">${rows.join("")}<small>金框是二火連線者，灰色代表不吃火。</small></div>`;
 }
 
-function lightning() {
-  return `<div class="dg-bolt">
-    <b>${sign(2)} 雙雷點名</b><span>約 5 秒後爆炸</span>
-    <svg viewBox="0 0 296 98" role="img" aria-label="兩名雷點名往相反方向移動，各自的雷圈都要避開中間六人">
-      <g fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-dasharray="4 3">
-        <circle cx="47" cy="48" r="44"/><circle cx="249" cy="48" r="44"/></g>
-      <path d="M117 48H72l7-7m-7 7 7 7m100-7h45l-7-7m7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5"/>
-      <g fill="var(--accent)">${[[141,35],[155,35],[134,48],[148,48],[162,48],[148,61]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5.5"/>`).join("")}</g>
-      <g fill="var(--ink)" text-anchor="middle" font-size="15" font-weight="700"><text x="44" y="53">左雷</text><text x="252" y="53">右雷</text></g>
-    </svg>
-    <small>各自放雷，爆炸後再回隊。</small></div>`;
-}
-
 function wings() {
   return `<div class="dg-wings">
     <div><i></i><b>大白圈</b><span>全員離開</span></div>
@@ -58,82 +45,123 @@ function wings() {
 }
 
 function doom() {
-  return `<div class="dg-doom"><b>比較隊員的死宣倒數</b>
-    <div>${["短","中","長"].map((s,i)=>`<div>${sign(4)}<b>${s} · ${2+4*i} 秒</b><span>第 ${i+1} 圈</span></div>`).join("")}</div>
-    <small>以上為剩餘秒數示例。只有兩人時，長的踩第二圈。</small></div>`;
+  return `<div class="dg-doom"><b>初始秒數與踩圈位置</b>
+    <table><thead><tr><th>死宣</th><th>台詞一</th><th>台詞二、三</th></tr></thead>
+    <tbody>${[6,10,16].map((t,i)=>`<tr><th>${sign(4)} ${t} 秒</th>
+      <td>${["3 號","4 號","—"][i]}</td><td>${["4 號","A 點","2 號"][i]}</td></tr>`).join("")}</tbody></table>
+    <small>台詞一先在 4 號吃火，再回頭踩圈。</small></div>`;
 }
 
 const diagrams = new Map([
-  ["火角與冰爪", elements], ["四次火球", fire], ["雷翼", lightning],
+  ["火角與冰爪", elements], ["四次火球", fire],
   ["光牙與暗尾", wings], ["死宣順序", doom]
 ]);
 
-// 每段使用同一時間刻度。文字保留精確讀值，色帶顯示重疊區間。
-const spans = [[20,60],[60,92],[92,122]];
-function bands(cell, phase) {
-  const [start,end] = spans[phase];
-  const rail = document.createElement("span");
-  rail.className = "dg-rail";
-  rail.setAttribute("aria-hidden","true");
-  const pct = t => 100*(t-start)/(end-start)+"%";
-  for (const m of cell.textContent.matchAll(/(\d{2}):([0-5]\d)(?:[–~～-](\d{2}):([0-5]\d))?/g)) {
-    const from = +m[1]*60 + +m[2], to = m[3] ? +m[3]*60 + +m[4] : from;
-    if (from<start || to>end || to<from) continue;
-    const mark = document.createElement("i");
-    mark.style.left = pct(from);
-    if (from===to) mark.className = "dg-point";
-    mark.style.width = (to-from)*100/(end-start)+"%";
-    rail.append(mark);
-  }
-  if (rail.childElementCount) cell.prepend(rail);
+function summary(grid) {
+  const [header,...rows] = grid.querySelectorAll("tr");
+  if(!header || Array.from(header.cells,c=>c.textContent).join("|")!=="小龍|技能|辨識與效果|怎麼做" ||
+    rows.length!==5 || rows.some((r,i)=>r.cells.length!==4 || r.cells[0].textContent!==dragons[i])) return;
+  grid.classList.add("dg-table","dg-summary");
+  rows.forEach((row,i)=>{
+    row.dataset.dragon = i;
+    row.cells[0].insertAdjacentHTML("afterbegin",sign(i));
+    for(let n=2;n<4;n++) row.cells[n].dataset.label = header.cells[n].textContent;
+  });
 }
 
-function enhanceTable(grid, timeline) {
-  const [header,...rows] = grid.querySelectorAll("tr");
-  const labels = Array.from(header.cells,c=>c.textContent);
-  const expected = timeline ? "小龍|台詞一|台詞二|台詞三" : "小龍|技能|看到什麼|怎麼做";
-  if (labels.join("|")!==expected || rows.length!==(timeline?6:5) ||
-    rows.some((r,i)=>r.cells.length!==4 || r.cells[0].textContent!==(dragons[i]||"奈爾"))) return;
-  grid.classList.add("dg-table",timeline?"dg-time":"dg-summary");
-  const buttons = [];
-  function focus(index) {
-    buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
-    rows.forEach((r,i)=>r.classList.toggle("dg-dim",index!==5 && i!==index && i!==5));
-  }
-  rows.forEach((row,i)=>{
-    const name = row.cells[0];
-    row.dataset.dragon = i;
-    if(i<5) name.insertAdjacentHTML("afterbegin",sign(i));
-    if(timeline) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.append(...name.childNodes);
-      if(i===5) button.append(" · 全部");
-      button.setAttribute("aria-label",i===5?"顯示全部小龍":"聚焦"+dragons[i]);
-      button.onclick = ()=>focus(button.getAttribute("aria-pressed")==="true"?5:i);
-      name.append(button);
-      buttons.push(button);
-    }
-    for(let n=1;n<4;n++) {
-      const cell = row.cells[n];
-      cell.dataset.label = labels[n];
-      if(timeline) bands(cell,n-1);
-    }
-  });
-  if(!timeline)return;
-  focus(5);
-  const clock = secs => [Math.floor(secs/60),secs%60].map(n=>String(n).padStart(2,"0")).join(":");
-  spans.forEach((span,i)=>{
-    const axis = document.createElement("small");
-    axis.textContent = span.map(clock).join("–");
-    header.cells[i+1].append(axis);
-  });
+// P2 起算的約略秒數。每段依序為火、冰、雷、光、暗、奈爾，單一時間表示瞬間判定。
+const rounds = [
+  {start:20, end:60, events:[
+    [[37,43,"一火"],[52,57,"二火"]], [[33,39],[49,55]], [[30,35],[55,60]],
+    [[42],[46]], [[41,null,"點兩人"]], [[20,null,"加護"],[36,null,"月環"]]
+  ]},
+  {start:60, end:92, events:[
+    [[79,84,"三火"]], [[77,83]], [[75,80]], [[72],[76],[80]], [[69,null,"點三人"]],
+    [[65,null,"分攤"],[67,null,"月環或鋼鐵"]]
+  ]},
+  {start:92, end:122, events:[
+    [[99,104,"四火"]], [[96,102],[109,122]], [[102,107]], [[108],[112],[116]], [[105,null,"點三人"]],
+    [[98,null,"凶鳥衝"],[101,null,"月環或鋼鐵"]]
+  ]}
+];
+const clock = sec => [Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,"0")).join(":");
+
+function chart(phase) {
+  const {start,end,events} = rounds[phase];
   const box = document.createElement("details");
   box.className = "dg-box";
-  box.open = true;
-  box.innerHTML = '<summary>五龍與奈爾對照表</summary><small>點龍名聚焦，再點一次顯示全部。色帶表示持續時間，圓點表示單次判定。</small>';
-  grid.before(box);
-  box.append(grid);
+  box.innerHTML = `<summary>查看台詞${"一二三"[phase]}的出招秒數</summary>
+    <small>從 P2 起算，時間為約值。色條表示持續區間，圓點表示單次判定。點龍名看秒數。</small>
+    <div class="dg-time"><div class="dg-axis">${[0,1,2,3,4].map(n=>`<span>${clock(Math.round(start+(end-start)*n/4))}</span>`).join("")}</div></div>`;
+  const plot = box.querySelector(".dg-time");
+  const names = [...dragons,"奈爾"];
+  const labels = ["火線至命中","冰球連續命中","點名至爆炸","小白圈可踩","死宣出現","技能判定"];
+  const readout = document.createElement("div");
+  readout.className = "dg-readout";
+  readout.setAttribute("aria-live","polite");
+  const buttons = [];
+  events.forEach((series,i)=>{
+    const row = document.createElement("div");
+    row.dataset.dragon = i;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-pressed","false");
+    button.innerHTML = (i<5?sign(i):"")+names[i];
+    const rail = document.createElement("span");
+    rail.className = "dg-rail";
+    const times = series.map(([a,b,note])=>{
+      const mark = document.createElement("i");
+      mark.style.left = 100*(a-start)/(end-start)+"%";
+      if(b) mark.style.width = 100*(b-a)/(end-start)+"%";
+      else mark.className = "dg-point";
+      mark.title = (note?note+" ":"")+clock(a)+(b?"–"+clock(b):"");
+      rail.append(mark);
+      return mark.title;
+    });
+    const desc = names[i]+" · "+labels[i]+"　"+times.join("、");
+    button.setAttribute("aria-label",desc);
+    button.onclick = ()=>{
+      const active = button.getAttribute("aria-pressed")==="false";
+      buttons.forEach(b=>b.setAttribute("aria-pressed",String(active && b===button)));
+      readout.textContent = active ? desc : "";
+    };
+    buttons.push(button);
+    row.append(button,rail);
+    plot.append(row);
+  });
+  box.append(readout);
+  return box;
+}
+
+function timeline(grid) {
+  const [header,...rows] = grid.querySelectorAll("tr");
+  if(!header || Array.from(header.cells,c=>c.textContent).join("|")!=="台詞|處理順序" ||
+    rows.length!==3 || rows.some((r,i)=>r.cells.length!==2 || r.cells[0].textContent!=="台詞"+"一二三"[i] ||
+      r.cells[1].children.length || !r.cells[1].textContent.includes("→") ||
+      r.cells[1].textContent.split("→").some(s=>!s.trim()))) return;
+  const views = rows.map((row,i)=>{
+    const section = document.createElement("section");
+    section.className = "dg-round";
+    const title = document.createElement("b");
+    title.textContent = row.cells[0].textContent;
+    const flow = document.createElement("ol");
+    for(const step of row.cells[1].textContent.split("→")) {
+      const item = document.createElement("li");
+      const symbol = document.createElement("span");
+      symbol.setAttribute("aria-hidden","true");
+      if(step.includes("火")) symbol.insertAdjacentHTML("beforeend",sign(0));
+      if(step.includes("死宣")) symbol.insertAdjacentHTML("beforeend",sign(4));
+      if(step.includes("放圈")) symbol.insertAdjacentHTML("beforeend",sign(3));
+      if(step.includes("雙雷")) symbol.insertAdjacentHTML("beforeend",sign(2));
+      if(!symbol.childElementCount) symbol.textContent = /凶鳥衝|月環|鋼鐵|分攤/.test(step) ? "奈爾" : String(flow.childElementCount+1);
+      item.append(symbol,step.trim());
+      flow.append(item);
+    }
+    section.append(title,flow,chart(i));
+    return section;
+  });
+  grid.classList.add("dg-route");
+  grid.replaceChildren(...views);
 }
 
 export function enhanceDragons(art, blocks) {
@@ -159,7 +187,8 @@ export function enhanceDragons(art, blocks) {
       pair.insertAdjacentHTML("beforeend",`<div class="dg-visual">${diagrams.get(topic)()}</div>`);
       topic = "";
     } else if(grid && ["五龍技能總覽","五龍出招時間軸"].includes(topic)) {
-      enhanceTable(grid,topic==="五龍出招時間軸");
+      if(topic==="五龍出招時間軸") timeline(grid);
+      else summary(grid);
       topic = "";
     }
   }

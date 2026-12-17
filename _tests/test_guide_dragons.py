@@ -4,21 +4,18 @@ from lib import OUT, async_playwright, browser
 from test_guide_drill import article, writes
 from test_guide_phases import heading, paragraph
 
-SUMMARY = """| 小龍 | 技能 | 看到什麼 | 怎麼做 |
+SUMMARY = """| 小龍 | 技能 | 辨識與效果 | 怎麼做 |
 | --- | --- | --- | --- |
-| 火角 | 火球 | 火線連到一人 | 依序 8、1、7、8 人吃火 |
-| 冰爪 | 寒冰球 | 單人中冰 | 留在隊伍，靠火球解冰 |
-| 雷翼 | 雷點名 | 兩人帶雷 | 按順位左右散開 |
-| 光牙 | 救世之翼 | 腳下出現大白圈 | 集合誘導，圈出就躲 |
-| 暗尾 | 死亡宣告 | 兩至三人有倒數 | 由短到長，各踩一個小白圈 |"""
-TIMES = """| 小龍 | 台詞一 | 台詞二 | 台詞三 |
-| --- | --- | --- | --- |
-| 火角 | 00:37–00:43 一火、00:52–00:57 二火 | 01:19–01:24 三火 | 01:39–01:44 四火 |
-| 冰爪 | 00:33–00:39、00:49–00:55 | 01:17–01:23 | 01:36–01:42、01:49–02:02 |
-| 雷翼 | 00:30–00:35、00:55–01:00 | 01:15–01:20 | 01:42–01:47 |
-| 光牙 | 00:42、00:46 | 01:12、01:16、01:20 | 01:48、01:52、01:56 |
-| 暗尾 | 00:41 點兩人 | 01:09 點三人 | 01:45 點三人 |
-| 奈爾 | 00:20 加護、00:36 月環 | 01:05 分攤、01:07 月環或鋼鐵 | 01:38 凶鳥衝、01:41 月環或鋼鐵 |"""
+| 火角 | 火球 | 火線連 1 人，命中範圍內的人都會中火 | 依序 8、1、7、8 人吃火。有冰可抵銷，有火再吃會倒地 |
+| 冰爪 | 寒冰球 | 每次只打 1 人，依序點遍全隊 | 不用躲冰。有火可抵銷，有冰再吃會倒地 |
+| 雷翼 | 雷點名 | 2 人帶雷，約 5 秒後在身邊爆炸 | 按順位左右散開，避免炸傷隊友並造成麻痺 |
+| 光牙 | 救世之翼 | 隨機 1 人腳下出現大白圈 | 疊好誘導，圈出就走。炸完留下的小白圈給死宣者踩 |
+| 暗尾 | 死亡宣告 | 2 或 3 人獲得倒數，歸零即死 | 看初始秒數，6 秒踩第一圈、10 秒踩第二圈、16 秒踩第三圈 |"""
+TIMES = """| 台詞 | 處理順序 |
+| --- | --- |
+| 台詞一 | 雙雷散開 → 3 號放圈 → 4 號吃一火 → 回踩 3、4 解死宣 → 二火單吃＋雙雷 |
+| 台詞二 | 分攤後躲月環或鋼鐵 → 4、A、2 解死宣＋雙雷 → 三火 7 人吃 |
+| 台詞三 | 凶鳥衝分散 → 4 號吃四火 → 雙雷散開 → 4、A、2 解死宣 |"""
 
 
 def sample():
@@ -39,39 +36,63 @@ async def check(b):
     await p.set_viewport_size(dict(width=1440, height=900))
     await p.click('[data-phase-target="intro"]')
     assert await p.locator(".dg-summary").count() == 1
-    assert await p.locator(".dg-pair .bul b").all_text_contents() == ["作者文字"]*5
-    assert await p.locator(".dg-pair .gi-r").count() == 5
+    assert await p.locator(".bul b").all_text_contents() == ["作者文字"]*5
+    assert await p.locator(".bul .gi-r").count() == 5
     await p.wait_for_function("""()=>[...document.querySelectorAll(".dg-summary img")].filter(i=>i.naturalWidth).length===4""")
     assert await p.locator(".dg-time .dg-rail i").count() == 30
     assert await p.locator(".dg-fire b").all_text_contents() == ["8 人","1 人","7 人","8 人"]
-    await p.locator(".dg-box").screenshot(path=f"{OUT}/dragons-time.png")
+    assert await p.locator(".dg-pair").count() == 4
+    assert not await p.locator(".dg-bolt").count()
+    assert await p.locator(".dg-doom tbody td").all_text_contents() == ["3 號","4 號","4 號","A 點","—","2 號"]
+    assert "16 秒" in await p.locator(".dg-doom").inner_text()
+    assert await p.locator(".dg-round").count()==3 and not await p.locator(".dg-box[open]").count()
+    for idx, line in enumerate(TIMES.splitlines()[2:]):
+        items = p.locator(".dg-round").nth(idx).locator("li")
+        assert await items.evaluate_all("els=>els.map(el=>el.lastChild.textContent)") == line.split("|")[2].strip().split(" → ")
+    assert await p.locator(".dg-round").first.locator("li").last.locator("img").count() == 2
+    assert await p.locator(".dg-round").nth(1).locator("li").nth(1).locator("img").count() == 2
+    assert await p.locator(".dg-summary [data-status]").evaluate_all("els=>els.map(el=>el.dataset.status)") == ["215595","215596","215597","215503"]
+    await p.locator(".dg-route").screenshot(path=f"{OUT}/dragons-time.png")
+    await p.locator(".dg-doom").screenshot(path=f"{OUT}/dragons-doom.png")
+    await p.locator(".dg-summary").screenshot(path=f"{OUT}/dragons-overview.png")
     await p.locator(".dg-mix").screenshot(path=f"{OUT}/dragons-mix.png")
-    focus = p.get_by_role("button", name="聚焦雷翼")
+    box = p.locator(".dg-box").first
+    await box.locator("summary").click()
+    focus = box.get_by_role("button",name="雷翼")
+    await box.get_by_role("button",name="火角").click()
+    assert "一火 00:37–00:43" in await box.locator(".dg-readout").inner_text()
     await focus.click()
-    assert await p.locator(".dg-dim").count() == 4
+    assert await box.locator("button[aria-pressed=true]").count() == 1
+    assert await focus.get_attribute("aria-pressed") == "true"
+    assert "00:30–00:35、00:55–01:00" in await box.locator(".dg-readout").inner_text()
+    await box.screenshot(path=f"{OUT}/dragons-detail.png")
     await focus.press("Enter")
-    assert not await p.locator(".dg-dim").count()
-    await p.click(".dg-box summary")
+    assert not await box.locator(".dg-readout").inner_text()
+    await box.locator("summary").click()
     assert not await p.is_visible(".dg-time") and await p.is_visible(".dg-summary")
-    await p.click(".dg-box summary")
+    for detail in await p.locator(".dg-box summary").all():
+        await detail.click()
     for width in [390, 320, 820]:
         await p.set_viewport_size(dict(width=width,height=850))
-        assert await p.evaluate("""()=>[...document.querySelectorAll('.dg-table,.dg-pair,.dg-visual, .dg-table td')]
+        assert await p.evaluate("""()=>[...document.querySelectorAll('.dg-table,.dg-pair,.dg-visual,.dg-table td,.dg-round,.dg-time,.dg-doom,.dg-round li')]
             .every(n=>n.scrollWidth<=n.clientWidth+1)"""), width
         if width==390:
             await p.emulate_media(color_scheme="dark")
-            await p.locator(".dg-box").screenshot(path=f"{OUT}/dragons-phone.png")
+            await p.locator(".dg-round").first.screenshot(path=f"{OUT}/dragons-phone.png")
             await p.locator(".dg-summary").screenshot(path=f"{OUT}/dragons-summary.png")
     await p.set_viewport_size(dict(width=1440,height=900))
     await p.click('[data-desk="study"]')
     await p.locator(".g-jump").select_option(label=await p.locator('.g-jump option',has_text="五龍出招時間軸").inner_text())
+    assert await p.is_visible(".dg-route") and not await p.is_visible(".dg-mix")
+    if not await box.locator(".dg-time").is_visible():
+        await box.locator("summary").press("Enter")
     assert await p.is_visible(".dg-time") and not await p.is_visible(".dg-mix")
     assert not errors and not await writes(p), errors
     await p.context.close()
     print("PASS 五龍圖解、狀態圖示、時間軸、手機與逐步閱讀均保留原文且不寫入")
 
     bs = sample()
-    next(block for block in bs if block['id']=="times")['text'] = TIMES.replace("火角", "測試 <img>")
+    next(block for block in bs if block['id']=="times")['text'] = TIMES.replace("台詞一", "測試 <img>")
     p, _, errors = await article(b, bs)
     assert not await p.locator(".dg-time").count()
     assert "測試 <img>" in await p.locator('[data-vb="times"]').text_content()
