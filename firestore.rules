@@ -16,11 +16,14 @@ service cloud.firestore {
       );
     }
 
-    // 「已登入」＝飛地成員：用 Discord 登入（Worker 發的帳號帶有 dc），或總團長的 Google 帳號
-    // （Phase 4 修正：原本只檢查 request.auth != null，任何 Google 帳號都能從「備用登入」進來讀取團員資料）
+    // 「已登入」＝飛地成員：總團長，或用 Discord 登入且已在核可名單（enclaveMembers/{uid}）裡
+    // （2026-12 起：只有 Discord 帳號還不夠，要總團長在 members.html 核可）
     function signedIn() {
-      return request.auth != null
-        && (request.auth.token.get('dc', '') != '' || isOwner());
+      return isOwner() || (
+        request.auth != null
+        && request.auth.token.get('dc', '') != ''
+        && exists(/databases/$(database)/documents/enclaveMembers/$(request.auth.uid))
+      );
     }
 
     // Discord 登入的使用者：帳號 ID 一定是 dc_ 加上 Discord ID（只有 Worker 能發這種帳號）
@@ -97,7 +100,7 @@ service cloud.firestore {
     // ===== 飛地成員核可 =====
     //  enclaveMembers/{uid}：核可名單，只有總團長能新增、移除；本人可讀自己的（用來顯示「等待核可」）
     //  enclaveReq/{uid}：還沒核可的人登入時送出的申請，只能用自己的 Discord 帳號建立自己的那一份
-    //  （第二階段：名單建好後，signedIn() 改成「總團長或在名單裡」，未核可的人就讀不到飛地內容）
+    //  signedIn()／enclaveMember() 都要求在名單裡，未核可的人讀不到飛地內容
     match /enclaveMembers/{uid} {
       allow read: if isOwner() || (request.auth != null && request.auth.uid == uid);
       allow create, update: if isOwner()
@@ -480,7 +483,7 @@ service cloud.firestore {
 
     // 揪團活動：飛地成員（Discord 登入）都能發起、回覆；只有發起人和總團長能改活動
     function enclaveMember() {
-      return isOwner() || (request.auth != null && request.auth.token.get('dc', '') != '');
+      return signedIn();
     }
     // 揪團代填權限：和請假、出席調查共用同一份代填名單（awayCfg/main 的 proxies.{被代填的人}.{代填的人}）
     //   舊的 eventsCfg/main 保留但不再使用
