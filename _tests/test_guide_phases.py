@@ -193,16 +193,25 @@ async def recommendations(b):
     await p.fill(".g-search","")
     assert await shown() == second
 
+    async def open_drawer(phase):
+        # 等目錄同步後再往上捲，避免瀏覽器將跳轉和反向捲動合併成一次向下捲動。
+        await p.wait_for_selector(f'.g-phase[aria-current=step][data-phase-target="{phase}"]',state="attached")
+        await p.evaluate("() => new Promise(done=>requestAnimationFrame(()=>{scrollBy(0,-10);done()}))")
+        await p.wait_for_function("""()=>{
+          const button=document.querySelector('.tocm>summary'), r=button.getBoundingClientRect();
+          return r.left>=0 && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
+        }""")
+        await p.click(".tocm>summary")
+
     await p.set_viewport_size(dict(width=390,height=844))
     await p.eval_on_selector("#b-second","e=>e.scrollIntoView()")
     await at_heading(p,"second")
-    await p.evaluate("scrollBy(0,-10)")
-    await p.click(".tocm>summary")
+    await open_drawer("second")
     assert await shown(".tocm") == third
     await p.click('.tocm a[href="#b-first"]')
     await at_heading(p,"first")
     assert not await p.is_visible(".tocm .toc2")
-    await p.click(".tocm>summary")
+    await open_drawer("first")
     assert await shown(".tocm") == second
     assert not errors and not await writes(p), errors
     await p.context.close()
