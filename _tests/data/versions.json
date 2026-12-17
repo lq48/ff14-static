@@ -40,12 +40,12 @@
   "sha": "9cea683372e85211"
  },
  "guide-desk.css": {
-  "v": 8,
-  "sha": "07a122b3ba75c2a2"
+  "v": 9,
+  "sha": "73a2b12bf99ed2bc"
  },
  "guide-desk.js": {
-  "v": 11,
-  "sha": "e77475b9a7737957"
+  "v": 12,
+  "sha": "22b74c706b9fc9b5"
  },
  "guide-copy.js": {
   "v": 1,
@@ -84,12 +84,12 @@
   "sha": "75b917d67adfe05c"
  },
  "arena-nael.css": {
-  "v": 9,
-  "sha": "e0b417f5ea7bde30"
+  "v": 10,
+  "sha": "185583d335fa8f6f"
  },
  "arena-nael.js": {
-  "v": 12,
-  "sha": "859fed4087a1b15c"
+  "v": 13,
+  "sha": "0325ce2d088381b5"
  },
  "nael-icons.js": {
   "v": 1,
@@ -144,8 +144,8 @@
   "sha": "0faf94fe61a5cad5"
  },
  "guide-phases.js": {
-  "v": 1,
-  "sha": "3023a14593fb8caf"
+  "v": 2,
+  "sha": "1b05ea7cbe60cc26"
  },
  "guide-dragons.css": {
   "v": 2,

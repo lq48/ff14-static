@@ -1,22 +1,36 @@
+function drillOnly(blocks,start){
+  let i=start;
+  while(blocks[i]?.t==="drill")i++;
+  return i>start && (!blocks[i] || blocks[i].t==="h");
+}
+
 // 階段跨越一般標題。前置知識依 h3 / h4 層級結束，子標題仍可從目錄進入。
 function outline(blocks) {
   const phases=[], links=[], owners=new Map(), parents=new Map();
-  let phase, stack=[];
-  for(const b of blocks){
+  // 連續的前置知識先暫存，等下一個一般段落或階段決定推薦位置。閱讀進度仍依原文。
+  let phase, stack=[], pending=[];
+  for(const [i,b] of blocks.entries()){
     if(b.t==="h"){
       stack=stack.filter(k=>b.sub && !k.sub);
       if(b.phase){
-        phase={...b,number:phases.length+1,topics:[]};
+        phase={...b,number:phases.length+1,topics:[],prereqs:pending};
+        pending=[];
         phases.push(phase);
         links.push(phase);
       }else if(b.kb){
         links.push(b);
-      }else if(phase && !stack.length && b.text.trim())phase.topics.push(b);
+        pending.push(b);
+      }else if(phase && !stack.length){
+        phase.prereqs.push(...pending);
+        pending=[];
+        if(b.text.trim() && !drillOnly(blocks,i+1))phase.topics.push(b);
+      }
     }
     if(phase)owners.set(b.id,phase);
     if(stack.length)parents.set(b.id,stack.slice());
     if(b.t==="h" && b.kb)stack.push(b);
   }
+  phase?.prereqs.push(...pending);
   return {phases,links,owners,parents};
 }
 
@@ -51,7 +65,18 @@ export function mountPhases(art,blocks,{esc,key,study,go,refresh,read,write}){
     go(btn.dataset.phaseTarget);
   }
   bar.onclick=follow;
+  const children=[];
+  let reading;
+  function foldToc(){
+    const active=new Set([reading,...(parents.get(reading)||[]).map(k=>k.id)]);
+    for(const {link,owner,book} of children){
+      const visible=book ? active.has(book.id) && (study || books.get(book.id)?.open) : owner===owners.get(reading);
+      link.classList.toggle("g-folded",!visible);
+    }
+  }
   function sync(id){
+    reading=id;
+    foldToc();
     const current=owners.get(id),n=current?.number||0;
     bar.querySelector(".g-phase-count").textContent=n+" / "+total;
     toggle.querySelector("span").textContent=current?
@@ -69,7 +94,7 @@ export function mountPhases(art,blocks,{esc,key,study,go,refresh,read,write}){
   }
   const marks=new Map();
   for(const b of links){
-    marks.set(b.id,b.kb?"📖 ":b.number+". "+(b.key?"★ ":""));
+    marks.set(b.id,b);
     const node=nodes.get(b.id);
     if(!node)continue; // 逐步閱讀只掛載當節
     const heading=node.querySelector(".bh");
@@ -77,6 +102,7 @@ export function mountPhases(art,blocks,{esc,key,study,go,refresh,read,write}){
       const card=document.createElement("section");
       card.className="g-phase-card";
       card.innerHTML=`<div class="g-phase-meta"><b>階段 ${b.number} / ${total}</b>${b.span?`<span>${esc(b.span)}</span>`:""}${b.key?'<strong class="g-star">★ 重點</strong>':""}</div>
+        ${b.prereqs.length?`<div class="g-prereqs">建議先讀：${b.prereqs.map(k=>`<button ${target(k)}>📖 ${title(k)}</button>`).join("")}</div>`:""}
         ${b.topics.length?`<div class="g-topics">${b.topics.map(t=>`<button ${target(t)}>${title(t)}</button>`).join("")}</div>`:""}`;
       card.onclick=follow;
       heading.after(card);
@@ -95,8 +121,16 @@ export function mountPhases(art,blocks,{esc,key,study,go,refresh,read,write}){
     }
   }
   for(const a of document.querySelectorAll(".toc a.sub,.tocm a.sub")){
-    const mark=marks.get(a.hash.slice(3));
-    if(mark)a.prepend(mark);
+    const id=a.hash.slice(3),mark=marks.get(id);
+    if(mark){
+      a.prepend(mark.kb?"📖 ":mark.number+". "+(mark.key?"★ ":""));
+      if(mark.kb){
+        a.classList.add("g-toc-book");
+        a.title=a.textContent;
+      }
+    }else if(owners.has(id)||parents.has(id)){
+      children.push({link:a,owner:owners.get(id),book:parents.get(id)?.at(-1)});
+    }
   }
   function setOpen(id,open){
     const book=books.get(id);
@@ -120,6 +154,7 @@ export function mountPhases(art,blocks,{esc,key,study,go,refresh,read,write}){
       for(const col of group.children)col.hidden=!col.querySelector(".vb:not([hidden])");
       group.hidden=![...group.children].some(col=>!col.hidden);
     }
+    foldToc();
     refresh();
   }
   function reveal(id){

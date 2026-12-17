@@ -316,6 +316,49 @@ async def party_and_timeline(b):
     await p.context.close()
 
 
+async def phased_layout(b):
+    # 用階段卡跳到演練，不另捲播放器或頁面來補償控制列被擋住的情形。
+    for src, start in [(TRANSITION,6),(SRC,41)]:
+        p, _, errors = await article(b, [
+            dict(t="h", id="section", text="P2 轉場" if src==TRANSITION else "台詞一", phase=True),
+            dict(t="h", id="practice", text="全程練習", sub=True),
+            dict(t="drill", id="trial", src=src, start=start, cap="觀察預兆，確認站位。"),
+            dict(t="h", id="next", text="台詞一" if src==TRANSITION else "台詞二", phase=True),
+            dict(t="p", id="after", text="練習後可重新抽點名。"*30)
+        ], member=True)
+        for width,height in [(1024,768),(1280,720),(1366,768)]:
+            await p.set_viewport_size(dict(width=width,height=height))
+            await p.wait_for_selector(".na-inline .na-play")
+            await p.evaluate("document.fonts.ready")
+            await p.click(".g-phase-card .g-drill-hint button")
+            await p.wait_for_function("""()=>{
+              const box=s=>document.querySelector(s).getBoundingClientRect();
+              return Math.abs(box('.na-inline').top-box('.g-progress').bottom-16)<=1;
+            }""")
+            await p.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
+            info = await p.evaluate("""()=>{
+              const box=s=>document.querySelector(s).getBoundingClientRect();
+              const bar=box('.g-progress'),player=box('.na-inline'),wrap=box('.na-wrap');
+              const field=box('.na-board>svg'),center=box('.na-center');
+              const clipped=['.na-title','.na-board>svg','.na-control','.na-play','.na-seek','.na-practice'].filter(s=>{
+                const r=box(s);
+                return !r.width || !r.height || r.top<Math.max(bar.bottom,wrap.top) ||
+                  r.bottom>Math.min(innerHeight,wrap.bottom)+.5 || r.left<wrap.left || r.right>wrap.right;
+              });
+              return {clipped, side:field.width, square:field.width===field.height,
+                centered:Math.abs(field.left+field.right-center.left-center.right)<1,
+                fits:bar.height>0 && Math.abs(bar.top-box('.sitebar').bottom)<=1 &&
+                  player.top>=bar.bottom && player.bottom<=innerHeight+1 &&
+                  player.left>=0 && player.right<=innerWidth && document.querySelector('.na-wrap').scrollTop===0};
+            }""")
+            assert info["fits"] and info["square"] and info["centered"] and not info["clipped"], (src,width,info)
+            if width==1024 and src==TRANSITION:
+                await capture(p,"phased-1024")
+            print("PASS",src,width,height,"階段列下方場地置中、播放鍵與拉桿完整可見",info["side"])
+        assert not errors and not await writes(p),errors
+        await p.context.close()
+
+
 async def layout(b):
     # 使用作者身分，把校對按鈕也算進標題寬度。量實際 SVG，避免只測到外框。
     p, _, errors = await article(b, [
@@ -392,6 +435,7 @@ async def main():
     async with async_playwright() as pw:
         b=await browser(pw)
         try:
+            await phased_layout(b)
             await layout(b)
             await party_and_timeline(b)
             await transition(b)
