@@ -1,15 +1,17 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=12";
+     import { mountNav } from "./nav.js?v=13";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
-   這個模組只負責顯示與登出，不會讀寫 Firestore。
+   這個模組負責顯示與登出；另外檢查「飛地成員核可」：用 Discord 登入、但不在 enclaveMembers 名單的人，
+   會看到「等待總團長核可」畫面，並自動送出申請（enclaveReq/{uid}）。真正的權限由 firestore.rules 把關，這裡只是畫面。
    ===================================================================== */
 import { icon } from "./icons.js?v=8";
 import { OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 const FB_AUTH="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"; // 只有傳入 auth 的頁面才會載入
+const FB_FS="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const ITEMS=[
   {k:"lobby", href:"index.html",       ico:"home",  n:"大廳",   full:"大廳"},
@@ -72,10 +74,11 @@ export function mountNav(opts={}){
   paint();
   if(S.auth)import(FB_AUTH).then(({onAuthStateChanged})=>{
     onAuthStateChanged(S.auth,async u=>{
-      if(!u){S.user=null;paint();return;}
+      if(!u){S.user=null;paint();showPending(null);return;}
       let c={};try{c=(await u.getIdTokenResult()).claims||{};}catch(_){}
       const owner=!!((u.email&&u.email.toLowerCase()===OWNER_EMAIL.toLowerCase())||c.dc===OWNER_DISCORD_ID);
       S.user={name:c.dcn||u.email||"已登入",avatar:c.dc?dcAvatar(c.dc,c.dca):"",owner};paint();
+      if(!owner&&c.dc)checkApproval(u,c);else showPending(null);
     });
   }).catch(e=>console.warn("nav auth",e));
   document.addEventListener("click",onDocClick);
@@ -86,6 +89,42 @@ export function mountNav(opts={}){
       const w=b.closest(".sb-dd");w.classList.add("nohover");w.addEventListener("mouseleave",()=>w.classList.remove("nohover"),{once:true});}return;}
     if(S.mopen){S.mopen=false;paint();const b=document.getElementById("sbMbtn");if(b)b.focus();}});
 }
+/* ===== 飛地成員核可 =====
+   讀不到名單（例如規則還沒發布）時不擋畫面，避免誤把所有人鎖在外面；真正的限制在 firestore.rules */
+async function checkApproval(u,c){
+  try{
+    const fs=await import(FB_FS),db=fs.getFirestore(S.auth.app);
+    const ok=(await fs.getDoc(fs.doc(db,"enclaveMembers",u.uid))).exists();
+    if(ok){showPending(null);return;}
+    const req={dc:String(c.dc),dcName:String(c.dcn||"").slice(0,40),avatar:String(c.dca||"").slice(0,64),at:Date.now()};
+    let sent=false;
+    try{const old=await fs.getDoc(fs.doc(db,"enclaveReq",u.uid));
+      if(old.exists())sent=true;else{await fs.setDoc(fs.doc(db,"enclaveReq",u.uid),req);sent=true;}}catch(e){console.warn("enclaveReq",e&&e.code);}
+    showPending({name:req.dcName||"Discord 使用者",avatar:dcAvatar(req.dc,req.avatar),sent});
+  }catch(e){console.warn("enclave check",e&&e.code);showPending(null);}
+}
+function showPending(p){
+  let el=document.getElementById("enclavePending");
+  if(!p){if(el)el.remove();document.documentElement.classList.remove("enclave-pending");return;}
+  if(!document.getElementById("enclavePendingCss")){const st=document.createElement("style");st.id="enclavePendingCss";
+    st.textContent="#enclavePending{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:var(--bg,#f4efe6)}"+
+      "#enclavePending .ep-card{max-width:420px;width:100%;text-align:center;padding:28px 24px;border-radius:20px;background:var(--surface,#fff);color:var(--ink,#222);box-shadow:0 12px 40px -18px #0005}"+
+      "#enclavePending img{width:64px;height:64px;border-radius:50%}#enclavePending h2{margin:12px 0 8px;font-size:20px}"+
+      "#enclavePending p{margin:0 0 10px;line-height:1.7}#enclavePending .ep-s{font-size:13.5px;color:var(--muted,#666)}"+
+      "#enclavePending .ep-a{display:flex;gap:10px;justify-content:center;margin-top:14px}"+
+      "#enclavePending .ep-btn{min-height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--accent,#2F63C9);background:var(--accent,#2F63C9);color:var(--accent-ink,#fff);font:inherit;font-weight:700;cursor:pointer}"+
+      "#enclavePending .ep-btn.ghost{background:transparent;color:var(--ink,#222);border-color:var(--line,#ccc)}"+
+      "html.enclave-pending body{overflow:hidden}";
+    document.head.appendChild(st);}
+  if(!el){el=document.createElement("div");el.id="enclavePending";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-labelledby","enclavePendingH");document.body.appendChild(el);}
+  document.documentElement.classList.add("enclave-pending");
+  el.innerHTML='<div class="ep-card"><img src="'+esc(p.avatar)+'" alt=""><h2 id="enclavePendingH">等待總團長核可</h2>'+
+    '<p>你已用 Discord 登入（<b>'+esc(p.name)+'</b>）。<br>光之戰士飛地需要總團長核可後，才能看到飛地的內容。</p>'+
+    '<p class="ep-s">'+(p.sent?'申請已送出，核可後重新整理頁面即可使用。':'申請暫時無法送出，請稍後重新整理，或直接在 Discord 聯絡總團長。')+'</p>'+
+    '<div class="ep-a"><button type="button" class="ep-btn" data-ep="reload">重新檢查</button><button type="button" class="ep-btn ghost" data-nav="logout">登出</button></div></div>';
+  el.querySelector('[data-ep="reload"]').onclick=()=>location.reload();
+}
+
 /* 大廳登入後帶入暱稱與頭像（比 Discord 名稱更像自己） */
 export function setNavUser(over){const k=JSON.stringify(over||null);if(k===S.overKey)return;S.overKey=k;S.over=over||null;paint();}
 export function setNavActive(k){if(S.active===k)return;S.active=k;paint();}
@@ -115,6 +154,7 @@ function userHTML(){
     h+='<div class="sb-menu" id="sbMenu">'+
       '<div class="mh">'+esc(u.name)+(u.owner?'・總團長':'')+'</div>'+
       '<a href="index.html#profile" data-nav="profile">'+icon("users")+'我的靈魂水晶</a>'+
+      (u.owner?'<a href="members.html">'+icon("team")+'飛地成員核可</a>':'')+
       '<hr><div class="mh">深淺色</div><div class="sb-seg" role="group" aria-label="深淺色">'+
         [["","跟隨系統"],["light","淺色"],["dark","深色"]].map(([v,n])=>'<button type="button" data-theme-set="'+v+'" aria-pressed="'+(theme===v)+'">'+n+'</button>').join("")+'</div>'+
       (sAvail?'<div class="mh">季節主題</div><div class="sb-seg" role="group" aria-label="星芒節限定主題"><button type="button" data-season-set="on" aria-pressed="'+sOn+'">星芒節</button><button type="button" data-season-set="off" aria-pressed="'+!sOn+'">原本外觀</button></div>':'')+
