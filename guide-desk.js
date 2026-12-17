@@ -1,5 +1,5 @@
 // 閱讀進度、對照原文與草稿工具只存在瀏覽器。資料寫入沿用 guide.html 的權限檢查與儲存流程。
-import {mountPhases} from "./guide-phases.js?v=2";
+import {mountPhases} from "./guide-phases.js?v=3";
 import {lazyAction} from "./lazy-action.js?v=1";
 const loadCopyDesk=lazyAction("草稿工具", retry=>import("./guide-copy.js?v=1"+retry));
 const one=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>[...p.querySelectorAll(s)];
@@ -71,7 +71,7 @@ export function createDesk(api){
     else {
       reader(art,mark,bs,c);
       phases=mountPhases(art,bs,{esc,key,study:mode==="study",go:goHeading,read,write,
-        refresh:()=>scrollWatch?.refresh()});
+        refresh:()=>scrollWatch?.refresh(),select:id=>scrollWatch?.select(id)});
       drillHints(art);
       if(phases){
         markToc();
@@ -98,7 +98,11 @@ export function createDesk(api){
     nav.insertAdjacentHTML("afterbegin",`<div class="g-mast"><small>光之戰士 · 飛地</small><strong>攻略目錄</strong></div><input class="g-search" type="search" placeholder="搜尋章節或機制" aria-label="搜尋章節或機制">`);
     one(".g-search").oninput=e=>{
       const q=e.target.value.trim().toLowerCase();
-      all("a,h5",nav).forEach(x=>x.hidden=!!q&&!x.textContent.toLowerCase().includes(q));
+      all("a,h5",nav).forEach(x=>{
+        const row=x.closest(".g-toc-row");
+        x.hidden=!!q && !(row||x).textContent.toLowerCase().includes(q) &&
+          !(row && all("button",row).some(btn=>btn.title.toLowerCase().includes(q)));
+      });
     };
     nav.scrollTop=navY;
   }
@@ -122,17 +126,28 @@ export function createDesk(api){
       art.classList.toggle("g-maponly",mapOnly);
       // 捲動時記住讀到哪一節（標題已捲過視窗上方三成的最後一節），左欄目錄同步標示；「逐步閱讀」從這一節開始。
       const heads=parts.map(p=>one('[data-vb="'+p.id+'"]',art));
-      let raf=0;
+      let raf=0,selected;
       const spy=()=>{raf=0;if(mode!=="full"||!shell.isConnected)return;
         // 末段太短時無法捲到視窗上方三成，抵達頁底就同步到最後一節。
         const atEnd=phases && scrollY>0 && scrollY+innerHeight>=document.documentElement.scrollHeight-1;
         const line=atEnd?innerHeight:innerHeight*.3;let i=0;
         heads.forEach((el,j)=>{if(el&&(!phases||el.getClientRects().length)&&el.getBoundingClientRect().top<=line)i=j});
+        // 高視窗或短章節可同時看到下一節。明確跳轉時優先停在點選的段落。
+        if(selected){
+          selected.y??=scrollY;
+          const rect=heads[selected.index]?.getBoundingClientRect();
+          if(Math.abs(scrollY-selected.y)>16 || !rect?.height || rect.bottom<=0 || rect.top>=innerHeight)selected=null;
+          else i=selected.index;
+        }
         if(i!==index){index=i;markToc()}};
       const onScroll=()=>{if(!raf)raf=requestAnimationFrame(spy)};
       addEventListener("scroll",onScroll,{passive:true});
       if(bs.some(b=>b.t==="h"&&b.phase))addEventListener("resize",onScroll);
-      scrollWatch={refresh:onScroll,disconnect(){
+      scrollWatch={refresh:onScroll,select(id){
+        const target=parts.findIndex(p=>p.id===id);
+        selected=target<0?null:{index:target};
+        onScroll();
+      },disconnect(){
         removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf)
       }};
       spy();
@@ -159,46 +174,60 @@ export function createDesk(api){
     if(!step.map)shell.classList.add("text-only");
     markToc();
   }
-  // 同一標題可能被多張站位圖分成數節。目錄標記歸屬原標題，預告可直接切到演練所在節。
+  // 桌機與手機使用同一套演練定位。逐步閱讀先掛載演練所在節。
   function drillHints(art){
-    const marked=new Set();
+    const marked=new Set(), groups=new Map();
     let heading,anchor;
     for(const [i,part] of parts.entries()){
       if(part.heading)heading=part.id;
       for(const b of part.items){
         if(b.t!=="drill")continue;
+        const name=b.cap?.trim()||api.drillName(b);
+        const open=()=>{
+          const drawer=one(".tocm");
+          if(drawer?.open)drawer.open=false;
+          if(mode==="study"&&index!==i)jump(i);
+          reveal(b.id,part.id);
+          const card=one(`[data-vb="${CSS.escape(b.id)}"] .g-drill`);
+          card?.scrollIntoView({block:"start"});
+          card?.querySelector(".na-inline")?.focus({preventScroll:true});
+        };
+        const links=phases?.linksFor(b.id);
+        if(links){
+          for(const link of links){
+            if(!groups.has(link))groups.set(link,[]);
+            groups.get(link).push({name,open});
+          }
+          continue;
+        }
+        // 未分階段的舊攻略沿用段落預告。
         if(heading)marked.add("#b-"+heading);
         const current=mode==="study" && i===index;
         const header=current&&!part.heading?one(".g-prose>h3",art):
           heading?document.getElementById("b-"+heading):one(".meta",art);
-        const phaseCard=phases?.cardFor(b.id);
-        if(!phaseCard && (!header || (mode==="study"&&!current&&parts[index].id!==heading)))continue;
+        if(!header || (mode==="study"&&!current&&parts[index].id!==heading))continue;
         const hint=document.createElement("div");
         hint.className="g-drill-hint";
-        const name=b.cap?.trim()||api.drillName(b);
-        const label=phaseCard?"<span>本段有動態演練</span>":`<span>本段有動態演練：${esc(name)}</span> · 讀完可在段落中練習`;
-        hint.innerHTML=`${label} <button type="button" aria-label="捲到演練">▶</button>`;
-        one("button",hint).onclick=()=>{
-          if(mode==="study"&&index!==i)jump(i);
-          reveal(b.id);
-          const card=one(`[data-vb="${CSS.escape(b.id)}"] .g-drill`);
-          card?.scrollIntoView({block:"start"});
-          if(card)one(".na-inline",card)?.focus({preventScroll:true});
-        };
-        if(phaseCard){
-          const existing=one(".g-drill-hint",phaseCard);
-          if(existing){
-            const btn=one("button",hint);
-            btn.setAttribute("aria-label","捲到演練："+name);
-            existing.append(" · "+name+" ",btn);
-          }else{
-            one("button",hint).title=name;
-            phaseCard.append(hint);
-          }
-          continue;
-        }
+        hint.innerHTML=`<span>本段有動態演練：${esc(name)}</span> · 讀完可在段落中練習 <button type="button" aria-label="捲到演練">▶</button>`;
+        one("button",hint).onclick=open;
         (anchor?.header===header?anchor.hint:header).after(hint);
         anchor={header,hint};
+      }
+    }
+    for(const [link,drills] of groups){
+      const row=document.createElement("div");
+      row.className="g-toc-row";
+      link.before(row);
+      row.append(link);
+      for(const [i,{name,open}] of drills.entries()){
+        const btn=document.createElement("button");
+        btn.type="button";
+        btn.className="g-toc-drill";
+        btn.textContent="▶ 演練"+(drills.length>1?" "+(i+1):"");
+        btn.title=name;
+        btn.setAttribute("aria-label",link.textContent+" "+btn.textContent.slice(2)+" · "+name);
+        btn.onclick=open;
+        row.append(btn);
       }
     }
     for(const link of all(".toc a.sub,.tocm a.sub")){
@@ -212,7 +241,11 @@ export function createDesk(api){
     all(".toc a.sub,.tocm a.sub").forEach(a=>a.classList.toggle("cur",!!id&&a.hash==="#b-"+id));
   }
   let scrollWatch,lastDraft,entry=null,phases=null;
-  function reveal(id){phases?.reveal(id)}
+  function reveal(id,section=id){
+    if(!phases)return;
+    phases.reveal(id);
+    scrollWatch?.select(section);
+  }
   function goHeading(id){
     if(mode==="study"){
       const i=parts.findIndex(p=>p.id===id);

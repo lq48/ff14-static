@@ -317,7 +317,7 @@ async def party_and_timeline(b):
 
 
 async def phased_layout(b):
-    # 用階段卡跳到演練，不另捲播放器或頁面來補償控制列被擋住的情形。
+    # 用目錄跳到演練，不另捲播放器或頁面來補償控制列被擋住的情形。
     for src, start in [(TRANSITION,6),(SRC,41)]:
         p, _, errors = await article(b, [
             dict(t="h", id="section", text="P2 轉場" if src==TRANSITION else "台詞一", phase=True),
@@ -330,7 +330,7 @@ async def phased_layout(b):
             await p.set_viewport_size(dict(width=width,height=height))
             await p.wait_for_selector(".na-inline .na-play")
             await p.evaluate("document.fonts.ready")
-            await p.click(".g-phase-card .g-drill-hint button")
+            await p.click(".toc .g-toc-drill")
             await p.wait_for_function("""()=>{
               const box=s=>document.querySelector(s).getBoundingClientRect();
               return Math.abs(box('.na-inline').top-box('.g-progress').bottom-16)<=1;

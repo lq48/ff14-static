@@ -62,7 +62,8 @@ async def reader(b):
     assert await nav.locator("[data-phase-target]").evaluate_all("a=>a.map(x=>x.dataset.phaseTarget)") == [
         "intro","p1","p2","p3","why","p4","p5","p6"]
     assert await nav.locator(".g-book").last.get_attribute("title") == "為什麼要先放雷再吃火？"
-    assert await p.locator(".g-phase-card").count() == 6
+    assert not await p.locator(".g-phase-card,.g-topics").count()
+    assert await p.locator(".g-phase-note").count() == 2
     assert "★" in await nav.locator('[data-phase-target="p3"]').inner_text()
     for toc in (".toc", ".tocm"):
         assert "3. ★" in await p.locator(toc+' a[href="#b-p3"]').text_content()
@@ -79,14 +80,14 @@ async def reader(b):
     assert await nav.locator(".done").all_text_contents() == NAMES[:2]
     colors = await nav.locator(".g-phase").evaluate_all("a=>a.map(e=>getComputedStyle(e).backgroundColor)")
     assert colors[0] == colors[1] and len(set(colors[:4])) == 3
-    card = p.locator('[data-vb="p3"] .g-phase-card')
+    card = p.locator('[data-vb="p3"] .g-phase-note')
     assert await card.is_visible()
     assert await p.locator('[data-vb="p1"] .g-prereqs button').all_text_contents() == ["📖 場地方向與標記"]
     assert await card.locator(".g-prereqs button").all_text_contents() == ["📖 為什麼要先放雷再吃火？"]
-    text = await card.inner_text()
-    assert all(x in text for x in ["階段 3 / 6", "01:00–01:35", "★ 重點"])
-    assert await card.locator(".g-topics button").all_text_contents() == ["雙雷站位","第二次火球"]
-    assert await card.locator(".g-drill-hint").count() == await p.locator(".g-drill-hint").count() == 1
+    assert "01:00–01:35" in await card.inner_text()
+    assert await p.locator(".toc a.g-toc-child:visible").all_text_contents() == ["雙雷站位","第二次火球"]
+    assert not await p.locator(".g-drill-hint").count()
+    assert await p.locator(".toc .g-toc-drill").count() == await p.locator(".tocm .g-toc-drill").count() == 1
     await p.wait_for_selector(".na-inline .na-play")
     await shot(p,"desktop")
     await card.screenshot(path=f"{OUT}/phases-card.jpg",quality=95)
@@ -94,7 +95,7 @@ async def reader(b):
     await p.wait_for_selector('.g-phase[aria-current=step][data-phase-target="p6"]')
     await nav.locator('[data-phase-target="p3"]').click()
     await at_heading(p,"p3")
-    await card.locator('[data-phase-target="fire"]').click()
+    await p.click('.toc a[href="#b-fire"]')
     await at_heading(p,"fire")
     await nav.locator('[data-phase-target="why"]').click()
     await at_heading(p,"why")
@@ -120,22 +121,25 @@ async def reader(b):
     await p.click('[data-desk="study"]')
     await nav.locator('[data-phase-target="why"]').click()
     assert await p.is_visible('.g-lesson [data-vb="reason"]') and not await p.locator(".g-kb-toggle").count()
-    assert await nav.locator(".g-phase-count").inner_text() == "3 / 6"
+    assert await nav.locator(".g-phase-count").inner_text() == "前置知識"
+    assert await nav.locator('.g-book[aria-current=step]').get_attribute("data-phase-target") == "why"
+    assert not await p.locator(".toc a.g-toc-child:visible").count()
     await p.keyboard.press("ArrowRight")
     assert await p.is_visible("#b-fire")
     await nav.locator('[data-phase-target="p3"]').click()
-    await p.click(".g-phase-card .g-drill-hint button")
+    await p.click(".toc .g-toc-drill")
     await p.wait_for_selector('.g-lesson .na-play')
     assert await p.is_visible("#b-fire")
     assert not errors and not await writes(p), errors
     await p.context.close()
-    print("PASS 六階段、導讀與階段內知識、標題定位、閱讀進度、卡片及跨節演練")
+    print("PASS 六階段、導讀與階段內知識、標題定位、閱讀進度、閱讀提示及目錄跨節演練")
 
 
 async def recommendations(b):
     blocks = [
         heading("guide", "導讀"), paragraph("start", "熟悉場標後，再練習從轉場進入台詞。"),
         heading("change", "P2 轉場", phase=True),
+        heading("land", "00:01 落地散開", sub=True), paragraph("landText","全員散開，等第一輪黃扇。"*30),
         heading("practice", "全程練習", sub=True),
         dict(t="drill", id="trial", src="ucob-p2-transition", start=6),
         heading("dragon", "龍神的加護", kb=True),
@@ -152,14 +156,15 @@ async def recommendations(b):
     ]
     p, _, errors = await article(b, blocks, member=True)
     await p.set_viewport_size(dict(width=1366,height=768))
-    card = p.locator('[data-vb="first"] .g-phase-card')
+    card = p.locator('[data-vb="first"] .g-phase-note')
     assert await p.locator(".g-prereqs").count() == 1
     assert "建議先讀" in await card.inner_text()
     assert await card.locator(".g-prereqs button").all_text_contents() == ["📖 龍神的加護","📖 奈爾台詞"]
-    change = p.locator('[data-vb="change"] .g-phase-card')
-    assert await change.locator(".g-drill-hint").count() == 1
-    assert not await change.locator(".g-topics").count()
-    assert await card.locator(".g-topics button").all_text_contents() == ["冰火處理","雙雷站位"]
+    assert not await p.locator('[data-vb="change"] .g-phase-note').count()
+    assert not await p.locator(".g-topics,.g-drill-hint").count()
+    for toc in [".toc",".tocm"]:
+        assert await p.locator(toc+' a[href="#b-change"] + .g-toc-drill').count() == 1
+        assert await p.locator(toc+' a[href="#b-change"]').inner_text() == "1. P2 轉場"
     await p.wait_for_selector(".na-inline .na-play")
 
     async def shown(toc=".toc"):
@@ -167,6 +172,30 @@ async def recommendations(b):
 
     third = ["guide","change","dragon","lines","first","second","stack","spread"]
     second = ["guide","change","dragon","lines","first","ice","bolt","second"]
+    await p.click('.toc a[href="#b-change"]')
+    await at_heading(p,"change")
+    await p.wait_for_selector('.toc a[href="#b-land"]')
+    assert await shown() == ["guide","change","land","dragon","lines","first","second"]
+    await p.locator('.toc a[href="#b-change"] + .g-toc-drill').press("Enter")
+    await p.wait_for_function("()=>document.querySelector('.na-inline').getBoundingClientRect().top<innerHeight/2")
+    await p.click('.toc a[href="#b-dragon"]')
+    await at_heading(p,"dragon")
+    await p.wait_for_selector('.toc a[href="#b-five"]')
+    assert await shown() == ["guide","change","dragon","five","lines","first","second"]
+    await p.click('.toc a[href="#b-five"]')
+    await at_heading(p,"five")
+    assert not await p.is_visible('.toc a[href="#b-land"]')
+    await p.set_viewport_size(dict(width=1500,height=1050))
+    await p.click('.toc a[href="#b-lines"]')
+    await at_heading(p,"lines")
+    await p.wait_for_selector('.toc a[href="#b-five"]',state="hidden")
+    assert await shown() == ["guide","change","dragon","lines","first","second"]
+    assert await p.locator('.toc .g-current-group').get_attribute("href") == "#b-lines"
+    await p.evaluate("scrollBy(0,200)")
+    await p.wait_for_selector('.toc a[href="#b-ice"]')
+    await p.set_viewport_size(dict(width=1366,height=768))
+    await p.click("#b-lines button")
+    await p.click("#b-dragon button")
     await p.eval_on_selector("#b-second","e=>e.scrollIntoView()")
     await at_heading(p,"second")
     await p.wait_for_selector('.toc a[href="#b-stack"]')
@@ -190,12 +219,15 @@ async def recommendations(b):
         assert await shown() == second
     await p.fill(".g-search","分攤")
     assert await shown() == ["stack"]
+    assert not await p.is_visible(".toc .g-toc-drill")
+    await p.fill(".g-search","全程練習")
+    assert await shown() == ["practice"]
     await p.fill(".g-search","")
     assert await shown() == second
 
     async def open_drawer(phase):
         # 等目錄同步後再往上捲，避免瀏覽器將跳轉和反向捲動合併成一次向下捲動。
-        await p.wait_for_selector(f'.g-phase[aria-current=step][data-phase-target="{phase}"]',state="attached")
+        await p.wait_for_selector(f'.g-phase-list [aria-current=step][data-phase-target="{phase}"]',state="attached")
         await p.evaluate("() => new Promise(done=>requestAnimationFrame(()=>{scrollBy(0,-10);done()}))")
         await p.wait_for_function("""()=>{
           const button=document.querySelector('.tocm>summary'), r=button.getBoundingClientRect();
@@ -213,6 +245,13 @@ async def recommendations(b):
     assert not await p.is_visible(".tocm .toc2")
     await open_drawer("first")
     assert await shown(".tocm") == second
+    await p.click('.tocm a[href="#b-dragon"]')
+    await at_heading(p,"dragon")
+    await open_drawer("dragon")
+    assert await shown(".tocm") == ["guide","change","dragon","five","lines","first","second"]
+    await p.click(".tocm .g-toc-drill")
+    assert not await p.is_visible(".tocm .toc2")
+    await p.wait_for_function("()=>document.querySelector('.na-inline').getBoundingClientRect().top<innerHeight/2")
     assert not errors and not await writes(p), errors
     await p.context.close()
     print("PASS P2 連續前置知識、建議先讀跳轉、純演練標籤、桌機與手機目錄及搜尋")
@@ -247,7 +286,7 @@ async def mobile(b):
 
 async def editor(b):
     p, _, errors = await article(b,[heading("a","導讀",kb=True),heading("b","集合")])
-    assert not await p.locator(".g-progress,.g-phase-card,.g-kb").count()
+    assert not await p.locator(".g-progress,.g-phase-note,.g-kb").count()
     assert await p.locator(".toc a.sub:visible").all_text_contents() == ["導讀","集合"]
     await p.click('[data-a="edit"]')
     def field(id,name):
@@ -262,7 +301,7 @@ async def editor(b):
     await field("b","key").check()
     await field("b","span").fill("01:00–01:35")
     await p.click('[data-desk="preview"]')
-    assert "01:00–01:35" in await p.inner_text(".g-phase-card")
+    assert "01:00–01:35" in await p.inner_text(".g-phase-note")
     await p.click('[data-desk="back"]')
     assert not await writes(p)
     await p.click('[data-a="done"]')
