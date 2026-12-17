@@ -146,5 +146,13 @@
  "guide-phases.js": {
   "v": 1,
   "sha": "3023a14593fb8caf"
+ },
+ "guide-dragons.css": {
+  "v": 1,
+  "sha": "2fb4f6f7880b837a"
+ },
+ "guide-dragons.js": {
+  "v": 1,
+  "sha": "f6f1253dfd814e33"
  }
 }
