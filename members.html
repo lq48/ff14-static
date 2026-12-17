@@ -208,14 +208,16 @@ function render(){
   if(err==="permission-denied"){$("#app").innerHTML='<section class="panel"><h1>成員核可</h1><p class="err">讀取被拒絕：請先到 Firebase 主控台發布最新的 firestore.rules（含 enclaveMembers、enclaveReq）。</p></section>';return;}
   if(!reqs||!members){return;}
   const byId=Object.fromEntries((users||[]).map(u=>[u.id,u]));
+  const approved=new Set(members.map(m=>m.id));
+  const pend=reqs.filter(r=>!approved.has(r.id)); // 已在名單的人若還留著申請（例如核可前就開過頁面），不再列出
   const seed=seedList();
   let h='<section class="panel"><div class="mb-h"><h1 style="margin:0">飛地成員核可</h1></div>'+
     '<p class="muted">用 Discord 登入的人，要經過總團長核可才算飛地成員，才能看到飛地的內容。</p>';
   if(seed.length)h+='<div class="mb-seed"><b>還有 '+seed.length+' 位已建立靈魂水晶的人不在名單中。</b><br>啟用核可制前，請先把現有成員一次加入名單，避免他們被擋在外面。'+
     '<div style="margin-top:8px"><button class="btn primary" data-act="seed"'+(busy?' disabled':'')+'>核可所有現有成員（'+seed.length+' 人）</button></div></div>';
   h+='</section>';
-  h+='<section class="panel"><div class="mb-h"><h2>等待核可</h2><span class="mb-cnt">'+reqs.length+' 人</span></div>'+
-    (reqs.length?'<ul class="mb-list">'+reqs.map(r=>'<li><img src="'+esc(avatar(r.dc,r.avatar))+'" alt=""><div class="mb-who"><b>'+esc(r.dcName||"（沒有名稱）")+'</b><small>Discord ID '+esc(r.dc)+'・'+esc(when(r.at))+' 申請</small></div>'+
+  h+='<section class="panel"><div class="mb-h"><h2>等待核可</h2><span class="mb-cnt">'+pend.length+' 人</span></div>'+
+    (pend.length?'<ul class="mb-list">'+pend.map(r=>'<li><img src="'+esc(avatar(r.dc,r.avatar))+'" alt=""><div class="mb-who"><b>'+esc(r.dcName||"（沒有名稱）")+'</b><small>Discord ID '+esc(r.dc)+'・'+esc(when(r.at))+' 申請</small></div>'+
       '<div class="mb-acts"><button class="btn primary" data-act="ok" data-id="'+esc(r.id)+'"'+(busy?' disabled':'')+'>核可</button><button class="btn" data-act="no" data-id="'+esc(r.id)+'"'+(busy?' disabled':'')+'>'+(armed==="no:"+r.id?'再按一次拒絕':'拒絕')+'</button></div></li>').join("")+'</ul>'
       :'<p class="muted">目前沒有人在等待。</p>')+'</section>';
   const ms=members.slice().sort((a,b)=>(b.approvedAt||0)-(a.approvedAt||0));
@@ -232,8 +234,10 @@ document.addEventListener("click",async e=>{
   try{
     if(a==="seed"){
       const list=seedList();if(!list.length)return;busy=true;render();
-      for(let i=0;i<list.length;i+=400){const batch=writeBatch(db);
-        list.slice(i,i+400).forEach(u=>{if(DC.test(String(u.dc)))batch.set(doc(db,"enclaveMembers",u.id),memberDoc(u.id,String(u.dc),nameOf(u)));});
+      for(let i=0;i<list.length;i+=200){const batch=writeBatch(db);
+        const reqIds=new Set(reqs.map(r=>r.id));
+        list.slice(i,i+200).forEach(u=>{if(!DC.test(String(u.dc)))return;batch.set(doc(db,"enclaveMembers",u.id),memberDoc(u.id,String(u.dc),nameOf(u)));
+          if(reqIds.has(u.id))batch.delete(doc(db,"enclaveReq",u.id));});
         await batch.commit();}
       toast("已核可 "+list.length+" 位現有成員");
     }else if(a==="ok"){

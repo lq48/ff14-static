@@ -42,9 +42,13 @@ async def main():
     t=await p.inner_text("#app")
     ok("申請者甲" in t and "申請者乙" in t and "等待核可" in t,"列出等待核可的人")
     ok("還有 1 位" in t,"一次核可只算自己登入建立過水晶的人（代建、測試帳號不算）："+t[:200].replace("\n"," "))
+    await p.evaluate(PUT,["enclaveReq/dc_222233334444555566",{"dc":"222233334444555566","dcName":"老玩家","avatar":"","at":4}]);await p.wait_for_timeout(300)
+    ok("老玩家" in await p.inner_text("#app"),"核可前，老玩家也送出了申請")
     n=len(await W(p))
     await p.click('[data-act="seed"]');await p.wait_for_timeout(500)
     w=(await W(p))[n:]
+    ok("老玩家" not in (await p.inner_text("#app")).split("已核可成員")[0],"一次核可後，順便清掉他的申請")
+    w=[x for x in w if x["op"]=="batch.set"]
     ok([x["path"] for x in w]==["enclaveMembers/dc_222233334444555566"] and w[0]["data"]["dc"]=="222233334444555566" and set(w[0]["data"])=={"dc","name","approvedAt","by"},"核可所有現有成員："+str(w))
     n=len(await W(p))
     await p.click('[data-act="ok"][data-id="dc_333344445555666677"]');await p.wait_for_timeout(500)
