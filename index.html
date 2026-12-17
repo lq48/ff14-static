@@ -473,7 +473,7 @@ a{color:var(--accent)}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, WORKER_URL, DIRECTORY } from "./config.js";
 import { initAwayMini } from "./away-mini.js?v=gr6";
 import { startIcons, icon } from "./icons.js?v=8";
-import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=12";
+import { mountNav, setNavUser, setNavActive, setNavCache } from "./nav.js?v=13";
 import { undoToast } from "./ui.js?v=1";
 import { JOBS as JOBS_ALL, jobIcon, readyState, bestSlot, cleanRsvp, safeUrl, slotTimeTxt, evDue, dueOver, dueTxt, dueLeft } from "./common.js?v=5";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -562,7 +562,7 @@ let users={},statics=[],mem={},curTid=null,view="lobby",mgTab="";
 let unsub=[],ready={users:false,statics:false,mem:false};
 let profileDraft=null,tgtDraft=null,phDraft={did:"",nick:"",job:"",charName:"",server:"",welcome:false};
 let links={},linkFilter="全部",linkQuery="",linkManage=false,linkDraft=null,linkSrc={};
-let newsTop=[],newsState="loading",newsPend=0,recentMems=[],memState="loading",svs=[],svRs={},svSubs={},membersOpen=false,pendingJump=null,jumpUntil=0,otherTeamsOpen=false;
+let newsTop=[],newsState="loading",newsPend=0,enclavePend=0,recentMems=[],memState="loading",svs=[],svRs={},svSubs={},membersOpen=false,pendingJump=null,jumpUntil=0,otherTeamsOpen=false;
 /* 表單有改動但還沒儲存（靈魂水晶、分享連結、建立固定團、團隊資料、BiS 本期設定） */
 let formDirty=false,leaveArmedAt=0;
 const FORM_SEL=".form,.phform,#tgtList";
@@ -628,6 +628,7 @@ function subscribe(){
   unsub.push(onSnapshot(query(collection(db,"news"),where("rank",">",0),orderBy("rank","desc"),limit(3)),s=>{newsTop=s.docs.map(d=>({id:d.id,...d.data()}));newsState="ok";render(true);},
     e=>{console.warn("news",e&&e.code);newsTop=[];newsState="err";render(true);}));
   if(isOwner)unsub.push(onSnapshot(query(collection(db,"news"),where("status","==","pending")),s=>{newsPend=s.size;render(true);},()=>{}));
+  if(isOwner)unsub.push(onSnapshot(collection(db,"enclaveReq"),s=>{enclavePend=s.size;render(true);},()=>{}));
   unsub.push(onSnapshot(query(collection(db,"memories"),orderBy("date","desc"),limit(3)),s=>{recentMems=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0));memState="ok";render(true);},
     e=>{console.warn("memories",e&&e.code);recentMems=[];memState=e&&e.code==="permission-denied"?"denied":"error";render(true);}));
   unsub.push(onSnapshot(collectionGroup(db,"members"),s=>{
@@ -947,7 +948,8 @@ function todoItems(){
     if(n)out.push({href:"?team="+encodeURIComponent(st.id),act:"openManage",tid:st.id,dot:"sage",t:n+" 人申請加入「"+st.name+"」",d:"到固定團的管理頁看看"});});
   if(isOwner){const n=Object.values(links).filter(l=>l.status==="pending").length;
     if(n)out.push({href:"#tools",act:"openTools",tid:"",dot:"sky",t:n+" 個推薦網站等你審核",d:"在「冒險工具箱」"});
-    if(newsPend)out.push({href:"news.html",dot:"sky",t:newsPend+" 篇情報投稿等你審核",d:"在「飛地最新情報」"});}
+    if(newsPend)out.push({href:"news.html",dot:"sky",t:newsPend+" 篇情報投稿等你審核",d:"在「飛地最新情報」"});
+    if(enclavePend)out.push({href:"members.html",dot:"warm",t:enclavePend+" 人等待加入飛地",d:"到「飛地成員核可」"});}
   return out;
 }
 function todoPanelHTML(){

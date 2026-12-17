@@ -12,6 +12,8 @@ const U={u1:{nick:"飛雷虛",dc:"390511952625008640",job:"SCH",charName:"Hikari
 const db={};
 const full=sc==="member"||sc==="owner"||sc==="nosurvey"||sc==="plain";
 Object.entries(U).forEach(([k,v])=>db["users/"+k]={...v,createdAt:1});
+// 飛地成員核可名單：既有測試帳號都已核可（新人情境 newbie 不在名單）
+Object.keys(U).forEach(k=>db["enclaveMembers/"+k]={dc:U[k].dc,name:U[k].nick,approvedAt:1,by:"u2"});
 if(sc==="empty"){["u2","u3"].forEach(k=>{});}
 if(full||sc==="empty"){
  db["statics/s1"]={name:"週三零式團",slogan:"穩穩打，一起畢業",createdAt:1,leaders:sc==="member"?{u1:{members:true,info:false,modules:false,survey:true}}:{},
@@ -93,7 +95,7 @@ if(full){
    prog:{weapon:R("tome","got"),head:R("tome","got"),body:R("tome","got"),hands:R("tome","got"),legs:R("tome","got"),feet:R("tome","got"),ears:R("tome","got"),neck:R("tome","got"),wrists:R("tome","got"),ring1:R("tome","got"),ring2:R("tome","got")}};
  db["statics/s1/bis/t1__u3"]={tier:"t1",uid:"u3",coll:{},links:{},final:{weapon:R("raid","got"),head:R("raid","none")},prog:{}};
 }
-const users={member:{uid:"u1",claims:{dc:"390511952625008640",dcn:"飛雷虛",dca:""}},owner:{uid:"u2",claims:{dc:"886243755051601921",dcn:"Satoru",dca:""}},
+const users={newbie:{uid:"u10",claims:{dc:"111122223333444455",dcn:"新來的",dca:""}},member:{uid:"u1",claims:{dc:"390511952625008640",dcn:"飛雷虛",dca:""}},owner:{uid:"u2",claims:{dc:"886243755051601921",dcn:"Satoru",dca:""}},
   empty:{uid:"u9",claims:{dc:"513206089303719936",dcn:"山壯",dca:""}},google:{uid:"g1",email:"someone@gmail.com",claims:{}},plain:{uid:"u5",claims:{dc:"517588902006095883",dcn:"Jman",dca:""}},nosurvey:{uid:"u1",claims:{dc:"390511952625008640",dcn:"飛雷虛",dca:""}},denied:{uid:"u1",claims:{dc:"390511952625008640",dcn:"飛雷虛",dca:""}},signedout:null};
 window.__log=[];
 window.__MOCK={user:users[sc]||null,db,failWrites:localStorage.getItem("mockFail")||"",deny:sc==="denied"?["users"]:sc==="nosurvey"?["surveys"]:localStorage.getItem("mockDenyMem")?["memories","memoryImgs"]:[]};

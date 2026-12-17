@@ -94,6 +94,31 @@ service cloud.firestore {
     // ===== 固定團基地 =====
 
     // 靈魂水晶：登入的人都能看；只能改自己的（總團長可改任何人）
+    // ===== 飛地成員核可 =====
+    //  enclaveMembers/{uid}：核可名單，只有總團長能新增、移除；本人可讀自己的（用來顯示「等待核可」）
+    //  enclaveReq/{uid}：還沒核可的人登入時送出的申請，只能用自己的 Discord 帳號建立自己的那一份
+    //  （第二階段：名單建好後，signedIn() 改成「總團長或在名單裡」，未核可的人就讀不到飛地內容）
+    match /enclaveMembers/{uid} {
+      allow read: if isOwner() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if isOwner()
+        && uid.matches('dc_[0-9]{15,21}')
+        && request.resource.data.keys().hasOnly(['dc', 'name', 'approvedAt', 'by'])
+        && uid == 'dc_' + request.resource.data.dc
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() <= 40;
+      allow delete: if isOwner();
+    }
+    match /enclaveReq/{uid} {
+      allow read: if isOwner() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if isDiscordUser(uid)
+        && request.resource.data.keys().hasOnly(['dc', 'dcName', 'avatar', 'at'])
+        && request.resource.data.dc == request.auth.token.dc
+        && request.resource.data.dcName is string && request.resource.data.dcName.size() <= 40
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 64
+        && request.resource.data.at is int;
+      allow delete: if isOwner() || isDiscordUser(uid);
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
       allow delete: if isOwner();
