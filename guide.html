@@ -232,7 +232,7 @@ import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=13";
 import { safeUrl } from "./common.js?v=5";
 import { validArena, encodeArena, blankArena } from "./arena-data.js?v=2";
-import { loadArenaEditor, mountArena } from "./arena-player.js?v=6";
+import { loadArenaEditor, mountArena } from "./arena-player.js?v=7";
 import { fofScene, fofPlan, FOF_PRIO } from "./fof.js?v=7";
 import { burnScene, burnPlan, burnValid } from "./burn.js?v=2";
 import { lcScene, lcPlan, lcValid, lcDirName, LC_DD } from "./lc.js?v=3";
@@ -406,7 +406,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=14" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=15" + retry);
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",

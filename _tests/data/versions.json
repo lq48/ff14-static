@@ -60,12 +60,12 @@
   "sha": "e06468fec0f947a7"
  },
  "arena-player.js": {
-  "v": 6,
-  "sha": "b3407d8a41106b04"
+  "v": 7,
+  "sha": "364a25197d1765cd"
  },
  "arena-core.js": {
-  "v": 1,
-  "sha": "2f1d413c0064624b"
+  "v": 2,
+  "sha": "5463c826442973ce"
  },
  "arena-tools.js": {
   "v": 4,
@@ -88,8 +88,8 @@
   "sha": "185583d335fa8f6f"
  },
  "arena-nael.js": {
-  "v": 14,
-  "sha": "25c45c9551cc06bb"
+  "v": 15,
+  "sha": "8f17d1e9173ae0b6"
  },
  "nael-icons.js": {
   "v": 1,
@@ -128,8 +128,8 @@
   "sha": "d762d595c7200578"
  },
  "drill-overlays.js": {
-  "v": 4,
-  "sha": "17c53229ccb47962"
+  "v": 5,
+  "sha": "f8ba4fc1f9f9ed8a"
  },
  "nael-compat.js": {
   "v": 2,
