@@ -2,10 +2,10 @@
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {waymarkSVG} from "./arena-marks.js?v=1";
 import {drillFloor} from "./drill-floors.js?v=1";
-import {clockFrame} from "./arena-core.js?v=1";
+import {clockFrame} from "./arena-core.js?v=2";
 import {statusArt} from "./nael-icons.js?v=1";
 import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=8";
-import {paintOverlays} from "./drill-overlays.js?v=4";
+import {paintOverlays} from "./drill-overlays.js?v=5";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=2";
 
 const src=id=>statusArt[id];
@@ -153,7 +153,29 @@ function groupView(svg,{roles}){
    return shown
  }
 }
+// 頭標期間按影格時間直線移動。消標後的回程一路延續到首次停留，
+// 中途其他隊員的影格不應讓跑位的人重新起步。預先計算，倒帶時結果相同。
+function headmarkRuns({moves,overlays}){
+ const runs=new Map();
+ for(const mark of overlays){
+   if(mark.name!=="headmark")continue;
+   const {role,time,until}=mark;
+   for(let i=0;i<moves.length-1;i++){
+     const [,from]=moves[i],[finish,to]=moves[i+1];
+     if(finish<=time)continue;
+     const [x,y]=from[role];
+     if(x===to[role][0]&&y===to[role][1]){
+       if(finish>until+1e-8)break;
+       continue;
+     }
+     if(!runs.has(i))runs.set(i,new Set());
+     runs.get(i).add(role)
+   }
+ }
+ return runs
+}
 function renderClock(svg,model,{boss,roles,appear}){
+ const runs=headmarkRuns(model);
  const pos={},box=[-346,-346,692,692];
  const place=(k,xy)=>{pos[k]=xy};
  let active,draw,overlays;
@@ -174,7 +196,7 @@ function renderClock(svg,model,{boss,roles,appear}){
      if(showBoss)layers.push({type:"foe",size:40,x,y,angle,positional:true});
      const motion=Object.fromEntries(roles.map(r=>[r,[0,100]]));
      const XY=new Map(roles.map(k=>[k,[to[k][0],-to[k][1]]]));
-     draw=clockFrame(svg,box,{layers,start:from,motion},new Map(),XY,[],place);
+     draw=clockFrame(svg,box,{layers,start:from,motion},new Map(),XY,[],place,runs.get(i));
      active=key
    }
    draw(pct(t)/100);

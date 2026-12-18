@@ -1,7 +1,7 @@
 import {waymarkSVG} from "./arena-marks.js?v=1";
 import {branchReader} from "./arena-branches.js?v=2";
 import {decodeArena,slotOf,arrowOwners} from "./arena-data.js?v=2";
-import {clockFrame,statuses} from "./arena-core.js?v=1";
+import {clockFrame,statuses} from "./arena-core.js?v=2";
 import {lazyAction} from "./lazy-action.js?v=1";
 
 // 各模組平行載入，任一失敗均可由原按鈕重試（包含巢狀工具）。

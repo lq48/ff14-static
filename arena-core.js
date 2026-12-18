@@ -91,8 +91,10 @@ function along10(nodes,d){
  }
  return nodes.at(-1)
 }
-function position9(doc,key,n,k,q){
- const s=doc[key][n],v=s.motion?.[k],d=v?ease(clamp((100*q-v[0])/(v[1]-v[0]))):ease(clamp((q-.05)/.48));
+function position9(doc,key,n,k,q,linear){
+ const s=doc[key][n],v=s.motion?.[k];
+ const progress=clamp(v?(100*q-v[0])/(v[1]-v[0]):(q-.05)/.48);
+ const d=linear?progress:ease(progress);
  if(s.paths?.[k]?.length)return world(along10(pathNodes(doc,key,n,k),d));
  const a=world(startOf(key,n,k,doc)),b=world(s.end[k]);
  return [a[0]+(b[0]-a[0])*d,a[1]+(b[1]-a[1])*d]
@@ -369,7 +371,7 @@ function surface(svg,box){
  c.setTransform(cv.width/w,0,0,cv.height/h,-x*cv.width/w,-y*cv.height/h);
  return c;
 }
-export function clockFrame(svg,box,step,from,to,base,paintToken){
+export function clockFrame(svg,box,step,from,to,base,paintToken,linearRoles){
  const c=surface(svg,box), roles=new Set(to.keys());
  const end=Object.fromEntries([...to].map(([k,p])=>[k,world(p)]));
  const start=Object.fromEntries([...to].map(([k,p])=>[k,step.start?.[k]||world(from.get(k)||p)]));
@@ -378,7 +380,7 @@ export function clockFrame(svg,box,step,from,to,base,paintToken){
  const p=Object.create(null),links=Array.from(svg.querySelectorAll(".teth .tl"));
  return q=>{
    for(const k of roles){
-     const pt=position9(doc,"track",0,k,q);p[k]=pt;paintToken(k,pt);
+     const pt=position9(doc,"track",0,k,q,linearRoles?.has(k));p[k]=pt;paintToken(k,pt);
    }
    for(const link of links){
      const pt=p[link.dataset.k];if(pt){link.setAttribute("x2",pt[0]);link.setAttribute("y2",pt[1])}

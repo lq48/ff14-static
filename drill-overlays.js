@@ -43,15 +43,11 @@ export function paintOverlays(svg, overlays, widgets, t, pos, esc) {
      if(t<e.until){
        // 使用展開人群之後的顯示座標，畫在隊員和場標上方，不參與傷害判定。
        const [x,y]=pos[e.role];
-       // 從人群正下方跑出時，讓箭頭平滑偏向左上，避免蓋住後方的隊員。
-       const gap=Math.min(...Object.values(pos).map(([a,b])=>Math.hypot(a-x,b-y+46)));
-       const lean=-54*Math.max(0,1-gap/46);
        marks+=`<g data-headmark="${esc(e.role)}" transform="translate(${x} ${y})" stroke-linejoin="round">
-        <g transform="rotate(${lean})">
         <path d="M-18 -56L0 -48 18 -56 0 -26Z" fill="${e.color??"#47ff84"}" stroke="#082e23" stroke-width="5"/>
         <path d="M-18 -56L0 -48 18 -56 0 -26Z" fill="none" stroke="#e3fff0" stroke-width="2"/>
         <path d="M0 -69L8 -61 0 -53 -8 -61Z" fill="${e.color??"#47ff84"}" stroke="#082e23" stroke-width="3"/>
-        </g></g>`;
+       </g>`;
      }
      continue;
    }
