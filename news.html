@@ -369,7 +369,7 @@ async function stage91(html){
   const bytes=new TextEncoder().encode(base);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
   const version=hash==="74053f463747b9e87fcec670f1a8d67ba9b055d82ed61a64a60b9597e2fa8f7c"?"9.1":
-    hash==="28e805c49dda7a95c04fedbc7658491b953e7f2c6338533c4107bd0e627e2d5e"?"9.2":"";
+    hash==="40c8b9b6df3f33b989e258e56cc5ed287c6c2c47bb1ad4a79528fc06b9ef8458"?"9.3":"";
   if(!version)return null;
   return {version,base,cipher:slot[1],key:base.match(/const stagePublicKey='([^']+)'/)[1]};
 }
@@ -408,7 +408,7 @@ function openMediaSettings(){
     '<p role="status" aria-live="polite">正在確認設定…</p>'+
     '<div data-editor hidden><label for="mediaURL">YouTube 影片網址</label>'+
     '<input class="f" id="mediaURL" type="text" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…" maxlength="2048">'+
-    '<p class="small">請使用允許嵌入的影片。設定會同步至已開啟的主持台，彩排模式不播放。</p></div>'+
+    '<p class="small">請使用允許嵌入的影片。設定會同步至已開啟的主持台。</p></div>'+
     '<div data-trial hidden><a class="btn sm" target="_blank" rel="noopener" href="news.html?stage='+stagePost+'&amp;test=photo">從合照測試 ↗</a>'+
     '<p class="small">僅站主可用。未設定影片也能測試對話，不影響名單或正式進度。</p></div>'+
     '<div class="foot"><button class="btn sm" type="button" data-install hidden>選擇主持台 HTML</button>'+
@@ -425,13 +425,13 @@ function openMediaSettings(){
   document.body.append(dialog);dialog.showModal();
   function describe(info){
     existing=info;
-    install.hidden=info?.version==="9.2";
-    install.textContent=info?"升級至 V9.2":"選擇主持台 HTML";
-    field("[data-trial]").hidden=info?.version!=="9.2";
+    install.hidden=info?.version==="9.3";
+    install.textContent=info?"升級至 V9.3":"選擇主持台 HTML";
+    field("[data-trial]").hidden=info?.version!=="9.3";
     field("[data-editor]").hidden=apply.hidden=!info;
     remove.hidden=!info?.cipher;
     apply.textContent=info?.cipher?"更新影片":"儲存並啟用";
-    message.textContent=!info?"請先選擇 V9.2 主持台檔案。安裝一次後，這裡就能直接貼上影片網址。":
+    message.textContent=!info?"請先選擇 V9.3 主持台檔案。安裝一次後，這裡就能直接貼上影片網址。":
       "V"+info.version+(info.cipher?" 已啟用影片。可替換網址或隨時停用。":" 已就緒，尚未啟用影片。可以先開放主持台。");
     if(info)url.focus();
   }
@@ -485,7 +485,7 @@ function watchStageMedia(frame,initial,session,user){
   },stop);
 }
 
-// 可執行的 HTML 僅接受 V9.2、V9.1、V9 純彩排、V9 正式 YouTube 版及僅限站主的舊版試玩檔。
+// 可執行的 HTML 僅接受 V9.3、V9.1、V9 純彩排、V9 正式 YouTube 版及僅限站主的舊版試玩檔。
 // 雜湊比對整份檔案，正式版僅放行固定格式的密文變動。
 async function validStageFile(html,live){
   if(typeof html!=="string"||new TextEncoder().encode(html).length>500000)return false;
@@ -502,10 +502,10 @@ document.addEventListener("change",async e=>{
   const file=input.files[0],uid=me.uid;input.value="";
   if(!file)return;
   try{
-    if(file.size>500000)return toast("請使用 V9.2 主持台檔案。");
+    if(file.size>500000)return toast("請使用 V9.3 主持台檔案。");
     let html=(await file.text()).replace(/\r\n/g,"\n");
     const live=await validStageFile(html,true);
-    if(!live&&!(await validStageFile(html,false)))return toast("請選擇原始 V9.2 主持台 HTML，請勿選擇協辦準備室。");
+    if(!live&&!(await validStageFile(html,false)))return toast("請選擇原始 V9.3 主持台 HTML，請勿選擇協辦準備室。");
     if(!stageOwner()||me.uid!==uid||detail?.id!==stagePost||view.id!==stagePost)return;
     const info=await stage91(html);
     if(info){
@@ -549,7 +549,7 @@ async function openStage(user){
     frame.style.cssText="position:fixed;inset:0;border:0;width:100%;height:100%;background:#061420;z-index:1000";
     const initial=live&&await stage91(html);
     if(session!==stageSession||auth.currentUser!==user)return;
-    if(stageTest&&initial?.version!=="9.2")return fail("請先安裝 V9.2 主持台。");
+    if(stageTest&&initial?.version!=="9.3")return fail("請先安裝 V9.3 主持台。");
     frame.srcdoc=html;
     document.title="飛地・星芒祭";
     root.replaceChildren(frame);
