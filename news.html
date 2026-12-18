@@ -193,6 +193,8 @@ textarea.f.body{min-height:320px;font-family:ui-monospace,SFMono-Regular,Menlo,C
 .spin{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:sp .9s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.stage-entry{display:flex;justify-content:center;margin:24px 0 12px}
+.stage-entry .btn{gap:8px;padding:11px 26px}
 </style>
 <link rel="stylesheet" href="cozy.css?v=26">
 </head>
@@ -210,7 +212,9 @@ import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/
 import { getFirestore, collection, doc, getDoc, onSnapshot, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const fb=initializeApp(FIREBASE_CONFIG),auth=getAuth(fb),db=getFirestore(fb);
-mountNav({page:"news",auth});
+const stagePost="qiwlTM2RXvZeTHO1fYvP", stageHost="867669258992222208";
+const stageView=new URLSearchParams(location.search).get("stage")===stagePost;
+if(!stageView)mountNav({page:"news",auth});
 
 /* ===== 常數（要和 firestore.rules 的 validNews 一致） ===== */
 const CATS=[["ver","版本情報"],["recruit","固定團招募"],["plan","攻略規劃"],["notice","飛地公告"]];
@@ -330,6 +334,70 @@ function listHTML(){
   if(!L.length)return h+'<div class="empty"><p>'+(catF==="all"?'還沒有情報。':'這個分類還沒有情報。')+'</p></div>';
   return h+'<div class="nlist">'+L.map(cardHTML).join("")+'</div>'+(pub.length>=lim?'<div class="more"><button type="button" class="btn" data-act="more">看更早的情報</button></div>':'');
 }
+/* 公告只顯示入口，不把主持台寫入文章、通知或公開靜態檔。 */
+const stageRef=()=>doc(db,"newsStage",stagePost);
+function stageOwner(){
+  return !!(me && isOwner && (claims.dc===OWNER_DISCORD_ID ||
+    (claims.email_verified===true && claims.email===OWNER_EMAIL)));
+}
+function stageGuest(){
+  return !!(me && claims.dc===stageHost && me.uid==="dc_"+stageHost);
+}
+function stageEntry(n){
+  if(n.id!==stagePost||(!stageOwner()&&!(stageGuest()&&n.status==="published")))return "";
+  return '<p class="stage-entry"><a class="btn primary" href="news.html?stage='+stagePost+'" target="_blank" rel="noopener">開啟主持台 <span aria-hidden="true">↗</span></a></p>';
+}
+// 可執行的 HTML 僅接受既有 V8 試玩版或 V8 產生的正式 YouTube 版。
+// 雜湊比對整份檔案，正式版僅放行固定格式的密文變動。
+async function validStageFile(html,live){
+  if(typeof html!=="string"||new TextEncoder().encode(html).length>500000)return false;
+  const core=html.replace(/const sealed='[a-zA-Z0-9+/]{22}==\.[a-zA-Z0-9+/]{16}\.[a-zA-Z0-9+/]{30,192}={0,2}';/,"const sealed='CONFIG_TOKEN';");
+  const digest=async str=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(str))),x=>x.toString(16).padStart(2,"0")).join("");
+  if(core!==html && await digest(core)==="62f48d576c67331e958351824f82bb36576da8d9566bca7186dbaa70562bc7d8")return true;
+  return !live && await digest(html)==="3bd15830d528c3fe3bfb9e8672fddbe4a492f0d1b1c7685a2dfee8ded69467fa";
+}
+document.addEventListener("change",async e=>{
+  const input=e.target;
+  if(input.id!=="gift-load"||!stageOwner()||detail?.id!==stagePost||view.id!==stagePost)return;
+  const file=input.files[0],uid=me.uid;input.value="";
+  if(!file)return;
+  try{
+    if(file.size>500000)return toast("請使用 V8 彩排室產生的純 YouTube 主持台。");
+    const html=(await file.text()).replace(/\r\n/g,"\n");
+    const live=await validStageFile(html,true);
+    if(!live&&!(await validStageFile(html,false)))return toast("請選 V8 主持台檔案，不要選協辦準備室。");
+    if(!stageOwner()||me.uid!==uid||detail?.id!==stagePost||view.id!==stagePost)return;
+    if(!confirm(live?"以這份 V8 正式版設定本篇主持台？":"設定六秒試玩版？僅你可以試用，正式活動前請換成正式版。"))return;
+    await setDoc(stageRef(),{html,live});
+    toast(live?"已設定主持台":"試玩版已設定，僅供本人彩排");
+  }catch{toast("設定失敗，請確認網路與主持台權限。")}
+});
+// 開新分頁時重新檢查登入身分與伺服器授權。切換帳號後立即移除舊畫面。
+async function openStage(user){
+  const root=$("#app"),owner=stageOwner();
+  const fail=msg=>{if(auth.currentUser===user)root.textContent=msg;};
+  if(!owner&&!stageGuest())return fail("此帳號無法使用主持台。");
+  root.textContent="正在開啟主持台…";
+  try{
+    const fresh=s=>s.exists()&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites;
+    if(!owner){
+      const article=await getDoc(doc(db,"news",stagePost));
+      if(!fresh(article)||article.data().status!=="published")return fail("主持台尚未開放。");
+    }
+    const snap=await getDoc(stageRef());
+    if(!fresh(snap))return fail(owner?"請先到這篇情報的「管理」設定主持台。":"主持台尚未開放。");
+    const {html,live}=snap.data();
+    if(typeof live!=="boolean"||(!owner&&!live)||!await validStageFile(html,live))return fail("主持台尚未就緒。");
+    if(auth.currentUser!==user||me!==user)return;
+    const frame=document.createElement("iframe");
+    frame.title="主持台";
+    frame.allow="autoplay; fullscreen; picture-in-picture";
+    frame.style.cssText="position:fixed;inset:0;border:0;width:100%;height:100%;background:#061420;z-index:1000";
+    frame.srcdoc=html;
+    document.title="飛地・星芒祭";
+    root.replaceChildren(frame);
+  }catch{fail(owner?"無法載入主持台，請確認網路與資料庫規則。":"主持台尚未開放，或目前無法使用。");}
+}
 function articleHTML(){
   const n=detail,back='<p><a class="back" href="news.html" data-go="">← 全部情報</a></p>';
   if(!n||n.loading)return back+'<div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>載入中…</span></div>';
@@ -340,10 +408,12 @@ function articleHTML(){
     '<h1>'+esc(n.title)+'</h1>'+(n.summary?'<p class="lead">'+esc(n.summary)+'</p>':'')+
     (n.cover?'<figure class="cover"><img data-img="'+esc(n.cover)+'"'+(n.thumb?' src="'+esc(n.thumb)+'"':'')+' alt=""></figure>':'')+
     '<div class="md">'+(body===null?'<p class="muted">載入內文…</p>':md(body))+'</div>'+recruitHTML(n)+
+    stageEntry(n)+
     '<div class="afoot"><span>'+esc(nameOf(users[n.by]))+' 撰寫</span>'+(src?'<a href="'+esc(src)+'" target="_blank" rel="noopener noreferrer">原文來源 ↗</a>':'')+
     (canEdit(n)?'<button type="button" class="btn sm mgr" data-act="mgr" aria-expanded="'+mgrOpen+'">'+icon("gear",14)+'管理</button>':'')+'</div>';
   if(canEdit(n)&&mgrOpen){
     h+='<div class="mgrbar"><a class="btn sm" href="?edit='+encodeURIComponent(n.id)+'" data-go="edit='+esc(n.id)+'">編輯</a>';
+    if(n.id===stagePost&&stageOwner())h+='<label class="btn sm">設定主持台<input type="file" accept=".html" id="gift-load" hidden></label>';
     if(isOwner){
       if(n.status==="published")h+='<button type="button" class="btn sm" data-act="pin">'+(n.pinned?'取消置頂':'置頂')+'</button><button type="button" class="btn sm" data-act="unpub">取消發布</button>';
       else h+=notifyBoxHTML(n.id)+'<button type="button" class="btn sm primary" data-act="publish" data-pubbtn="'+esc(n.id)+'">'+pubLabel(n.id)+'</button>'+(n.status==="pending"?'<button type="button" class="btn sm" data-act="reject">退回</button>':'');
@@ -619,7 +689,14 @@ document.addEventListener("change",async e=>{const t=e.target;if(!form||!t.files
 view=readView();
 onAuthStateChanged(auth,async u=>{
   me=u;claims={};isOwner=false;
-  if(u){try{claims=(await u.getIdTokenResult()).claims||{};}catch(_){}isOwner=claims.dc===OWNER_DISCORD_ID||(!!u.email&&u.email.toLowerCase()===OWNER_EMAIL.toLowerCase());}
+  if(stageView)$("#app").replaceChildren();
+  if(u){
+    let token={};
+    try{token=(await u.getIdTokenResult()).claims||{};}catch(_){}
+    if(me!==u||auth.currentUser!==u)return;
+    claims=token;
+    isOwner=claims.dc===OWNER_DISCORD_ID||(!!u.email&&u.email.toLowerCase()===OWNER_EMAIL.toLowerCase());}
+  if(stageView)return openStage(u);
   if(u&&enclave()&&!started){started=true;start();}
   render();
 });

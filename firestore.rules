@@ -607,6 +607,20 @@ service cloud.firestore {
       return d.by == request.auth.uid && d.status in ['draft', 'pending'];
     }
     function newsDoc(id) { return /databases/$(database)/documents/news/$(id); }
+    // 單篇活動獨立存放。禁止集合查詢，未發布與試玩版都只供總團長本人使用。
+    match /newsStage/qiwlTM2RXvZeTHO1fYvP {
+      allow get: if isOwner() || (signedIn()
+        && isDiscordUser('dc_867669258992222208')
+        && resource.data.live == true
+        && get(newsDoc('qiwlTM2RXvZeTHO1fYvP')).data.status == 'published');
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['live','html'])
+        && request.resource.data.live is bool
+        && request.resource.data.html is string
+        && request.resource.data.html.size() > 0
+        && request.resource.data.html.size() <= 500000;
+      allow delete: if isOwner();
+    }
     match /news/{id} {
       allow read: if isOwner() || (enclaveMember() && (resource.data.rank > 0 || resource.data.by == request.auth.uid));
       allow create: if validNews(request.resource.data)
