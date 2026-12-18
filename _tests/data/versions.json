@@ -88,8 +88,8 @@
   "sha": "185583d335fa8f6f"
  },
  "arena-nael.js": {
-  "v": 13,
-  "sha": "0325ce2d088381b5"
+  "v": 14,
+  "sha": "25c45c9551cc06bb"
  },
  "nael-icons.js": {
   "v": 1,
@@ -108,28 +108,28 @@
   "sha": "84b0f22da9f654fa"
  },
  "arena-drill.js": {
-  "v": 7,
-  "sha": "130b756626b1e314"
+  "v": 8,
+  "sha": "1986b56ad71d16d8"
  },
  "guide-drill-editor.js": {
   "v": 1,
   "sha": "bee527798ad9b952"
  },
  "drill-calibrate-ui.js": {
-  "v": 6,
-  "sha": "3cc8c38fdc4583fe"
+  "v": 7,
+  "sha": "bd1fd8df8f2954b2"
  },
  "drill-calibrate.js": {
-  "v": 5,
-  "sha": "db28d6491ee5b216"
+  "v": 6,
+  "sha": "0c3a04060fec9cf2"
  },
  "drill-calibrate.css": {
   "v": 3,
   "sha": "d762d595c7200578"
  },
  "drill-overlays.js": {
-  "v": 3,
-  "sha": "5fe000fa4017e567"
+  "v": 4,
+  "sha": "17c53229ccb47962"
  },
  "nael-compat.js": {
   "v": 2,

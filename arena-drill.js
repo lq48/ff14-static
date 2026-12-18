@@ -543,6 +543,34 @@ function motion(data, values, ids, anchors) {
   return {moves,frames,bossAt};
 }
 
+// 已發布的攻略也要能在舊播放器讀取。用具名影格串接相同的箭頭，
+// 舊版照原座標播放，新版依抽選結果跟著隊員走。只合併相接的區間。
+function bindHeadmarks(active, ids, frames) {
+  const tracks = new Map(), result = [];
+  for (const e of active) {
+    const frame = e.time?.frame;
+    if (e.type !== "arrow" || !frame?.startsWith("頭標#")) {
+      result.push(e);
+      continue;
+    }
+    const who = frame.split("#").slice(1).find(id => own(ids,id));
+    if (!who) {
+      result.push(e);
+      continue;
+    }
+    const time = frames.get(frame).time + (e.time.offset ?? 0);
+    const last = tracks.get(frame);
+    if (last && last.color === e.color && Math.abs(last.until-time) < 1e-8) {
+      last.until = time + e.duration;
+    } else {
+      const mark = {name:"headmark", role:ids[who], time, until:time+e.duration, color:e.color};
+      tracks.set(frame,mark);
+      result.push(mark);
+    }
+  }
+  return result;
+}
+
 export function resolveDrill(data, {ids, stack, options}) {
   const values = optionValues(data,options);
   const anchors = anchorsOf(data);
@@ -550,10 +578,14 @@ export function resolveDrill(data, {ids, stack, options}) {
   // at.frame 只決定座標，time.frame 才連動開始時間。動態連線只解析到隊員，繪製時再取位置。
   const endpoint = (v,pose) => !record(v) ? point(anchors,v,"判定",pose?.position) :
     own(v,"frame") ? frames.get(v.frame)?.players[ids[v.who]] : ids[v.who];
-  const active = data.effects.filter(e=>enabled(e,values) && (!own(e,"stack") || e.stack===stack));
+  const active = bindHeadmarks(data.effects.filter(e=>enabled(e,values) && (!own(e,"stack") || e.stack===stack)), ids, frames);
   function layersAt(current) {
     const effects = [], overlays = [];
     for (const e of active) {
+      if (e.name === "headmark") {
+        overlays.push(e);
+        continue;
+      }
       const time = record(e.time) ? frames.get(e.time.frame).time + (e.time.offset ?? 0) : e.time;
       const pose = current ?? bossAt?.(time);
       const type = e.type;

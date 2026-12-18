@@ -4,8 +4,8 @@ import {waymarkSVG} from "./arena-marks.js?v=1";
 import {drillFloor} from "./drill-floors.js?v=1";
 import {clockFrame} from "./arena-core.js?v=1";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=7";
-import {paintOverlays} from "./drill-overlays.js?v=3";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=8";
+import {paintOverlays} from "./drill-overlays.js?v=4";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=2";
 
 const src=id=>statusArt[id];
