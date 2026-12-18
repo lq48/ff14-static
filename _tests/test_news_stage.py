@@ -36,6 +36,13 @@ async def test():
             if role=="owner":
                 await p.click('[data-act="mgr"]')
             ok(await p.locator("#gift-load").count()==int(role=="owner"),label+" 設定限站主")
+            ok(await p.locator('[data-act="stageSettings"]').count()==int(role=="owner"),label+" 影片設定按鈕限站主")
+            if role=="owner":
+                await p.click('[data-act="stageSettings"]')
+                await p.wait_for_selector('#stageSettings [data-install]',timeout=5000)
+                ok(not await p.locator('#mediaURL').is_visible(),label+" 無有效版本不允許設定影片")
+                ok(await p.evaluate("__writes.every(w=>!w.path.startsWith('newsStage/'))"),label+" 查詢設定不改寫資料")
+                await p.click('#stageSettings [data-close]')
             await p.goto(f"http://localhost:8765/news.html?mock={who}&stage={POST}")
             await p.wait_for_function("window.__reads && document.querySelector('#app').textContent.includes('主持台')")
             await p.wait_for_function("!document.querySelector('#app').textContent.includes('正在開啟')")
