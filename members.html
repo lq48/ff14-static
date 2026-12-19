@@ -162,7 +162,7 @@ textarea.f{min-height:110px;resize:vertical;line-height:1.6}
 .mb-cnt{font-size:13px;color:var(--muted)}
 .mb-seed{margin-top:10px;padding:12px;border-radius:12px;background:var(--mb-bg);color:var(--ink)}
 </style>
-<link rel="stylesheet" href="cozy.css?v=26">
+<link rel="stylesheet" href="cozy.css?v=27">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -174,7 +174,7 @@ textarea.f{min-height:110px;resize:vertical;line-height:1.6}
    - 還沒核可的人登入時，nav.js 會替他建立 enclaveReq/{uid}（申請），這裡列出來給總團長核可或拒絕
    - 「核可所有現有成員」：把已經建立過靈魂水晶（users，非代建）的人一次加入名單，只在啟用核可制時用一次 */
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
-import { mountNav } from "./nav.js?v=13";
+import { mountNav } from "./nav.js?v=14";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, writeBatch, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
