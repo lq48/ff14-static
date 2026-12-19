@@ -1,10 +1,10 @@
 // 連續演練播放器。機制時鐘以戰鬥秒數為準，走位與命中由共用的播放時鐘 clockFrame 驅動。
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {waymarkSVG} from "./arena-marks.js?v=1";
-import {drillFloor} from "./drill-floors.js?v=1";
+import {drillFloor} from "./drill-floors.js?v=2";
 import {clockFrame} from "./arena-core.js?v=2";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=8";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=9";
 import {paintOverlays} from "./drill-overlays.js?v=5";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=2";
 
@@ -569,7 +569,14 @@ export function mountNael(root,options={},session=defaultScene){
    s=drawTargets(s.rolls.length>0,scenarioMenu.value,s.rolls);
    t=meta.modeStart??start;pause();prepare()
  };
+ // 角色固定、點名由情境選單決定時，改抽選單值，保留職責對應。
+ const menuDraw=drill.options?.length && drill.draws.length===1 &&
+   drill.draws[0].rosterOrder && drill.draws[0].ids.length===roles.length;
  $(".na-shuffle").onclick=()=>{
+   if(menuDraw) for(const menu of all("[data-option]")){
+     menu.selectedIndex=Math.floor(Math.random()*menu.options.length);
+     values[drill.options[menu.dataset.option].id]=menu.value;
+   }
    const mode=scenarioMenu?.value??"random";
    t=mode==="random"?start:meta.modeStart??start;
    pause();s=drawTargets(true,mode);prepare()

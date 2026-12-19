@@ -406,7 +406,14 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=15" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=16" + retry);
+// 只接受下方列出的固定路徑，文章匯入的自訂資料仍可覆寫範本。
+function p1Template(id, name) {
+  return [id, {name, load:lazyAction("演練", async retry => {
+    const {loadDrill,openNael,mountNael} = await naelModule(retry);
+    return {load:source => loadDrill({url:"./data/drills/"+id+".json?v=1", ...source}), open:openNael, mount:mountNael};
+  })}];
+}
 const drills = new Map([
   ["ucob-p2-nael1", {
     name: "絕巴哈 P2 奈爾｜台詞一至二火",
@@ -415,7 +422,10 @@ const drills = new Map([
       return {load:loadDrill, open:openNael, mount:mountNael};
     })
   }],
-  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=3", ...source}), open:openNael, mount:mountNael}; })}]
+  ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=3", ...source}), open:openNael, mount:mountNael}; })}],
+  p1Template("ucob-p1-fire","雙塔尼亞｜旋風與五人分攤"),
+  p1Template("ucob-p1-orb","雙塔尼亞｜誘導與單黑球"),
+  p1Template("ucob-p1-pair","雙塔尼亞｜雙黑球與隨機五連火")
 ]);
 const scenarios = new Map([["random","隨機組合"], ["both","二火兼雷"], ["separate","一般雙雷"]]);
 /* 播放模式：未指定時內嵌預設逐步，全螢幕沿用讀者設定；step＝每個機制提醒時暫停 */
@@ -444,9 +454,9 @@ function drillTime(value) {
   return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
 }
 const invalidDrill = "演練資料有誤，請聯絡攻略作者";
-const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=8" + retry));
+const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=9" + retry));
 const loadCalibration = lazyAction("校對工具", async retry => {
-  const tools = await import("./drill-calibrate-ui.js?v=7" + retry);
+  const tools = await import("./drill-calibrate-ui.js?v=8" + retry);
   await tools.loadStyle(retry);
   return tools;
 });
