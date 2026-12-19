@@ -1,14 +1,14 @@
 /* =====================================================================
    全站共用導覽：桌面版頂部列＋手機版底部導覽＋使用者選單
    用法（每頁一行）：
-     import { mountNav } from "./nav.js?v=14";
+     import { mountNav } from "./nav.js?v=15";
      mountNav({ page:"events", auth });          // auth 可省略（例如莫古試算）
    大廳另外用 setNavUser() 帶入暱稱，用 setNavActive() 切換目前所在位置，
    用 setNavCache() 存下「我的固定團」與置頂工具（只存在這台裝置的 localStorage），其他頁的下拉選單就能直接用。
    這個模組負責顯示與登出；另外檢查「飛地成員核可」：用 Discord 登入、但不在 enclaveMembers 名單的人，
    會看到「等待總團長核可」畫面，並自動送出申請（enclaveReq/{uid}）。真正的權限由 firestore.rules 把關，這裡只是畫面。
    ===================================================================== */
-import { mountMusic } from "./bgm.js?v=1";
+import { mountMusic } from "./bgm.js?v=2";
 import { icon } from "./icons.js?v=8";
 import { OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 const FB_AUTH="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"; // 只有傳入 auth 的頁面才會載入
