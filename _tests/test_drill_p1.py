@@ -27,6 +27,11 @@ for(const name of ["fire","orb","pair"]){
     const group=(t,point)=>roles.filter(k=>same(at(t)[k],point));
     const pins=model.overlays.filter(e=>e.name==="headmark");
     assert.ok(model.moves.every(([,ps])=>roles.every(k=>Math.hypot(...ps[k])<300)));
+    // 非點名者的圖示也要完全離開爆散圈，不能只檢查是否同站圈心。
+    for(const e of model.overlays.filter(x=>x.type==="circle" && x.size===103)){
+      const ps=Object.values(at(Math.round(e.time+e.duration)));
+      for(const p of ps)assert.ok(same(e.at,p)||Math.hypot(p[0]-e.at[0],p[1]-e.at[1])>e.size+19);
+    }
     if(name==="fire"){
       for(const [t,key] of [[15,"first"],[35,"second"]]){
         const h=options[key]==="h2";
