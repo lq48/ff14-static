@@ -2,6 +2,9 @@
 from lib import *
 
 INIT = """
+// 固定 UTC 13:59，避免測試執行中剛好跨到台灣晚上十點。
+window.testMusicTime = Date.parse('2026-12-19T13:59:00Z');
+Date.now = () => window.testMusicTime;
 const NativeAudio = window.Audio;
 window.tracks = [];
 window.Audio = function(...args) {
@@ -17,13 +20,14 @@ async def main():
         ctx, p, errors, _ = await open_page(b, 'index.html?mock=member', init=INIT)
         # 本機 http.server 不支援 Range，模擬靜態主機的分段讀取以測試跳轉。
         async def music(route):
-            with open(os.path.join(REPO, 'audio', 'mata-ashita.mp3'), 'rb') as f:
+            filename = os.path.basename(route.request.url)
+            with open(os.path.join(REPO, 'audio', filename), 'rb') as f:
                 data = f.read()
             start = int(route.request.headers.get('range', 'bytes=0-').split('=')[1].split('-')[0])
             await route.fulfill(status=206, content_type='audio/mpeg', body=data[start:],
                                 headers={'Accept-Ranges': 'bytes',
                                          'Content-Range': f'bytes {start}-{len(data)-1}/{len(data)}'})
-        await p.route('**/audio/mata-ashita.mp3', music)
+        await p.route('**/audio/*.mp3', music)
         p.set_default_timeout(8000)
         btn = p.locator('.sb-music')
         ok(await btn.get_attribute('aria-pressed') == 'false' and await p.evaluate(
@@ -66,6 +70,38 @@ async def main():
         }""")
         await p.wait_for_function("document.querySelector('.sb-music').getAttribute('aria-pressed')==='false'")
         ok(await p.evaluate('tracks[0].paused'), '點擊攻略影片播放鍵時暫停配樂')
+        async def set_time(utc):
+            await p.evaluate('t => window.testMusicTime = Date.parse(t)', utc)
+
+        async def finish_and_check(filename):
+            await p.evaluate('tracks[0].currentTime = tracks[0].duration - 0.5')
+            await p.wait_for_function("""name => tracks[0].src.endsWith(name)
+                && tracks[0].currentTime > 0 && tracks[0].currentTime < 6
+                && !tracks[0].paused && tracks[0].loop""", arg=filename)
+            return await p.evaluate('tracks.length === 1')
+
+        day, night = 'mata-ashita.mp3', 'yuki-no-furu-yoru-ni.mp3'
+        ok(await p.evaluate('tracks[0].src.endsWith("mata-ashita.mp3")'), '台灣 21:59 播放交響版')
+        await btn.click()
+        await set_time('2026-12-19T14:00:00Z')
+        await p.wait_for_function('!tracks[0].loop')
+        ok(await p.evaluate('!tracks[0].paused && tracks[0].currentTime >= 20'), '22:00 當下不中斷')
+        ok(await finish_and_check(night), '播完才換鋼琴版，沿用單一播放器')
+        ok('雪の降る夜に' in await btn.get_attribute('aria-label'), '夜間音樂鍵顯示鋼琴曲名')
+        await btn.click()
+        await set_time('2026-12-19T21:59:59Z')
+        await btn.click()
+        await p.wait_for_function('!tracks[0].paused && tracks[0].loop')
+        ok(await p.evaluate('tracks[0].src.endsWith("yuki-no-furu-yoru-ni.mp3")'), '05:59 仍播鋼琴版')
+        await set_time('2026-12-19T22:00:00Z')
+        await p.wait_for_function('!tracks[0].loop')
+        ok(await finish_and_check(day), '06:00 播完後回到交響版')
+        await btn.click()
+        await set_time('2026-12-20T16:00:00Z')
+        ok(await p.evaluate('tracks[0].paused'), '暫停後跨時段不會自行播放')
+        await btn.click()
+        await p.wait_for_function('tracks[0].currentTime > 0 && !tracks[0].paused')
+        ok(await p.evaluate('tracks[0].src.endsWith("yuki-no-furu-yoru-ni.mp3")'), '午夜點播放立即選鋼琴版')
         ok(not errors, '過程沒有頁面錯誤 ' + str(errors))
         await ctx.close()
         await b.close()
