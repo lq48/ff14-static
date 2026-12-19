@@ -1,16 +1,17 @@
 // 只有資料指定的場地才替換預設底圖。每個播放器使用自己的 SVG 定義。
 export function drillFloor(name, prefix) {
+  if (name==="ucob-p1") return bahamutRim(prefix+"p1-", true);
   return name==="ucob-p2" ? bahamutRim(prefix+"p2-") : "";
 }
 
-function bahamutRim(id) {
+function bahamutRim(id, first=false) {
   const wing = `<path d="M4 0 Q19 -7 26 -27 L24 -19 Q44 -17 56 -5 Q40 -9 36 3 Q24 -6 18 8 L10 4Z"
     fill="url(#${id}wing)" stroke="#8997ac" stroke-width=".9"/>
     <path d="M5 1L24 -19 36 2 M24 -19L18 7 M24 -19L48 -10" fill="none" stroke="#b7c6d8" stroke-opacity=".66"/>
     <path d="M2 2L13 9 10 15 16 9 8 1Z" fill="#83879a"/>`;
   const dragons = [-46,8,78,139,223].map(angle =>
     `<use href="#${id}dragon" transform="rotate(${angle}) translate(0 -304)"/>`).join("");
-  return `<g data-floor="ucob-p2">
+  return `<g data-floor="ucob-p${first?1:2}">
     <defs>
       <radialGradient id="${id}basalt">
         <stop stop-color="#241f21"/><stop offset=".7" stop-color="#30282b"/>
@@ -18,8 +19,8 @@ function bahamutRim(id) {
       </radialGradient>
       <radialGradient id="${id}veil">
         <stop offset=".89" stop-color="#aea3ff" stop-opacity="0"/>
-        <stop offset=".906" stop-color="#e3eaff"/><stop offset=".919" stop-color="#909dff" stop-opacity=".8"/>
-        <stop offset=".96" stop-color="#626be2" stop-opacity=".34"/><stop offset="1" stop-color="#6157dc" stop-opacity="0"/>
+        <stop offset=".906" stop-color="#e3eaff"/><stop offset=".919" stop-color="${first?"#ff627b":"#909dff"}" stop-opacity=".8"/>
+        <stop offset=".96" stop-color="${first?"#cb3347":"#626be2"}" stop-opacity=".34"/><stop offset="1" stop-color="#6157dc" stop-opacity="0"/>
       </radialGradient>
       <filter id="${id}stone" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
         <feTurbulence type="fractalNoise" baseFrequency=".062 .084" numOctaves="4" seed="18"/>
@@ -39,6 +40,6 @@ function bahamutRim(id) {
     <circle r="300" fill="white" filter="url(#${id}stone)" opacity=".31" style="mix-blend-mode:overlay"/>
     <circle r="331" fill="url(#${id}veil)"/>
     <circle r="300" fill="none" stroke="#ecf6ff" stroke-width="2.6"/>
-    ${dragons}
+    ${first?"":dragons}
   </g>`;
 }

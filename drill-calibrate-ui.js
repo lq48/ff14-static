@@ -1,6 +1,6 @@
 // 只有進入校對才載入。使用播放器的場地、判定和小隊，不啟動播放時鐘。
-import {validateDrill, optionValues, enabled} from "./arena-drill.js?v=8";
-import {branchView, writeBranch, identityAt, moveAt, editBoss, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=6";
+import {validateDrill, optionValues, enabled} from "./arena-drill.js?v=9";
+import {branchView, writeBranch, identityAt, moveAt, editBoss, nudge, sourceAt, editLine, historyOf, change} from "./drill-calibrate.js?v=7";
 
 export function loadStyle(retry) {
   return new Promise((resolve, reject) => {
