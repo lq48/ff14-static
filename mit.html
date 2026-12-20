@@ -466,7 +466,10 @@ function aoeKind(sk){const tr=tierAt(sk,LV())||tiersOf(sk)[0]||{},fx=tr.fx||[];
   if(AOE_AUX.includes(String(sk.name||"").trim()))return{k:"aux",sh:false,ty:[]};
   const en=fx.filter(f=>f.k==="mit"&&f.w==="enemy"),pm=fx.filter(f=>f.k==="mit"&&f.w==="party"),ps=fx.some(f=>f.k==="shield"&&f.w==="party");
   let k=en.length?"enemy":pm.length?"mit":ps?"shield":(!fx.length&&AOE_GRP[sk.grp])||null;if(!k)return null;
-  const src=k==="enemy"?en:pm,ty=[];if(src.some(f=>f.t==="phys"||f.t==="magic"))[["phys","物"],["magic","魔"]].forEach(([t,n])=>{const f=src.find(x=>x.t===t||x.t==="all"||!x.t);if(f)ty.push(n+parseFloat(f.v||0));});
+  const src=k==="enemy"?en:pm,ty=[],pc=f=>{const n=parseFloat(f.v);return n>0?n+"%":"";};
+  if(k==="shield"){const f=fx.find(x=>x.k==="shield"&&x.w==="party"),v=f?String(f.v||"").trim():"",n=parseFloat(v);if(n>0)ty.push(/%$/.test(v)?n+"%":n>=1000?(Math.round(n/100)/10)+"k":String(n));}
+  else if(src.some(f=>f.t==="phys"||f.t==="magic"))[["phys","物"],["magic","魔"]].forEach(([t,n])=>{const f=src.find(x=>x.t===t||x.t==="all"||!x.t),v=f&&pc(f);if(v)ty.push(n+v);});
+  else if(src.length){const v=pc(src[0]);if(v)ty.push(v);}
   return{k,sh:k==="mit"&&ps,ty};}
 function aoeTitle(a){return a?"｜群減："+AOE_N[a.k]+(a.sh?"＋盾":"")+(a.ty.length?"（"+a.ty.join("／")+"）":"")+(a.k==="enemy"?"\n減少 BOSS 造成的傷害，會影響 LB 累積判斷":a.k==="aux"?"\n改變狀態或間接減傷，本身沒有數值，不計入血量檢查":""):"";}
 function aoeBadge(a,sm){return a?'<span class="ab ab-'+a.k+(sm?" sm":"")+'">'+AOE_N[a.k]+'</span>'+(a.sh?'<span class="ab ab-shield sm">盾</span>':''):"";}
