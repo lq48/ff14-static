@@ -136,6 +136,17 @@ td.cell.ak:has(.ico,.tx){box-shadow:inset 0 0 0 2px var(--ak)}
 .cell .tb.en{background:var(--warn);color:#FFFFFF;min-width:12px;text-align:center}
 .early select.f,.early input.tgi{width:auto;min-height:30px;padding:2px 6px}
 .early input.tgi{width:130px}
+.cell .eb.lt{background:var(--warn)}
+#gw td.cell[data-a="cell"],#gw .lsk li[data-k]{-webkit-touch-callout:none}
+.cm{position:fixed;z-index:55;width:300px;max-width:calc(100vw - 16px);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:10px;display:grid;gap:10px;font-size:13px}
+.cm.sheet{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;border-radius:14px 14px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.cmh{display:flex;align-items:center;gap:8px}.cmh .ico,.cmh .tx{width:28px;height:28px}.cmn{flex:1;min-width:0;display:grid}.cmn small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cms{display:grid;gap:6px}.cml{font-weight:700;font-size:12px;color:var(--muted)}
+.cmt{display:flex;gap:6px;align-items:center}.cmt .btn{flex:1;min-height:34px;padding:4px 6px}.cmt input{width:64px;text-align:center;min-height:34px}
+.cmst{font-size:12.5px}.cmq,.cmg{display:flex;flex-wrap:wrap;gap:6px}.cmq .btn,.cmg .btn{min-height:30px;padding:2px 10px;font-size:12.5px;display:inline-flex;align-items:center;gap:4px}
+.cm .btn.on,.cm .btn.on:hover{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.cmh2{margin:0;font-size:11px;color:var(--muted)}
+.cmf{display:flex;justify-content:space-between;gap:8px}.cm .btn.dl{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 50%,var(--line))}
 .cell .eb{position:absolute;right:0;bottom:0;font-size:9.5px;font-weight:900;line-height:12px;padding:0 2px;border-radius:3px;background:var(--ink);color:var(--bg);pointer-events:none}
 .cell.short .ico,.cell.short .tx{outline:2px dashed var(--warn);outline-offset:1px}
 .hit{display:grid;grid-template-columns:96px 1fr 52px 56px 34px;gap:6px;align-items:center;margin-bottom:6px}
@@ -523,6 +534,7 @@ function hitSpan(r){let m=0;(r.hits||[]).forEach(x=>{const o=+x.off||0;if(o>m)m=
 const TGT_DEF={"白牛清汁":"ally","輸血":"ally","均衡診斷":"ally","靈橡清汁":"ally","牽制":"enemy","昏亂":"enemy"};
 const tgtOf=sk=>sk.tgt==="none"?"":(sk.tgt||TGT_DEF[sk.name]||"");
 function target(s,id,k){return (((((slotDocs[s]||{}).tg)||{})[id])||{})[k]||"";}
+const eoTxt=eo=>eo>0?"提前 "+eo+" 秒":"延後 "+(-eo)+" 秒",eoBadge=eo=>eo>0?"-"+eo:"+"+(-eo);
 function early(s,id,k){const o=((((slotDocs[s]||{}).o)||{})[id])||{};return +o[k]||0;}
 function dispRows(base){const E0=est(base),vs=[],byT={};base.forEach((r,i)=>{const s0=secs(r.t0);if(r.kind==="head"||s0==null)return;
   if(byT[s0]){byT[s0].all.push(r);return;}const v={id:"v_"+r.id,virt:true,of:r,all:[r],t:r.t0,s:s0,mi:i};byT[s0]=v;vs.push(v);});vs.sort((a,b)=>a.s-b.s);
@@ -533,7 +545,7 @@ function cdState(L,E){const out={};dSlots().forEach(s=>{const j=compOf(s);jobSki
   L.forEach((r,i)=>{if(r.virt||!assign(s,r.id).includes(sk.id))return;const t=E[i].v,eo=early(s,r.id,sk.id);uses.push({id:r.id,r,t,eo,st:t!=null?t-eo:null});});
   let charges=ch,nextAt=null;const regen=t=>{while(charges<ch&&nextAt!=null&&nextAt<=t+1e-9){charges++;nextAt=charges<ch?nextAt+cd:null;}};
   uses.forEach(u=>{const k=u.id+"|"+s+"|"+sk.id;if(u.st!=null&&cd){regen(u.st);if(charges<=0){out[k]={bad:nextAt-u.st,eo:u.eo};return;}}u.ok=1;const o={use:1,eo:u.eo};
-    if(u.st!=null&&dur){if(u.st+dur<u.t)o.short="judge";else if(u.st+dur<u.t+hitSpan(u.r))o.short="tail";}out[k]=o;if(u.st!=null&&cd){charges--;if(nextAt==null)nextAt=u.st+cd;}});
+    if(u.st!=null&&u.st>u.t+.01)o.short="late";else if(u.st!=null&&dur){if(u.st+dur<u.t)o.short="judge";else if(u.st+dur<u.t+hitSpan(u.r))o.short="tail";}out[k]=o;if(u.st!=null&&cd){charges--;if(nextAt==null)nextAt=u.st+cd;}});
   /* 某個時間點還剩幾格（給「CD 還在轉」的底色用） */
   const chargesAt=t=>{let c=ch,n=null;uses.filter(u=>u.ok&&u.st!=null&&u.st<=t).forEach(u=>{while(c<ch&&n!=null&&n<=u.st+1e-9){c++;n=c<ch?n+cd:null;}c--;if(n==null)n=u.st+cd;});while(c<ch&&n!=null&&n<=t+1e-9){c++;n=c<ch?n+cd:null;}return{c,n};};
   const ok=uses.filter(u=>u.ok&&u.st!=null);
@@ -672,8 +684,8 @@ function renderList(){
     h+='<article class="litem'+(r.tag==="死刑"?" tk":r.tag==="全體AOE"?" hl":"")+'"><div class="ltime">'+tt+(r.t0?'<small>'+esc(r.t0)+' 讀條</small>':'')+'</div><div class="lbody">'+
       '<div class="lmech"><b>'+esc(r.mech||"（未命名機制）")+'</b>'+(r.tag?'<span class="pill t-'+esc(r.tag)+'">'+esc(r.tag)+'</span>':'')+(r.ctag?'<span class="pill c">'+esc(r.ctag)+'</span>':'')+(aoe&&untyped(r)?'<span class="pill nt" title="有傷害沒標物理／魔法，只會算「全部傷害」類的減傷">未標傷害類型</span>':'')+
         ((r.hits||[]).length?'<span class="ldmg">'+r.hits.map(x=>dIco(x.dtype)+esc(x.dmg||(DTYPE[x.dtype]?DTYPE[x.dtype].n:""))+(+x.n>1?"×"+(+x.n):"")).join(" → ")+'</span>':'')+'</div>'+(H[r.id]?hpBar(H[r.id],true):'')+
-      (sk.length?'<ul class="lsk">'+sk.map(o=>{const a=aoe?aoeKind(o.k):null;return '<li class="'+(aoe?(a?"ak ak-"+a.k:"adim"):"")+'" data-r="'+esc(r.id)+'" data-s="'+esc(o.x)+'" data-k="'+esc(o.k.id)+'"'+(a?' title="'+esc(aoeTitle(a).slice(1))+'"':'')+'>'+skIco(o.j,o.k)+'<span><b>'+esc(o.k.name)+'</b>'+(a?aoeBadge(a,1)+(a.ty.length?'<small class="aty2">'+a.ty.map(esc).join("／")+'</small>':''):'')+(V.length>1?'<small class="lslot">'+o.x+'</small>':'')+(o.tg?'<small>→ '+esc(o.tg)+'</small>':'')+(o.eo?'<small class="warn2">提前 '+o.eo+' 秒放</small>':'')+
-        (o.bad?'<small class="bad2">'+(o.shared?'和'+esc(o.shared)+'共用 CD，':'')+'CD 還差 '+Math.ceil(o.bad)+' 秒</small>':o.nocard?'<small class="warn2">沒有'+esc(o.nocard)+'的卡可用</small>':o.short==="judge"?'<small class="bad2">效果在判定前就結束</small>':o.short==="tail"?'<small class="warn2">效果撐不到最後一下</small>':'')+'</span></li>';}).join("")+'</ul>':'')+
+      (sk.length?'<ul class="lsk">'+sk.map(o=>{const a=aoe?aoeKind(o.k):null;return '<li class="'+(aoe?(a?"ak ak-"+a.k:"adim"):"")+'" data-r="'+esc(r.id)+'" data-s="'+esc(o.x)+'" data-k="'+esc(o.k.id)+'"'+(a?' title="'+esc(aoeTitle(a).slice(1))+'"':'')+'>'+skIco(o.j,o.k)+'<span><b>'+esc(o.k.name)+'</b>'+(a?aoeBadge(a,1)+(a.ty.length?'<small class="aty2">'+a.ty.map(esc).join("／")+'</small>':''):'')+(V.length>1?'<small class="lslot">'+o.x+'</small>':'')+(o.tg?'<small>→ '+esc(o.tg)+'</small>':'')+(o.eo?'<small class="warn2">'+eoTxt(o.eo)+'放</small>':'')+
+        (o.bad?'<small class="bad2">'+(o.shared?'和'+esc(o.shared)+'共用 CD，':'')+'CD 還差 '+Math.ceil(o.bad)+' 秒</small>':o.nocard?'<small class="warn2">沒有'+esc(o.nocard)+'的卡可用</small>':o.short==="late"?'<small class="bad2">放太晚，判定時效果還沒開</small>':o.short==="judge"?'<small class="bad2">效果在判定前就結束</small>':o.short==="tail"?'<small class="warn2">效果撐不到最後一下</small>':'')+'</span></li>';}).join("")+'</ul>':'')+
       (lb?'<p class="lflag"><img src="'+LB_ICON+'" alt="">'+esc(p.lb)+' 放 LB</p>':'')+
       ((p.burst||p.pot)?'<p class="lteam">'+(p.burst?'全隊 '+esc(p.burst)+' 爆發':'')+(p.burst&&p.pot?'・':'')+(p.pot?'吃爆發藥':'')+'</p>':(tb.act&&tb.v==="120"?'<p class="lteam">120 爆發中</p>':''))+
       rnHTML(p,lvs)+glLinks(p,"glks sm")+xpThumbBtn(p,r.id,lvs)+
@@ -718,12 +730,12 @@ function renderGrid(){
       l.forEach((sk,k)=>{const c=C[r.id+"|"+s+"|"+sk.id]||{},role=(JOB[j]||{}).r||"dps";
         const a=aoe?aoeKind(sk):null,cls="cell"+(k===0?" first":"")+(aoe?(a?" ak ak-"+a.k:" adim"):"")+(ed?" ed":"")+(c.bad?" bad":c.act?" act-"+role:c.cd?" cd":"")+(c.short||c.nocard?" short":"");
         const tg=(c.use||c.bad)?target(s,r.id,sk.id):"",tt=tgtOf(sk);
-        const lab=s+" "+sk.name+(tg?" → "+tg:"")+(c.eo?"（提前 "+c.eo+" 秒開）":"")+(c.short==="judge"?"（開太早，判定時效果已結束）":c.short==="tail"?"（效果沒蓋到最後一段傷害）":"")+(c.nocard?"（沒有"+c.nocard+"的卡可用）":"")+(c.bad?"（"+(c.shared?"和"+c.shared+"共用 CD，":"")+"CD 還差 "+Math.ceil(c.bad)+" 秒）":c.use?"（使用）":c.act?"（效果中，剩約 "+Math.round(c.left)+" 秒）":c.cd?"（CD 中，還要約 "+Math.round(c.left)+" 秒）":"");
-        h+='<td class="'+cls+'" '+(ed?'data-a="cell" ':'')+'data-r="'+esc(r.id)+'" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'">'+(c.use||c.bad?skIco(j,sk)+(tg?(tt==="ally"?'<span class="tb">'+esc(tg)+'</span>':'<span class="tb en">!</span>'):'')+(c.eo?'<span class="eb">-'+c.eo+'</span>':''):"")+'</td>';});});
+        const lab=s+" "+sk.name+(tg?" → "+tg:"")+(c.eo?"（"+eoTxt(c.eo)+"開）":"")+(c.short==="late"?"（放太晚，判定時效果還沒開）":c.short==="judge"?"（開太早，判定時效果已結束）":c.short==="tail"?"（效果沒蓋到最後一段傷害）":"")+(c.nocard?"（沒有"+c.nocard+"的卡可用）":"")+(c.bad?"（"+(c.shared?"和"+c.shared+"共用 CD，":"")+"CD 還差 "+Math.ceil(c.bad)+" 秒）":c.use?"（使用）":c.act?"（效果中，剩約 "+Math.round(c.left)+" 秒）":c.cd?"（CD 中，還要約 "+Math.round(c.left)+" 秒）":"");
+        h+='<td class="'+cls+'" '+(ed?'data-a="cell" ':'')+'data-r="'+esc(r.id)+'" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'">'+(c.use||c.bad?skIco(j,sk)+(tg?(tt==="ally"?'<span class="tb">'+esc(tg)+'</span>':'<span class="tb en">!</span>'):'')+(c.eo?'<span class="eb'+(c.eo<0?" lt":"")+'">'+eoBadge(c.eo)+'</span>':''):"")+'</td>';});});
     h+='</tr>';});
   h+='</tbody></table>';
   if(canMech())h+='<div class="addrow"><button data-a="addrow">＋ 新增機制</button><button data-a="addhead">＋ 新增段落</button></div>';
-  h+='<div class="foot">'+(rs.length?"":"這個階段還沒有機制。")+(hpOn?'<b>血量檢查</b>（坦克 '+fmtN(HC.hp.tank)+'・遠敏 '+fmtN(HC.hp.ranged)+'・法系 '+fmtN(HC.hp.caster)+'；坦克自帶減傷 '+HC.tankMit+'%（原始傷害是否已含這 20% 待 logs 驗證）；在「副本設定」改）'+(tid?'':'<b class="warn2">從固團頁面進入，才會扣掉本團排的減傷。</b>')+'<br>物理看法系、魔法看遠敏、死刑和雙坦分攤看坦克；'+HC.chain+' 秒內接連的傷害會疊加（中間不算補血）。減傷用技能庫的「效果」計算，多個減傷相乘，護盾會被前面的傷害吃掉；有填條件的效果不算。'+(hpSkipped?'<br><b class="warn2">有 '+hpSkipped+' 次單體技能沒選對象，沒有算進減傷。點機制在「減傷分工」選給誰。</b>':'')+'<br>':'')+'點格子放技能。淡色底是效果持續中，斜線是 CD 還在轉，橘底是 CD 沒好就排上去。表頭粗體是持續秒數，下面是 CD。沒填時間的機制會用前後時間推估（斜體「~」）。點機制名稱可以看解法、站位圖、連結和整列分工。'+(tid?"":"<br>從固團頁面進入才能排自己團的軸。")+'</div>';
+  h+='<div class="foot">'+(rs.length?"":"這個階段還沒有機制。")+(hpOn?'<b>血量檢查</b>（坦克 '+fmtN(HC.hp.tank)+'・遠敏 '+fmtN(HC.hp.ranged)+'・法系 '+fmtN(HC.hp.caster)+'；坦克自帶減傷 '+HC.tankMit+'%（原始傷害是否已含這 20% 待 logs 驗證）；在「副本設定」改）'+(tid?'':'<b class="warn2">從固團頁面進入，才會扣掉本團排的減傷。</b>')+'<br>物理看法系、魔法看遠敏、死刑和雙坦分攤看坦克；'+HC.chain+' 秒內接連的傷害會疊加（中間不算補血）。減傷用技能庫的「效果」計算，多個減傷相乘，護盾會被前面的傷害吃掉；有填條件的效果不算。'+(hpSkipped?'<br><b class="warn2">有 '+hpSkipped+' 次單體技能沒選對象，沒有算進減傷。點機制在「減傷分工」選給誰。</b>':'')+'<br>':'')+'點格子放技能，右鍵（手機長按）可以微調施放時間、指定對象。淡色底是效果持續中，斜線是 CD 還在轉，橘底是 CD 沒好就排上去。表頭粗體是持續秒數，下面是 CD。沒填時間的機制會用前後時間推估（斜體「~」）。點機制名稱可以看解法、站位圖、連結和整列分工。'+(tid?"":"<br>從固團頁面進入才能排自己團的軸。")+'</div>';
   const wy=window.scrollY;gw.innerHTML=h;gw.scrollLeft=sx;gw.scrollTop=sy;if(wy)window.scrollTo(0,wy);
 }
 const gridSoon=()=>{clearTimeout(gridT);gridT=setTimeout(renderGrid,250);};
@@ -780,7 +792,7 @@ function renderDrawer(){
         else if(tt==="enemy")th=ed?' 目標 <input class="f tgi" data-tg="'+esc(sk.id)+'" data-s="'+esc(s)+'" maxlength="20" value="'+esc(tg)+'" placeholder="例：章魚（可不填）" aria-label="'+esc(sk.name)+' 施放目標">':(tg?'：目標 '+esc(tg):'');
         if(th)h+='<div class="early">'+esc(sk.name)+th+'</div>';
         if(!ed&&!eo)return;
-        h+='<div class="early">'+esc(sk.name)+(ed?' 提前 <input class="f" data-e="'+esc(sk.id)+'" data-s="'+esc(s)+'" value="'+(eo||"")+'" placeholder="0" inputmode="numeric" aria-label="'+esc(sk.name)+' 提前幾秒"> 秒'+(lead?'<button class="btn" data-a="eset" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" data-v="'+esc(lead)+'">讀條開始</button><button class="btn" data-a="eset" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" data-v="'+Math.round(lead/2)+'">讀條一半</button>':'')+(eo?'<button class="btn" data-a="eset" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" data-v="0">清除</button>':''):'：提前 '+eo+' 秒開')+'</div>';});});
+        h+='<div class="early">'+esc(sk.name)+(ed?' 提前 <input class="f" data-e="'+esc(sk.id)+'" data-s="'+esc(s)+'" value="'+(eo||"")+'" placeholder="0" inputmode="text" title="負數＝延後" aria-label="'+esc(sk.name)+' 提前幾秒（負數為延後）"> 秒'+(lead?'<button class="btn" data-a="eset" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" data-v="'+esc(lead)+'">讀條開始</button><button class="btn" data-a="eset" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" data-v="'+Math.round(lead/2)+'">讀條一半</button>':'')+(eo?'<button class="btn" data-a="eset" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" data-v="0">清除</button>':''):'：'+eoTxt(eo)+'開')+'</div>';});});
     h+='</div></div>';
     iS=h.length;
     /* 攻略分頁分成「看」和「編輯」：平常大家看到同一個畫面；能編輯的人按「編輯」才出現欄位（沒有任何內容時直接進編輯） */
@@ -847,10 +859,49 @@ const planRef=()=>doc(db,"statics",tid,"mit",did);
 function setP(rowId,patch){if(!canAll())return;plan.rows=plan.rows||{};const cur0=plan.rows[rowId]||{};plan.rows[rowId]={...cur0,...patch};Object.keys(plan.rows[rowId]).forEach(k=>{if(plan.rows[rowId][k]===""||plan.rows[rowId][k]==null)delete plan.rows[rowId][k];});savePlanSoon();}
 function savePlanSoon(){planDirty=true;clearTimeout(planT);planT=setTimeout(savePlan,600);}
 async function savePlan(){clearTimeout(planT);try{await setDoc(planRef(),{comp:plan.comp||{},rows:plan.rows||{},updatedAt:Date.now(),by:me.uid});planDirty=false;}catch(e){console.error(e);toast("儲存失敗："+(e.code==="permission-denied"?"沒有權限":e.code||e.message));}}
-async function setEarly(s,rowId,k,v){if(!canSlot(s))return;v=Math.max(0,Math.min(120,v|0));const sd=slotDocs[s]=slotDocs[s]||{a:{}};sd.o=sd.o||{};sd.o[rowId]=sd.o[rowId]||{};if(v)sd.o[rowId][k]=v;else delete sd.o[rowId][k];
+async function setEarly(s,rowId,k,v){if(!canSlot(s))return;v=Math.max(EO_MIN,Math.min(EO_MAX,v|0));const sd=slotDocs[s]=slotDocs[s]||{a:{}};sd.o=sd.o||{};sd.o[rowId]=sd.o[rowId]||{};if(v)sd.o[rowId][k]=v;else delete sd.o[rowId][k];
   renderGrid();renderDrawer();try{await setDoc(doc(db,"statics",tid,"mit",did,"slots",s),{o:{[rowId]:{[k]:v?v:deleteField()}},updatedAt:Date.now(),by:me.uid},{merge:true});}catch(e){console.error(e);toast("儲存失敗："+(e.code||e.message));}}
 async function setTarget(s,rowId,k,v){if(!canSlot(s))return;const sd=slotDocs[s]=slotDocs[s]||{a:{}};sd.tg=sd.tg||{};sd.tg[rowId]=sd.tg[rowId]||{};if(v)sd.tg[rowId][k]=v;else delete sd.tg[rowId][k];
   renderGrid();renderDrawer();try{await setDoc(doc(db,"statics",tid,"mit",did,"slots",s),{tg:{[rowId]:{[k]:v?v:deleteField()}},updatedAt:Date.now(),by:me.uid},{merge:true});}catch(e){console.error(e);toast("儲存失敗："+(e.code||e.message));}}
+/* ===== 右鍵（手機長按）技能格：微調施放時間、指定對象、移除 ===== */
+const EO_MIN=-30,EO_MAX=120;
+let cm=null,cmAt=0;
+function cmClose(){cm=null;const el=document.getElementById("cm");if(el)el.remove();}
+function cmOpen(s,r,k,x,y){if(!canSlot(s))return;if(!assign(s,r).includes(k))toggleSkill(s,r,k);cm={s,r,k,x,y};cmAt=Date.now();renderCm();const i=document.querySelector("#cm #cmEo");if(i&&matchMedia("(pointer:fine)").matches)i.focus({preventScroll:true});}
+function renderCm(){if(!cm)return;const{s,r:rid,k}=cm,j=compOf(s),sk=skillOf(j,k),rs=dispRows(rows()),i=rs.findIndex(x=>x.id===rid&&!x.virt),r=rs[i];
+  if(!sk||!r||!assign(s,rid).includes(k)){cmClose();return;}
+  const E=est(rs),t=E[i].v,eo=early(s,rid,k),tt=tgtOf(sk),tg=target(s,rid,k),tj=secs(r.t),t0=secs(r.t0),lead=(tj!=null&&t0!=null&&tj>t0)?Math.round(tj-t0):null;
+  const q=(v,n,on)=>'<button type="button" class="btn'+(on?" on":"")+'" data-c="eo" data-v="'+v+'">'+n+'</button>';
+  let h='<div class="cmh">'+skIco(j,sk)+'<div class="cmn"><b>'+esc(sk.name)+'</b><small>'+esc(s)+'・'+esc(r.mech||"（未命名機制）")+'</small></div><button type="button" class="ib" data-c="close" aria-label="關閉">'+IC.x+'</button></div>';
+  h+='<div class="cms"><div class="cml">施放時間</div><div class="cmt"><button type="button" class="btn" data-c="eo" data-v="'+(eo+1)+'"'+(eo>=EO_MAX?" disabled":"")+'>◀ 早 1 秒</button><input class="f" id="cmEo" value="'+eo+'" inputmode="text" aria-label="提前幾秒（負數為延後）"><button type="button" class="btn" data-c="eo" data-v="'+(eo-1)+'"'+(eo<=EO_MIN?" disabled":"")+'>晚 1 秒 ▶</button></div>';
+  h+='<div class="cmst">'+(t!=null?'<b>'+fmt(t-eo)+'</b> 放，':'')+(eo?eoTxt(eo):'準時（判定時）')+'</div>';
+  h+='<div class="cmq">'+q(0,"準時",!eo)+(lead?q(lead,"讀條開始",eo===lead)+q(Math.round(lead/2),"讀條一半",eo===Math.round(lead/2)):'')+'</div><p class="cmh2">正數＝提前、負數＝延後（'+EO_MIN+'～'+EO_MAX+' 秒）</p></div>';
+  if(tt==="ally")h+='<div class="cms"><div class="cml">施放對象</div><div class="cmg">'+dSlots().map(x=>{const xj=compOf(x);return '<button type="button" class="btn'+(tg===x?" on":"")+'" data-c="tg" data-v="'+esc(x)+'" aria-pressed="'+(tg===x)+'">'+esc(x)+(xj&&JOB[xj]?jobIcon(xj,14):'')+'</button>';}).join("")+'</div></div>';
+  else if(tt==="enemy")h+='<div class="cms"><div class="cml">施放目標</div><input class="f" id="cmTg" maxlength="20" value="'+esc(tg)+'" placeholder="例：章魚（可不填）" aria-label="施放目標"></div>';
+  h+='<div class="cmf"><button type="button" class="btn dl" data-c="del">移除這個技能</button><button type="button" class="btn" data-c="close">完成</button></div>';
+  let el=document.getElementById("cm");
+  if(!el){el=document.createElement("div");el.id="cm";el.className="cm";el.setAttribute("role","dialog");document.body.appendChild(el);
+    el.addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b||!cm)return;const c=b.dataset.c,{s,r,k}=cm;
+      if(c==="close")cmClose();else if(c==="eo"){setEarly(s,r,k,+b.dataset.v);renderCm();}
+      else if(c==="tg"){setTarget(s,r,k,target(s,r,k)===b.dataset.v?"":b.dataset.v);renderCm();}
+      else if(c==="del"){toggleSkill(s,r,k);cmClose();}});
+    el.addEventListener("change",e=>{if(!cm)return;const{s,r,k}=cm;if(e.target.id==="cmEo"){setEarly(s,r,k,parseInt(e.target.value,10)||0);renderCm();}else if(e.target.id==="cmTg")setTarget(s,r,k,e.target.value.trim().slice(0,20));});
+    el.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="cmEo")e.target.blur();});}
+  el.setAttribute("aria-label",sk.name+" 施放設定");el.innerHTML=h;
+  const W=innerWidth,H=innerHeight;
+  if(W<560){el.classList.add("sheet");el.style.left=el.style.top="";}
+  else{el.classList.remove("sheet");const w=el.offsetWidth,hh=el.offsetHeight;el.style.left=Math.max(8,Math.min(cm.x+4,W-w-8))+"px";el.style.top=Math.max(8,Math.min(cm.y+4,H-hh-8))+"px";}}
+function cmTarget(e){const c=e.target.closest&&e.target.closest('#gw td.cell[data-a="cell"],#gw .lsk li[data-k]');if(!c)return null;const d=c.dataset;return d.s&&d.r&&d.k&&canSlot(d.s)?d:null;}
+document.addEventListener("contextmenu",e=>{const d=cmTarget(e);if(!d)return;e.preventDefault();if(Date.now()-cmAt<800&&cm)return;cmOpen(d.s,d.r,d.k,e.clientX,e.clientY);});
+document.addEventListener("pointerdown",e=>{if(cm&&!e.target.closest("#cm")){const d=cmTarget(e);if(!(d&&e.button===2))cmClose();}},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cm){cmClose();e.stopPropagation();}},true);
+{let lp=null,eatLp=false;
+  document.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;const d=cmTarget(e);if(!d)return;const x=e.clientX,y=e.clientY;
+    lp={x,y,tm:setTimeout(()=>{lp=null;if(Date.now()-cmAt<800&&cm)return;eatLp=true;cmOpen(d.s,d.r,d.k,x,y);},550)};});
+  const stop=()=>{if(lp){clearTimeout(lp.tm);lp=null;}};
+  document.addEventListener("pointermove",e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>10)stop();});
+  document.addEventListener("pointerup",stop);document.addEventListener("pointercancel",stop);
+  document.addEventListener("click",e=>{if(eatLp){eatLp=false;e.stopPropagation();e.preventDefault();}},true);}
 async function toggleSkill(s,rowId,k){if(!canSlot(s))return;const sd=slotDocs[s]=slotDocs[s]||{a:{}};sd.a=sd.a||{};const l=(sd.a[rowId]||[]).slice(),i=l.indexOf(k);if(i>=0)l.splice(i,1);else l.push(k);sd.a[rowId]=l;
   renderGrid();if(sel===rowId)renderDrawer();
   const off=i>=0&&early(s,rowId,k),tof=i>=0&&target(s,rowId,k);if(off)delete sd.o[rowId][k];if(tof)delete sd.tg[rowId][k];
@@ -1174,7 +1225,7 @@ function textSheet(only,compact){const out=[];(duty.stages||[]).forEach(s=>{if(!
   out.push("【"+s.name+"】");let printedHead=null;
   rs.forEach(r=>{const p=prow(r.id),parts=[];
   if(only){const ix=s.rows.indexOf(r);let hd=null;for(let q=ix;q>=0;q--){if(s.rows[q].kind==="head"){hd=s.rows[q];break;}}if(hd&&hd!==r&&hd!==printedHead){out.push("■ "+(hd.mech||""));printedHead=hd;}if(r.kind==="head")printedHead=r;}
-  (only?[only]:dSlots()).forEach(sl=>{const j=compOf(sl),n=assign(sl,r.id).map(id=>{const k=skillOf(j,id);if(!k)return "";const eo=early(sl,r.id,id);const tg=target(sl,r.id,id);return k.name+(tg?"→"+tg:"")+(eo?"（提前 "+eo+" 秒）":"");}).filter(Boolean);if(n.length)parts.push(sl+" "+n.join("、"));});
+  (only?[only]:dSlots()).forEach(sl=>{const j=compOf(sl),n=assign(sl,r.id).map(id=>{const k=skillOf(j,id);if(!k)return "";const eo=early(sl,r.id,id);const tg=target(sl,r.id,id);return k.name+(tg?"→"+tg:"")+(eo?"（"+eoTxt(eo)+"）":"");}).filter(Boolean);if(n.length)parts.push(sl+" "+n.join("、"));});
   if(compact){const sk=only?parts.map(x=>x.slice(only.length+1)):parts;if(only&&p.lb===only)sk.push("LB");
     out.push((r.kind==="head"?"■ ":"  ")+(r.t?r.t+" ":"")+(r.mech||"")+(sk.length?"｜"+sk.join("｜"):""));return;}
   out.push((r.kind==="head"?"■ ":"  ")+(r.t?r.t+" ":"")+(r.t0?"（"+r.t0+" 讀條）":"")+(r.mech||"")+(r.tag||r.ctag?"（"+[r.tag,r.ctag].filter(Boolean).join("・")+"）":"")+((r.hits||[]).length?" "+r.hits.map(x=>(DTYPE[x.dtype]?"["+DTYPE[x.dtype].n+"]":"")+(x.dmg||"")+(+x.n>1?"×"+(+x.n):"")).join("→"):"")+(p.burst?"【"+p.burst+" 爆發】":"")+(p.pot?"【藥】":"")+(p.lb?"【LB："+p.lb+"】":"")+(parts.length?"｜"+(only?parts.map(x=>x.slice(only.length+1)):parts).join("｜"):""));
