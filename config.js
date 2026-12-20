@@ -19,7 +19,7 @@ export const WORKER_URL = "https://ff14-notify.lq0408.workers.dev";
 // FFLogs API 的 client ID（復盤紀錄的團滅分析用）。在 https://www.fflogs.com/api/clients/ 建立，
 // 勾「Public Client」、Redirect URL 填 https://lq48.github.io/ff14-static/review.html。
 // Public Client 沒有密鑰，client ID 本來就是公開的，可以放在這裡
-export const FFLOGS_CLIENT_ID = "";
+export const FFLOGS_CLIENT_ID = "01a294af-d167-732b-92f7-6a42f6e03cc3";
 
 // 常用團員通訊錄：Discord ID 對照（alias 是同一人的其他寫法）
 export const DIRECTORY = [
