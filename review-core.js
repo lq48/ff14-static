@@ -1,0 +1,290 @@
+/* ============ 復盤紀錄：FFLogs 團滅分析（純函式，不碰畫面、資料庫、網路） ============
+   流程：
+   1. fightsQuery → FFLogs 回傳 report 的場次（fights）
+   2. deathsQuery(fights) → 死亡紀錄。FFLogs 的死亡表一次最多回 200 筆，所以依場次分批（每批 DEATH_CHUNK 場），
+      某一批剛好滿 200 筆就再拆成一場一批重查（needSplit）
+   3. 絕巴哈這類 FFLogs 沒有分階段的副本，另外用 markerQuery 查標誌技能，自己切階段（PHASE_MARKERS）
+   4. normalize(...) 把 FFLogs 的回應壓成小小的「復盤資料」存進 Firestore（字串只存一次，用編號引用）
+   5. 畫面用 analyze(資料) 即時算出各種統計：之後改統計方式，舊紀錄不用重抓
+*/
+
+// 這段時間內倒下這麼多人，就當成「開始團滅」
+export const CASCADE_MS = 10000, CASCADE_MIN = 3;
+// 同時倒下的容許誤差（旋風這類即死，FFLogs 記的時間會一樣或只差幾毫秒）
+export const SAME_MS = 300;
+export const DEATH_CHUNK = 12, DEATH_LIMIT = 200;
+export const NON_DAMAGE = "非傷害致死";
+
+/* ---------- 階段 ----------
+   FFLogs 有分階段的副本（絕亞、絕伊甸…）直接用 phaseTransitions；
+   沒有分的（絕巴哈：每場都只寫 P1）用標誌技能第一次出現的時間切：第 i 個技能出現 → 進入 P(i+2)。
+   技能編號來自 cactbot 的絕巴哈時間軸：
+     P2 奈爾：天地崩潰 Heavensfall 26B8（P3 會再出現，所以只認進入 P2 之後的第一次）
+     P3 巴哈：第七靈災 Seventh Umbral Era 26D1
+     P4 三巨頭：巴哈姆特之加護 Bahamut's Favor 26E8
+     P5 金巴哈：萬億核爆 Teraflare 26E9（轉場技能，P5 從這裡算起）
+   ※ P2 以後還沒用實際 report 驗證過，推過去之後要再確認 */
+export const PHASE_MARKERS = {
+  ucob: { match: f => f.encounterID === 1073 || /^Bahamut Prime$/i.test(f.name || ""), ids: [0x26B8, 0x26D1, 0x26E8, 0x26E9] }
+};
+export function markerSetOf(fight) {
+  for (const [k, m] of Object.entries(PHASE_MARKERS)) if (m.match(fight)) return k;
+  return null;
+}
+
+// FFLogs 的職業名稱 → 網站的職業代碼（common.js 的 JOB）
+export const FFLOGS_JOB = {
+  Paladin: "PLD", Warrior: "WAR", DarkKnight: "DRK", Gunbreaker: "GNB", WhiteMage: "WHM", Scholar: "SCH", Astrologian: "AST", Sage: "SGE",
+  Monk: "MNK", Dragoon: "DRG", Ninja: "NIN", Samurai: "SAM", Reaper: "RPR", Viper: "VPR", Bard: "BRD", Machinist: "MCH", Dancer: "DNC",
+  BlackMage: "BLM", Summoner: "SMN", RedMage: "RDM", Pictomancer: "PCT"
+};
+export const jobCode = t => FFLOGS_JOB[String(t || "").replace(/\s/g, "")] || "";
+
+// FFLogs 紀錄裡沒有名稱的技能（unknown_26a7 這種）：常見的手動補上，其他顯示「未命名技能」
+export const ABILITY_FIX = { 9895: "雙塔自動攻擊" };
+const CJK = /[㐀-鿿]/;
+
+/* ---------- 網址與查詢 ---------- */
+export function parseReportCode(input) {
+  const t = String(input || "").trim();
+  const m = t.match(/reports\/([A-Za-z0-9]{16})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9]{16}$/.test(t) ? t : null;
+}
+export function parseReportCodes(text) {
+  const out = [];
+  String(text || "").split(/[\s,]+/).forEach(s => { const c = parseReportCode(s); if (c && !out.includes(c)) out.push(c); });
+  return out;
+}
+
+export const fightsQuery = `query($code:String){reportData{report(code:$code){
+  code title startTime endTime zone{name}
+  fights(killType:Encounters,translate:false){id encounterID name kill lastPhase bossPercentage fightPercentage startTime endTime phaseTransitions{id startTime}}
+}}}`;
+
+// 有效場次：有 Boss、時間大於 0（進副本沒開打就重來的不算）
+export const validFights = rep => ((rep && rep.fights) || []).filter(f => f.encounterID && f.endTime > f.startTime);
+
+export function chunk(arr, n) { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; }
+
+// groups：場次編號的陣列的陣列。回傳查詢字串，第 i 批的結果在 report.d{i}
+export function deathsQuery(groups) {
+  const parts = groups.map((ids, i) => `d${i}:table(dataType:Deaths,fightIDs:[${ids.map(Number).join(",")}],translate:false)`);
+  return `query($code:String){reportData{report(code:$code){${parts.join(" ")}}}}`;
+}
+export function deathEntries(report, i) {
+  const t = report && report["d" + i];
+  const d = t && (t.data || t);
+  return (d && d.entries) || [];
+}
+// 某一批剛好拿到上限，可能被截掉：拆成一場一批重查（只有一場的批次就沒辦法再拆）
+export const needSplit = (entries, ids) => entries.length >= DEATH_LIMIT && ids.length > 1;
+
+export function markerQuery(fightIds, ids, start = 0) {
+  return `query($code:String){reportData{report(code:$code){events(fightIDs:[${fightIds.map(Number).join(",")}],dataType:All,hostilityType:Enemies,startTime:${Number(start)},endTime:1e13,limit:10000,filterExpression:"ability.id in (${ids.map(Number).join(",")})"){data nextPageTimestamp}}}}`;
+}
+
+/* ---------- 抓一份 report（q 是查詢函式：q(查詢字串, 變數) → GraphQL data；測試時換成假的） ---------- */
+export async function collect(code, q, onStep) {
+  const step = s => { if (onStep) onStep(s); };
+  step("讀取場次");
+  const d0 = await q(fightsQuery, { code });
+  const rep = d0 && d0.reportData && d0.reportData.report;
+  if (!rep) throw new Error("找不到 report " + code + "，或它不是公開的");
+  const fights = validFights(rep);
+  const entries = [];
+  step("讀取死亡紀錄（" + fights.length + " 場）");
+  let groups = chunk(fights.map(f => f.id), DEATH_CHUNK);
+  for (let round = 0; groups.length && round < 3; round++) {
+    const d = await q(deathsQuery(groups), { code });
+    const r = (d && d.reportData && d.reportData.report) || {};
+    const again = [];
+    groups.forEach((ids, i) => {
+      const es = deathEntries(r, i);
+      if (needSplit(es, ids)) again.push(...ids.map(x => [x]));
+      else entries.push(...es);
+    });
+    groups = again;
+  }
+  let markers = null;
+  const mf = fights.filter(f => markerSetOf(f));
+  if (mf.length) {
+    step("切分階段");
+    const ids = PHASE_MARKERS[markerSetOf(mf[0])].ids, events = [];
+    let start = 0;
+    for (let page = 0; page < 10; page++) {
+      const d = await q(markerQuery(mf.map(f => f.id), ids, start), { code });
+      const ev = d && d.reportData && d.reportData.report && d.reportData.report.events;
+      if (!ev) break;
+      events.push(...(ev.data || []));
+      if (!ev.nextPageTimestamp) break;
+      start = ev.nextPageTimestamp;
+    }
+    markers = { ids, events };
+  }
+  return { code, rep, entries, markers };
+}
+
+/* ---------- 壓縮成存檔用的資料 ---------- */
+function killing(entry) {
+  if (entry.killingBlow && entry.killingBlow.name) return entry.killingBlow;
+  const ab = (entry.damage && entry.damage.abilities) || [];
+  return ab.reduce((b, a) => (!b || a.total > b.total ? a : b), null);
+}
+export function abilityName(ab) {
+  if (!ab || !ab.name) return NON_DAMAGE;
+  const n = String(ab.name);
+  if (n === "attack" || n === "攻击" || n === "攻擊") return "自動攻擊";
+  if (ABILITY_FIX[ab.guid]) return ABILITY_FIX[ab.guid];
+  if (/^unknown_[0-9a-f]+$/i.test(n)) return "未命名技能（" + n.slice(8).toUpperCase() + "）";
+  return n;
+}
+
+// 每場的階段切換時間（絕對時間，第 0 個是 P1 開始）
+export function phaseStarts(fight, markers) {
+  const tr = (fight.phaseTransitions || []).slice().sort((a, b) => a.startTime - b.startTime);
+  if (!markers || !markers.ids) return tr.length ? tr.map(t => ({ ph: t.id, t: t.startTime })) : [{ ph: 1, t: fight.startTime }];
+  const out = [{ ph: 1, t: fight.startTime }];
+  const evs = (markers.events || []).filter(e => e.fight === fight.id).sort((a, b) => a.timestamp - b.timestamp);
+  markers.ids.forEach((id, i) => {
+    const prev = out[out.length - 1];
+    if (prev.ph !== i + 1) return; // 前一個階段沒進去，後面的就不算
+    const e = evs.find(x => (x.abilityGameID === id || (x.ability && x.ability.guid === id)) && x.timestamp >= prev.t);
+    if (e) out.push({ ph: i + 2, t: e.timestamp });
+  });
+  return out;
+}
+export function phaseAt(starts, t) {
+  let ph = starts.length ? starts[0].ph : 1;
+  for (const s of starts) if (s.t <= t) ph = s.ph;
+  return ph;
+}
+
+/* reports：[{code, rep, entries:[死亡紀錄…], markers:{ids, events}}]
+   回傳存檔格式：
+   {v:1, reps:[{c, t, s}], pl:[{n, j}], ab:[技能名], enc:{encounterID: 名稱},
+    pulls:[{r 第幾份, f 場次, e encounterID, k 通關 0/1, ph 最後階段, mp 有自己切階段 0/1, pct 整體剩餘%, bp Boss 剩餘%, s 開打（絕對毫秒）, d 長度毫秒,
+            ds:[{p 誰, a 技能, t 開打後毫秒, ph 階段}]}]} */
+export function normalize(reports) {
+  const pl = [], plIx = new Map(), ab = [], abIx = new Map(), enc = {};
+  const P = (n, j) => { const k = n + "|" + j; if (!plIx.has(k)) { plIx.set(k, pl.length); pl.push({ n, j }); } return plIx.get(k); };
+  const A = n => { if (!abIx.has(n)) { abIx.set(n, ab.length); ab.push(n); } return abIx.get(n); };
+  const pulls = [], reps = [];
+  reports.forEach((R, ri) => {
+    const rep = R.rep || {};
+    reps.push({ c: rep.code || R.code, t: rep.title || "", s: rep.startTime || 0 });
+    const fights = validFights(rep), byId = new Map(fights.map(f => [f.id, f]));
+    const starts = new Map(fights.map(f => {
+      const mk = markerSetOf(f) && R.markers ? R.markers : null;
+      return [f.id, phaseStarts(f, mk)];
+    }));
+    const ds = new Map(fights.map(f => [f.id, []]));
+    const seen = new Set();
+    (R.entries || []).forEach(e => {
+      const f = byId.get(e.fight); if (!f) return;
+      const key = e.fight + "|" + e.id + "|" + e.timestamp; if (seen.has(key)) return; seen.add(key);
+      ds.get(f.id).push({ p: P(String(e.name || "?"), jobCode(e.type) || String(e.type || "")), a: A(abilityName(killing(e))), t: Math.max(0, e.timestamp - f.startTime), ph: phaseAt(starts.get(f.id), e.timestamp) });
+    });
+    fights.forEach(f => {
+      enc[f.encounterID] = f.name || String(f.encounterID);
+      const st = starts.get(f.id), mp = !!(markerSetOf(f) && R.markers);
+      pulls.push({
+        r: ri, f: f.id, e: f.encounterID, k: f.kill ? 1 : 0,
+        ph: mp ? st[st.length - 1].ph : (f.lastPhase || st[st.length - 1].ph || 1), mp: mp ? 1 : 0,
+        pct: typeof f.fightPercentage === "number" ? Math.round(f.fightPercentage * 100) / 100 : null,
+        bp: typeof f.bossPercentage === "number" ? Math.round(f.bossPercentage * 100) / 100 : null,
+        s: (rep.startTime || 0) + f.startTime, d: f.endTime - f.startTime,
+        ds: ds.get(f.id).sort((a, b) => a.t - b.t)
+      });
+    });
+  });
+  pulls.sort((a, b) => a.s - b.s);
+  return { v: 1, reps, pl, ab, enc, pulls };
+}
+
+/* ---------- 統計（畫面用） ---------- */
+// 第一個「10 秒內倒下 3 人以上」的那一波
+export function cascade(ds) {
+  for (let i = 0; i < ds.length; i++) {
+    const wave = ds.filter((d, j) => j >= i && d.t - ds[i].t <= CASCADE_MS);
+    if (wave.length >= CASCADE_MIN) {
+      const cnt = new Map();
+      wave.forEach(d => cnt.set(d.a, (cnt.get(d.a) || 0) + 1));
+      const a = [...cnt].sort((x, y) => y[1] - x[1] || wave.findIndex(d => d.a === x[0]) - wave.findIndex(d => d.a === y[0]))[0][0];
+      return { t: ds[i].t, ph: ds[i].ph, a, n: wave.length };
+    }
+  }
+  return null;
+}
+// 團滅原因：有明顯的一波就用那波最多人中的技能；沒有就用第一個死亡；沒人倒下回傳 null（主動重來、時間到）
+export function wipeCause(ds) {
+  const c = cascade(ds);
+  if (c) return { ph: c.ph, a: c.a, t: c.t, n: c.n, wave: true };
+  return ds[0] ? { ph: ds[0].ph, a: ds[0].a, t: ds[0].t, n: 1, wave: false } : null;
+}
+// 首死：最早倒下的人；同時（SAME_MS 內）倒下的都算
+export function firstDeaths(ds) {
+  if (!ds.length) return [];
+  const t0 = ds[0].t;
+  return ds.filter(d => d.t - t0 <= SAME_MS);
+}
+
+export const phaseLabel = ph => "P" + (ph || 1);
+export function progressText(p) {
+  if (p.k) return "通關";
+  const pct = p.pct == null ? "" : "・剩 " + p.pct.toFixed(1) + "%";
+  return phaseLabel(p.ph) + pct;
+}
+
+export function analyze(data) {
+  const pl = data.pl || [], ab = data.ab || [], enc = data.enc || {};
+  const groups = new Map();
+  (data.pulls || []).forEach((p, i) => {
+    if (!groups.has(p.e)) groups.set(p.e, { e: p.e, name: enc[p.e] || String(p.e), pulls: [] });
+    groups.get(p.e).pulls.push({ ...p, no: i + 1 });
+  });
+  return [...groups.values()].map(g => summarize(g, pl, ab));
+}
+
+function summarize(g, pl, ab) {
+  const pulls = g.pulls.map(p => {
+    const wipe = !p.k;
+    const cause = wipe ? wipeCause(p.ds) : null;
+    return { ...p, wipe, cause, first: wipe ? firstDeaths(p.ds) : [] };
+  });
+  const wipes = pulls.filter(p => p.wipe);
+  // 階段：到達幾次、在那裡滅團幾次
+  const maxPh = Math.max(1, ...pulls.map(p => p.ph || 1));
+  const phases = Array.from({ length: maxPh }, (_, i) => ({ ph: i + 1, reached: 0, wiped: 0 }));
+  pulls.forEach(p => { for (let i = 0; i < (p.ph || 1); i++) phases[i].reached++; if (p.wipe) phases[(p.ph || 1) - 1].wiped++; });
+  // 機制排行：（階段, 技能）造成幾次滅團、幾個死亡、幾次首死
+  const mech = new Map();
+  const M = (ph, a) => { const k = ph + "|" + a; if (!mech.has(k)) mech.set(k, { ph, a: ab[a] || "?", wipes: 0, deaths: 0, firsts: 0 }); return mech.get(k); };
+  wipes.forEach(p => {
+    if (p.cause) M(p.cause.ph, p.cause.a).wipes++;
+    p.ds.forEach(d => M(d.ph, d.a).deaths++);
+    p.first.forEach(d => M(d.ph, d.a).firsts++);
+  });
+  // 個人：首死次數、首死最常見的技能、滅團中的總死亡
+  const per = new Map();
+  const U = i => { if (!per.has(i)) per.set(i, { n: (pl[i] || {}).n || "?", j: (pl[i] || {}).j || "", firsts: 0, deaths: 0, fa: new Map(), da: new Map() }); return per.get(i); };
+  wipes.forEach(p => {
+    p.ds.forEach(d => { const u = U(d.p); u.deaths++; u.da.set(d.a, (u.da.get(d.a) || 0) + 1); });
+    p.first.forEach(d => { const u = U(d.p); u.firsts++; u.fa.set(d.a, (u.fa.get(d.a) || 0) + 1); });
+  });
+  const top = m => { const e = [...m].sort((a, b) => b[1] - a[1])[0]; return e ? { a: ab[e[0]] || "?", n: e[1] } : null; };
+  const players = [...per.values()].map(u => ({ n: u.n, j: u.j, firsts: u.firsts, deaths: u.deaths, topFirst: top(u.fa), topDeath: top(u.da) }))
+    .sort((a, b) => b.firsts - a.firsts || b.deaths - a.deaths || a.n.localeCompare(b.n));
+  const reach = p => (p.k ? 1e9 : (p.ph || 1) * 1000 + (100 - (p.pct == null ? 100 : p.pct)));
+  const best = pulls.reduce((b, p) => (!b || reach(p) > reach(b) ? p : b), null);
+  return {
+    e: g.e, name: g.name, pulls,
+    count: pulls.length, kills: pulls.length - wipes.length, wipes: wipes.length,
+    deaths: wipes.reduce((n, p) => n + p.ds.length, 0),
+    time: pulls.reduce((n, p) => n + (p.d || 0), 0),
+    best, phases,
+    mechanics: [...mech.values()].sort((a, b) => b.wipes - a.wipes || b.firsts - a.firsts || b.deaths - a.deaths || a.ph - b.ph),
+    players,
+    selfPhased: pulls.some(p => p.mp)
+  };
+}

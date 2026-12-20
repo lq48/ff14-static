@@ -1,0 +1,168 @@
+from lib import *
+import json,os,re
+# 復盤紀錄：FFLogs 團滅分析（review-core.js 純計算）、總團長新增／分析／儲存、成員只能看、權限
+# 測試資料 ucob-report-sample.json 是一份真的絕巴哈 report（PZbGBNQVJc6fmLt8）的前 24 場與死亡紀錄
+H=os.path.dirname(__file__)
+SAMPLE=json.load(open(os.path.join(H,"data","ucob-report-sample.json"),encoding="utf-8"))
+TOKEN="localStorage.setItem('fflogsTok',JSON.stringify({v:'test-token',exp:Date.now()+3600000}));"
+# 第 14 場在開打 100 秒時出現「天地崩潰」（26B8）→ 之後的死亡算 P2（測自己切階段）
+F14=next(f for f in SAMPLE["fights"] if f["id"]==14)
+MARK=[{"fight":14,"timestamp":F14["startTime"]+100000,"abilityGameID":0x26B8,"type":"cast"}]
+
+def fflogs_handler(log):
+    async def h(r):
+        body=json.loads(r.request.post_data or "{}");q=body.get("query","");log.append(q)
+        if r.request.headers.get("authorization")!="Bearer test-token":
+            return await r.fulfill(status=401,body="")
+        rep={}
+        if "fights(" in q:
+            rep={k:SAMPLE[k] for k in ("code","title","startTime")};rep["endTime"]=0;rep["zone"]={"name":"Ultimates (Legacy)"};rep["fights"]=SAMPLE["fights"]
+        for m in re.finditer(r"(d\d+):table\(dataType:Deaths,fightIDs:\[([\d,]+)\]",q):
+            ids={int(x) for x in m.group(2).split(",")}
+            rep[m.group(1)]={"data":{"entries":[e for e in SAMPLE["entries"] if e["fight"] in ids]}}
+        if "events(" in q:rep["events"]={"data":MARK,"nextPageTimestamp":None}
+        await r.fulfill(status=200,content_type="application/json",body=json.dumps({"data":{"reportData":{"report":rep}}}))
+    return h
+
+async def open_rv(b,url,w=1280,h=900,extra="",log=None):
+    ctx=await b.new_context(viewport={"width":w,"height":h},is_mobile=w<500,has_touch=w<500)
+    await ctx.add_init_script(FIX+";"+extra);await ctx.route("**/*",route)
+    await ctx.route("https://www.fflogs.com/api/v2/user",fflogs_handler(log if log is not None else []))
+    p=await ctx.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)))
+    await p.goto("http://localhost:8765/"+url);await p.wait_for_timeout(900)
+    return ctx,p,errs
+
+async def m():
+  async with async_playwright() as pw:
+    b=await browser(pw)
+    # ---------- 純計算 ----------
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
+    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=1');
+      const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:{ids:R.PHASE_MARKERS.ucob.ids,events:[]}}]);
+      const [g]=R.analyze(d);
+      const p1=g.pulls[0];
+      // 自己切階段：P2 之後才認 P3 的技能；P2 沒出現就不會跳到 P3
+      const f={id:9,startTime:0,phaseTransitions:[{id:1,startTime:0}]};
+      const st1=R.phaseStarts(f,{ids:[1,2,3],events:[{fight:9,timestamp:50,abilityGameID:2},{fight:9,timestamp:80,abilityGameID:1},{fight:9,timestamp:90,abilityGameID:2}]});
+      const st2=R.phaseStarts(f,{ids:[1,2,3],events:[{fight:9,timestamp:50,abilityGameID:2}]});
+      // 有分階段的副本直接用 FFLogs 的 phaseTransitions
+      const st3=R.phaseStarts({id:1,startTime:0,phaseTransitions:[{id:1,startTime:0},{id:2,startTime:300}]},null);
+      // 分批查死亡：剛好 200 筆的批次要拆開重查
+      const calls=[];const big=Array.from({length:200},(_,i)=>({fight:1+(i%2),id:i,name:'a',type:'Monk',timestamp:i}));
+      const q=async(qs)=>{calls.push(qs);if(qs.includes('fights('))return{reportData:{report:{code:'X',startTime:0,fights:[{id:1,encounterID:5,name:'B',startTime:0,endTime:10},{id:2,encounterID:5,name:'B',startTime:0,endTime:10},{id:3,encounterID:5,name:'B',startTime:0,endTime:0}]}}};
+        const out={};[...qs.matchAll(/(d\\d+):table\\(dataType:Deaths,fightIDs:\\[([\\d,]+)\\]/g)].forEach(m=>{const ids=m[2].split(',').map(Number);out[m[1]]={data:{entries:ids.length>1?big:big.filter(e=>e.fight===ids[0]).slice(0,5)}}});return{reportData:{report:out}}};
+      const col=await R.collect('X',q);
+      return {n:d.pulls.length,pl:d.pl.length,size:JSON.stringify(d).length,jobs:d.pl.map(x=>x.j),
+        wipes:g.wipes,kills:g.kills,deaths:g.deaths,best:R.progressText(g.best),phases:g.phases,
+        first1:p1.first.map(x=>d.pl[x.p].n).sort(),cause1:d.ab[p1.cause.a],
+        top:g.players[0].n,topF:g.players[0].firsts,sumF:g.players.reduce((n,x)=>n+x.firsts,0),
+        mech0:g.mechanics[0].a,fix:d.ab.includes('雙塔自動攻擊'),unk:R.abilityName({name:'unknown_26ff',guid:1}),nd:R.abilityName(null),
+        st1:st1.map(x=>x.ph+'@'+x.t).join(' '),st2:st2.length,st3:st3.map(x=>x.ph).join(''),
+        codes:R.parseReportCodes('https://cn.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=3\\nPZbGBNQVJc6fmLt8 abc https://www.fflogs.com/reports/aaaaBBBBccccDDDD'),
+        colN:col.entries.length,colCalls:calls.length,valid:R.validFights(col.rep).length,
+        cas:R.cascade([{t:0,a:1,ph:1},{t:20000,a:2,ph:1},{t:21000,a:2,ph:1},{t:25000,a:3,ph:1}]),
+        cause2:R.wipeCause([{t:5,a:7,ph:2}]),fd:R.firstDeaths([{t:100,p:1},{t:300,p:2},{t:500,p:3}]).length}}""",SAMPLE)
+    ok(r["n"]==24 and r["pl"]==8,"24 場、8 位隊員")
+    ok(r["size"]<15000,f"壓縮後的復盤資料很小（{r['size']} 字元）")
+    ok(set(r["jobs"])<= {"PLD","DNC","AST","SCH","SGE","DRK","SMN","MNK"} and "DNC" in r["jobs"],"FFLogs 職業名稱換成網站的職業代碼")
+    ok(r["wipes"]==24 and r["kills"]==0 and r["deaths"]==200,"24 次滅團、200 個死亡")
+    ok(r["best"]=="P1・剩 83.4%","最佳進度用 FFLogs 的整體剩餘百分比")
+    ok(r["phases"]==[{"ph":1,"reached":24,"wiped":24}],"沒有標誌技能時都算 P1")
+    ok(r["first1"]==["Jman","Shiro一"],"第 1 場兩人同時被旋風即死，都算首死")
+    ok(r["cause1"]=="旋風","第 1 場團滅原因是旋風")
+    ok(r["top"]=="Shiro一" and r["topF"]==8,"首死排行第一名是 Shiro一（8 次）")
+    ok(r["sumF"]>=24,"每次滅團至少一個首死")
+    ok(r["mech0"]=="旋風","造成最多次滅團的機制排第一")
+    ok(r["fix"] and r["unk"]=="未命名技能（26FF）" and r["nd"]=="非傷害致死","沒有名稱的技能：手動補的名稱、未命名、非傷害致死")
+    ok(r["st1"]=="1@0 2@80 3@90" and r["st2"]==1,"自己切階段：依序認標誌技能，前一階段沒進去就不往後跳")
+    ok(r["st3"]=="12","有階段資料的副本用 FFLogs 的 phaseTransitions")
+    ok(r["codes"]==["PZbGBNQVJc6fmLt8","aaaaBBBBccccDDDD"],"從網址取出 report 代碼（去掉重複和看不懂的）")
+    ok(r["valid"]==2 and r["colN"]==10 and r["colCalls"]==3,"死亡表剛好 200 筆時拆成一場一批重查；0 秒的場次不算")
+    ok(r["cas"] and r["cas"]["a"]==2 and r["cas"]["n"]==3,"10 秒內倒 3 人＝一波團滅，取最多人中的技能")
+    ok(r["cause2"]["a"]==7 and not r["cause2"]["wave"],"沒有一波團滅時用第一個死亡")
+    ok(r["fd"]==2,"300 毫秒內同時倒下都算首死")
+    ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+
+    # ---------- 總團長：新增、分析、儲存 ----------
+    log=[]
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner",extra=TOKEN,log=log)
+    ok(await p.locator('text=已連結 FFLogs').count()==1,"列表顯示已連結 FFLogs")
+    await p.click('[data-a="new"]');await p.wait_for_timeout(200)
+    await p.fill("#fCodes","https://cn.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=last")
+    await p.fill("#fNotes","火球要圍緊一點")
+    await p.click('[data-a="analyze"]');await p.wait_for_timeout(1500)
+    ok(await p.locator("text=分析結果：24 場").count()==1,"分析完成：24 場")
+    ok(any("fights(" in q for q in log) and any("table(dataType:Deaths" in q for q in log) and any("26B8" in q or "9912" in q for q in log),"查了場次、死亡表、絕巴哈的標誌技能")
+    ok(await p.input_value("#fDate")=="2026-12-20" or await p.input_value("#fDate")=="2026-12-21","日期自動帶入 report 的日期")
+    ok(await p.locator(".enc h3",has_text="各階段").count()==1,"絕巴哈有自己切的階段表")
+    t=await p.locator(".enc").inner_text()
+    ok("P2" in t,"第 14 場遇到天地崩潰後進 P2")
+    ok("階段是依各階段的標誌技能自動判斷" in t,"說明階段是網站判斷的")
+    await p.click('[data-a="save"]');await p.wait_for_timeout(500)
+    w=await p.evaluate("window.__writes.filter(x=>x.path.startsWith('statics/s1/reviews/'))")
+    ok(len(w)==1 and w[0]["data"]["codes"]==["PZbGBNQVJc6fmLt8"] and w[0]["data"]["notes"]=="火球要圍緊一點" and len(w[0]["data"]["ana"]["pulls"])==24,"儲存：代碼、檢討、分析資料")
+    ok(set(w[0]["data"].keys())<={"date","title","notes","next","codes","ana","anaAt","createdAt","updatedAt","by"} and w[0]["data"]["by"]=="u2","欄位和 firestore.rules 的 reviewValid 一致")
+    ok(await p.locator("h1").inner_text()=="2026-12-20 團練" or "團練" in await p.locator("h1").inner_text(),"存完顯示這筆紀錄")
+    t=await p.locator("main").inner_text()
+    ok("首死排行" in t and "滅團原因" in t and "火球要圍緊一點" in t,"詳情頁：檢討、滅團原因、首死排行")
+    first_row=await p.locator("h3:has-text('首死排行') + .tw tbody tr").first.inner_text()
+    ok("Shiro一" in first_row,"首死排行第一列是 Shiro一")
+    ok(await p.locator("h3:has-text('首死排行') + .tw img.jico").count()>=8,"首死排行有職業圖示")
+    await p.click("details.pulls summary");await p.wait_for_timeout(100)
+    ok(await p.locator("details.pulls tbody tr").count()==24,"每一場的列表")
+    href=await p.locator("details.pulls tbody tr a").first.get_attribute("href")
+    ok(href=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=1","場次連到 FFLogs 那一場")
+    # 刪除要按兩次
+    await p.click('[data-a="del"]');await p.wait_for_timeout(200)
+    ok(not await p.evaluate("window.__writes.some(x=>x.op==='deleteDoc')"),"刪除按一次不會刪")
+    await p.click('[data-a="del"]');await p.wait_for_timeout(400)
+    ok(await p.evaluate("window.__writes.some(x=>x.op==='deleteDoc'&&x.path.startsWith('statics/s1/reviews/'))"),"按第二次才刪除")
+    ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+
+    # ---------- token 過期：提示重新連結 ----------
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner",extra="localStorage.setItem('fflogsTok',JSON.stringify({v:'bad',exp:Date.now()+3600000}));")
+    await p.click('[data-a="new"]');await p.fill("#fCodes","PZbGBNQVJc6fmLt8");await p.click('[data-a="analyze"]');await p.wait_for_timeout(800)
+    ok(await p.locator(".err",has_text="重新連結").count()==1,"FFLogs 回 401：提示重新連結")
+    ok(await p.evaluate("localStorage.getItem('fflogsTok')") is None,"過期的 token 會被清掉")
+    await p.fill("#fCodes","不是網址");await p.click('[data-a="cancel"]');await p.click('[data-a="cancel"]');await p.wait_for_timeout(100)
+    await ctx.close()
+
+    # ---------- 一般成員（plain：不是團長）：功能只開放給團長時看不到；開放後只能看、不能改 ----------
+    SEED=json.dumps({"date":"2026-12-20","title":"第 1 次團練","notes":"<img src=x onerror=alert(1)>","next":"","codes":["PZbGBNQVJc6fmLt8"],"ana":None,"anaAt":0,"createdAt":1,"updatedAt":1,"by":"u2"})
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=plain",extra=f"window.__MOCK.db['statics/s1/reviews/rv1']={SEED};")
+    ok(await p.locator("text=復盤紀錄目前沒有開放給你").count()==1,"功能開放設定為「只有團長」時成員看不到")
+    ok(not any("reviews" in x for x in await p.evaluate("window.__reads")),"看不到時不會去讀紀錄")
+    await ctx.close()
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=plain",extra=f"window.__MOCK.db['statics/s1'].modules.review='all';window.__MOCK.db['statics/s1/reviews/rv1']={SEED};")
+    ok(await p.locator(".rcard").count()==1 and await p.locator('[data-a="new"]').count()==0,"開放後成員看得到列表，沒有新增按鈕")
+    await p.click(".rcard");await p.wait_for_timeout(200)
+    ok(await p.locator('[data-a="edit"],[data-a="del"]').count()==0,"成員沒有編輯、刪除")
+    ok(await p.locator("main img[src=x]").count()==0 and "<img src=x" in await p.locator(".txt").inner_text(),"檢討內容當純文字顯示（不執行 HTML）")
+    ok(await p.locator("text=還沒有分析 FFLogs").count()==1,"沒分析過的紀錄有提示")
+    ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+
+    # ---------- 手機 ----------
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner",390,844,extra=TOKEN)
+    await p.click('[data-a="new"]');await p.fill("#fCodes","PZbGBNQVJc6fmLt8");await p.click('[data-a="analyze"]');await p.wait_for_timeout(1500)
+    ov=await p.evaluate("document.documentElement.scrollWidth-innerWidth")
+    ok(ov<=0,f"手機版沒有橫向溢出（{ov}）")
+    await p.screenshot(path=os.path.join(OUT,"review_mobile.png"),full_page=True)
+    await ctx.close()
+
+    # ---------- 大廳：復盤紀錄不再是「建置中」，點了進 review.html ----------
+    ctx,p,errs,calls=await open_page(b,"index.html?mock=owner&team=s1")
+    await p.wait_for_timeout(600)
+    btn=p.locator('button[data-mod="review"]')
+    if await btn.count():
+        ok("建置中" not in await btn.inner_text(),"大廳的復盤紀錄沒有「建置中」")
+        await btn.click();await p.wait_for_timeout(600)
+        ok("review.html?team=s1" in p.url,"點了進復盤紀錄頁")
+    else:
+        ok(False,"大廳找不到復盤紀錄按鈕")
+    await ctx.close()
+    await b.close()
+  print(f"\n{RES['pass']} passed, {RES['fail']} failed");sys.exit(1 if RES["fail"] else 0)
+asyncio.run(m())

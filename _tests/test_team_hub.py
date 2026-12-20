@@ -31,7 +31,7 @@ async def m():
         ctx,p,errs=await page(b,"owner","team=s1")
         ok(await p.is_visible('.tm-top [data-act="manage"]'),"管理固定團在右上角")
         ok(await p.evaluate("document.querySelectorAll('.tm-prep .tm-lock').length")>=1,"只有團長可見的功能顯示小鎖頭")
-        ok(await p.evaluate("document.querySelector('.tm-prep [data-mod=review]').classList.contains('wip')"),"建置中的功能降低視覺權重")
+        ok(not await p.evaluate("document.querySelector('.tm-prep [data-mod=review]').classList.contains('wip')"),"復盤紀錄已上線，不再標示建置中")
         await p.click('[data-act="memoEdit"]');await p.wait_for_timeout(150)
         await p.fill("#memoNote","下次練習前請複習攻略\n記得帶食物");await p.click('[data-act="memoSave"]');await p.wait_for_timeout(300)
         w=await p.evaluate("__writes.filter(x=>x.path.startsWith('statics/'))")

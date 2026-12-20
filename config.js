@@ -16,6 +16,11 @@ export const OWNER_EMAIL = "lq0408@gmail.com";
 // Cloudflare Worker 網址（Discord 登入、提醒機器人都靠它）
 export const WORKER_URL = "https://ff14-notify.lq0408.workers.dev";
 
+// FFLogs API 的 client ID（復盤紀錄的團滅分析用）。在 https://www.fflogs.com/api/clients/ 建立，
+// 勾「Public Client」、Redirect URL 填 https://lq48.github.io/ff14-static/review.html。
+// Public Client 沒有密鑰，client ID 本來就是公開的，可以放在這裡
+export const FFLOGS_CLIENT_ID = "";
+
 // 常用團員通訊錄：Discord ID 對照（alias 是同一人的其他寫法）
 export const DIRECTORY = [
   {n:"飛雷虛",did:"390511952625008640"},{n:"諾爾",did:"867669258992222208"},{n:"楓之旋律",did:"488186522663649280"},
