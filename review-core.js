@@ -62,19 +62,24 @@ export function parseReportCodes(text) {
 export const fightsQuery = `query($code:String){reportData{report(code:$code){
   code title startTime endTime zone{name}
   fights(killType:Encounters,translate:false){id encounterID name kill lastPhase bossPercentage fightPercentage startTime endTime phaseTransitions{id startTime} friendlyPlayers}
-  masterData(translate:false){abilities{gameID name} actors{id name type subType petOwner}}
+  masterData(translate:false){abilities{gameID name} actors{id gameID name type subType petOwner}}
 }}}`;
 export const HP_WINDOW = 60000, HP_CHUNK = 10;
-// 每場最後 60 秒打在 Boss 身上的傷害（帶血量 targetResources），第 i 場在 report.h{i}
-export function hpQuery(fights, bossIds) {
-  const parts = fights.map((f, i) => `h${i}:events(fightIDs:[${Number(f.id)}],dataType:DamageDone,hostilityType:Friendlies,startTime:${Math.max(f.startTime, f.endTime - HP_WINDOW)},endTime:${f.endTime},includeResources:true,limit:3000,filterExpression:"target.id in (${bossIds.map(Number).join(",")})"){data}`);
+// 每場最後 60 秒隊員打出的傷害（帶目標血量 targetResources），第 i 場在 report.h{i}。
+// ※ FFLogs 的 filterExpression 用 target.* 篩選會回傳 0 筆（實測），所以全部抓回來，再只看 Boss
+export function hpQuery(fights) {
+  const parts = fights.map((f, i) => `h${i}:events(fightIDs:[${Number(f.id)}],dataType:DamageDone,hostilityType:Friendlies,startTime:${Math.max(f.startTime, f.endTime - HP_WINDOW)},endTime:${f.endTime},includeResources:true,limit:5000){data}`);
   return `query($code:String){reportData{report(code:$code){${parts.join(" ")}}}}`;
 }
-// 每個 Boss 最後一次被打到時的血量 → [{id, n 名稱, v 剩餘%, t 時間}]
+// 每個 Boss 最後一次被打到時的血量 → [{id, g 遊戲內編號, n 名稱, v 剩餘%, t 時間}]
 export function lastHp(events, actors) {
   const last = new Map();
-  (events || []).forEach(e => { const r = e.targetResources; if (r && r.maxHitPoints > 0 && (!last.has(e.targetID) || last.get(e.targetID).timestamp <= e.timestamp)) last.set(e.targetID, e); });
-  return [...last.values()].map(e => ({ id: e.targetID, n: (actors.get(e.targetID) || {}).name || "?", v: Math.round(e.targetResources.hitPoints / e.targetResources.maxHitPoints * 10000) / 100, t: e.timestamp }));
+  (events || []).forEach(e => {
+    const a = actors.get(e.targetID), r = e.targetResources;
+    if (!a || a.subType !== "Boss" || !r || !(r.maxHitPoints > 0)) return;
+    if (!last.has(e.targetID) || last.get(e.targetID).timestamp <= e.timestamp) last.set(e.targetID, e);
+  });
+  return [...last.values()].map(e => { const a = actors.get(e.targetID) || {}; return { id: e.targetID, g: a.gameID || 0, n: a.name || "?", v: Math.round(e.targetResources.hitPoints / e.targetResources.maxHitPoints * 10000) / 100, t: e.timestamp }; });
 }
 
 // 有效場次：有 Boss、時間大於 0（進副本沒開打就重來的不算）
@@ -139,12 +144,11 @@ export async function collect(code, q, onStep) {
   }
   // Boss 血量（每場最後 60 秒）
   const actors = ((rep.masterData && rep.masterData.actors) || []);
-  const bossIds = actors.filter(a => a.subType === "Boss").map(a => a.id);
   const hp = {};
-  if (bossIds.length) {
+  if (actors.some(a => a.subType === "Boss")) {
     step("讀取 Boss 血量");
     for (const grp of chunk(fights, HP_CHUNK)) {
-      const d = await q(hpQuery(grp, bossIds), { code });
+      const d = await q(hpQuery(grp), { code });
       const r = (d && d.reportData && d.reportData.report) || {};
       grp.forEach((f, i) => { hp[f.id] = (r["h" + i] && r["h" + i].data) || []; });
     }
@@ -249,7 +253,7 @@ export function normalize(reports) {
       const st = starts.get(f.id), mp = !!(markerSetOf(f) && R.markers);
       const extra = {};
       if (rep.masterData) extra.pp = [...new Set((f.friendlyPlayers || []).map(who).filter(x => x >= 0))];
-      if (R.hp && R.hp[f.id]) extra.hp = lastHp(R.hp[f.id], actors).map(h => ({ n: h.n, v: h.v, t: Math.max(0, h.t - f.startTime) }));
+      if (R.hp && R.hp[f.id]) extra.hp = lastHp(R.hp[f.id], actors).map(h => ({ g: h.g, n: h.n, v: h.v, t: Math.max(0, h.t - f.startTime) }));
       if (mit) {
         const bIv = MIT.intervals(bF.get(f.id), f.endTime), dIv = MIT.intervals(dF.get(f.id), f.endTime);
         extra.oc = MIT.findOccurrences(gF.get(f.id)).map(o => {
@@ -305,22 +309,21 @@ export const phaseLabel = ph => "P" + (ph || 1);
    - 自己切階段的（絕巴哈）：FFLogs 不知道有階段，fightPercentage 一律是 80 + 雙塔血量 × 0.2，沒有意義。
      停在 P1 的場次，bossPercentage 就是雙塔的血量（推到轉場會停在 0.01%）；P2 以後 bossPercentage 不是那一階段 Boss 的血量（實測第 24 場：bossPercentage 35%，奈爾實際剩 73.7%）
    新的紀錄有每場最後的 Boss 血量（hp），依階段挑那一階段的 Boss（P4 三隻都列）。 */
-export const PHASE_BOSS = {
-  ucob: [["Twintania"], ["Nael Deus Darnus"], ["Bahamut Prime"], ["Twintania", "Nael Deus Darnus", "Bahamut Prime"], ["Bahamut Prime"]]
-};
-export const BOSS_TC = { "Twintania": "雙塔", "Nael Deus Darnus": "奈爾", "Bahamut Prime": "巴哈" };
+// 各階段的 Boss：用遊戲內編號（實測：雙塔 8159、奈爾 8161）比對，名稱當備援（FFLogs 回傳的是繁中名稱）
+const TWIN = { g: [8159], re: /Twintania|雙塔/, nm: "雙塔" }, NAEL = { g: [8161], re: /Nael Deus|奈爾・神|奈爾/, nm: "奈爾" }, BAHA = { g: [], re: /Bahamut|巴哈姆特/, nm: "巴哈" };
+export const PHASE_BOSS = { ucob: [[TWIN], [NAEL], [BAHA], [TWIN, NAEL, BAHA], [{ ...BAHA, nm: "金巴哈" }]] };
+const isBoss = (h, b) => (h.g && b.g.includes(h.g)) || b.re.test(h.n || "");
 const pctTxt = v => v.toFixed(v < 1 ? 2 : 1) + "%";
 export function remaining(p) {
   if (p.k) return null;
   if (p.mp) {
     const ph = p.ph || 1, names = PHASE_BOSS.ucob[ph - 1] || [];
     if (p.hp && p.hp.length) {
-      // 同名的取最後被打到的那隻（P5 金巴哈）
-      const pick = names.map(n => p.hp.filter(h => h.n === n).sort((a, b) => b.t - a.t)[0]).filter(Boolean);
+      // 同一隻有好幾個（P5 金巴哈）取最後被打到的
+      const pick = names.map(b => { const h = p.hp.filter(x => isBoss(x, b)).sort((a, c) => c.t - a.t)[0]; return h && { ...h, nm: b.nm }; }).filter(Boolean);
       if (pick.length) {
         const v = pick.reduce((s, h) => s + h.v, 0) / pick.length;
-        const nm = h => (ph === 5 ? "金巴哈" : BOSS_TC[h.n] || h.n);
-        return { v, txt: pick.map(h => nm(h) + "剩 " + pctTxt(h.v)).join("・") };
+        return { v, txt: pick.map(h => h.nm + "剩 " + pctTxt(h.v)).join("・") };
       }
     }
     // 舊紀錄沒有 hp：P1 的 bossPercentage 就是雙塔血量
