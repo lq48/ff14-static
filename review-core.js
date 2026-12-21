@@ -230,10 +230,20 @@ export function firstDeaths(ds) {
 }
 
 export const phaseLabel = ph => "P" + (ph || 1);
+/* 剩餘血量
+   - 一般副本：FFLogs 的 fightPercentage（整場的剩餘百分比）
+   - 自己切階段的（絕巴哈）：FFLogs 不知道有階段，fightPercentage 一律是 80 + 雙塔血量 × 0.2，沒有意義。
+     停在 P1 的場次，bossPercentage 就是雙塔的血量（推到轉場會停在 0.01%）；P2 以後 bossPercentage 指的是哪隻 Boss 還不確定，先不顯示 */
+export const PHASE_BOSS = { ucob: ["雙塔", "奈爾", "巴哈", "三巨頭", "金巴哈"] };
+export function remaining(p) {
+  if (p.k) return null;
+  if (p.mp) return (p.ph || 1) === 1 && p.bp != null ? { who: PHASE_BOSS.ucob[0], v: p.bp } : null;
+  return p.pct == null ? null : { who: "", v: p.pct };
+}
 export function progressText(p) {
   if (p.k) return "通關";
-  const pct = p.pct == null ? "" : "・剩 " + p.pct.toFixed(1) + "%";
-  return phaseLabel(p.ph) + pct;
+  const r = remaining(p);
+  return phaseLabel(p.ph) + (r ? "・" + r.who + "剩 " + r.v.toFixed(r.v < 1 ? 2 : 1) + "%" : "");
 }
 
 export function analyze(data) {
@@ -275,7 +285,7 @@ function summarize(g, pl, ab) {
   const top = m => { const e = [...m].sort((a, b) => b[1] - a[1])[0]; return e ? { a: ab[e[0]] || "?", n: e[1] } : null; };
   const players = [...per.values()].map(u => ({ n: u.n, j: u.j, firsts: u.firsts, deaths: u.deaths, topFirst: top(u.fa), topDeath: top(u.da) }))
     .sort((a, b) => b.firsts - a.firsts || b.deaths - a.deaths || a.n.localeCompare(b.n));
-  const reach = p => (p.k ? 1e9 : (p.ph || 1) * 1000 + (100 - (p.pct == null ? 100 : p.pct)));
+  const reach = p => { const r = remaining(p); return p.k ? 1e9 : (p.ph || 1) * 1000 + (100 - (r ? r.v : 100)); };
   const best = pulls.reduce((b, p) => (!b || reach(p) > reach(b) ? p : b), null);
   return {
     e: g.e, name: g.name, pulls,

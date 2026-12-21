@@ -37,7 +37,7 @@ async def m():
     b=await browser(pw)
     # ---------- 純計算 ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=1');
+    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=2');
       const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:{ids:R.PHASE_MARKERS.ucob.ids,events:[]}}]);
       const [g]=R.analyze(d);
       const p1=g.pulls[0];
@@ -61,12 +61,13 @@ async def m():
         codes:R.parseReportCodes('https://cn.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=3\\nPZbGBNQVJc6fmLt8 abc https://www.fflogs.com/reports/aaaaBBBBccccDDDD'),
         colN:col.entries.length,colCalls:calls.length,valid:R.validFights(col.rep).length,
         cas:R.cascade([{t:0,a:1,ph:1},{t:20000,a:2,ph:1},{t:21000,a:2,ph:1},{t:25000,a:3,ph:1}]),
+        rem:[R.progressText({ph:1,mp:1,bp:0.01,pct:80}),R.progressText({ph:2,mp:1,bp:35,pct:87}),R.progressText({ph:3,mp:0,bp:20,pct:41.2})],
         cause2:R.wipeCause([{t:5,a:7,ph:2}]),fd:R.firstDeaths([{t:100,p:1},{t:300,p:2},{t:500,p:3}]).length}}""",SAMPLE)
     ok(r["n"]==24 and r["pl"]==8,"24 場、8 位隊員")
     ok(r["size"]<15000,f"壓縮後的復盤資料很小（{r['size']} 字元）")
     ok(set(r["jobs"])<= {"PLD","DNC","AST","SCH","SGE","DRK","SMN","MNK"} and "DNC" in r["jobs"],"FFLogs 職業名稱換成網站的職業代碼")
     ok(r["wipes"]==24 and r["kills"]==0 and r["deaths"]==200,"24 次滅團、200 個死亡")
-    ok(r["best"]=="P1・剩 83.4%","最佳進度用 FFLogs 的整體剩餘百分比")
+    ok(r["best"]=="P1・雙塔剩 17.1%","絕巴哈的進度用雙塔血量（bossPercentage），不用 FFLogs 的整體百分比")
     ok(r["phases"]==[{"ph":1,"reached":24,"wiped":24}],"沒有標誌技能時都算 P1")
     ok(r["first1"]==["Jman","Shiro一"],"第 1 場兩人同時被旋風即死，都算首死")
     ok(r["cause1"]=="旋風","第 1 場團滅原因是旋風")
@@ -79,6 +80,7 @@ async def m():
     ok(r["codes"]==["PZbGBNQVJc6fmLt8","aaaaBBBBccccDDDD"],"從網址取出 report 代碼（去掉重複和看不懂的）")
     ok(r["valid"]==2 and r["colN"]==10 and r["colCalls"]==3,"死亡表剛好 200 筆時拆成一場一批重查；0 秒的場次不算")
     ok(r["cas"] and r["cas"]["a"]==2 and r["cas"]["n"]==3,"10 秒內倒 3 人＝一波團滅，取最多人中的技能")
+    ok(r["rem"]==["P1・雙塔剩 0.01%","P2","P3・剩 41.2%"],"進度文字：絕巴哈 P1 顯示雙塔血量、P2 以後先不顯示；一般副本用整場百分比")
     ok(r["cause2"]["a"]==7 and not r["cause2"]["wave"],"沒有一波團滅時用第一個死亡")
     ok(r["fd"]==2,"300 毫秒內同時倒下都算首死")
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
