@@ -92,6 +92,14 @@ table.t td.nw{white-space:nowrap}
 details.pulls summary{cursor:pointer;font-weight:700;margin:14px 0 8px}
 .enc+.enc{margin-top:22px;padding-top:16px;border-top:2px solid var(--line)}
 .muted{color:var(--muted)}
+.hl{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px}
+.hl li{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5}
+.hl li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--muted)}
+.hl li.l3::before{background:var(--danger)}.hl li.l2::before{background:var(--accent)}
+.hl li.l1{color:var(--muted)}
+.miss{display:inline-block;font-size:12px;padding:0 6px;border-radius:6px;border:1px solid var(--line);margin:0 4px 2px 0;font-variant-numeric:tabular-nums}
+.miss.w{border-color:var(--danger);color:var(--danger);font-weight:700}
+.miss a{color:inherit;text-decoration:none}
 footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 </style>
 <link rel="stylesheet" href="cozy.css?v=27">
@@ -103,7 +111,8 @@ footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=15";
 import { esc, safeUrl, jobIcon, JOB } from "./common.js?v=5";
-import * as RC from "./review-core.js?v=1";
+import * as RC from "./review-core.js?v=3";
+import * as MIT from "./review-mit.js?v=1";
 import * as FL from "./fflogs.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -204,7 +213,7 @@ function anaHTML(data) {
       stat("最佳進度", g.best ? esc(RC.progressText(g.best)) : "—") + stat("戰鬥時間", esc(hhmm(g.time))) + stat("滅團中死亡", g.deaths) +
     '</div>' +
     (g.selfPhased ? '<p class="hint" style="margin:-6px 0 10px">FFLogs 沒有這個副本的階段資料，階段是依各階段的標誌技能自動判斷的。</p>' : '') +
-    phasesHTML(g) + mechHTML(g) + firstHTML(g, data.pl || []) + pullsHTML(g, data, reps) + '</section>').join("") +
+    phasesHTML(g) + mechHTML(g) + firstHTML(g, data.pl || []) + mitHTML(g, data, reps) + pullsHTML(g, data, reps) + '</section>').join("") +
     '<p class="hint" style="margin-top:12px">團滅原因：10 秒內倒下 3 人以上的那一波，取最多人中的技能；沒有的話用第一個倒下的人。首死：每次滅團最早倒下的人（同時倒下的都算）。通關那場的死亡不列入。</p>';
 }
 const stat = (k, v) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
@@ -214,11 +223,31 @@ function phasesHTML(g) {
   return '<h3>各階段</h3><div class="tw"><table class="t"><thead><tr><th>階段</th><th class="n">到達</th><th class="n">在此滅團</th><th style="width:40%"></th></tr></thead><tbody>' +
     g.phases.map(p => '<tr><td>' + ph(p.ph) + '</td><td class="n">' + p.reached + '</td><td class="n">' + p.wiped + '</td><td><div class="bar"><i style="width:' + Math.round(p.wiped / mx * 100) + '%"></i></div></td></tr>').join("") + '</tbody></table></div>';
 }
+const mitTxt = v => v == null ? '<span class="muted">—</span>' : v < -0.005 ? '易傷 ' + Math.round(-v * 100) + '%' : Math.round(v * 100) + '%';
 function mechHTML(g) {
   const L = g.mechanics.filter(m => m.wipes || m.firsts);
   if (!L.length) return "";
-  return '<h3>滅團原因</h3><div class="tw"><table class="t"><thead><tr><th>機制</th><th class="n">造成滅團</th><th class="n">首死</th><th class="n">死亡</th></tr></thead><tbody>' +
-    L.slice(0, 12).map(m => '<tr><td>' + ph(m.ph) + esc(m.a) + '</td><td class="n">' + m.wipes + '</td><td class="n">' + m.firsts + '</td><td class="n">' + m.deaths + '</td></tr>').join("") + '</tbody></table></div>';
+  const dm = g.hasDeathMit;
+  return '<h3>滅團原因</h3><div class="tw"><table class="t"><thead><tr><th>機制</th><th class="n">造成滅團</th><th class="n">首死</th><th class="n">死亡</th>' + (dm ? '<th class="n" title="被這招打死時，平均被減了多少傷害">死時減傷</th><th class="n" title="被這招打死時，身上有盾的比例">有盾</th>' : '') + '</tr></thead><tbody>' +
+    L.slice(0, 12).map(m => '<tr><td>' + ph(m.ph) + esc(m.a) + '</td><td class="n">' + m.wipes + '</td><td class="n">' + m.firsts + '</td><td class="n">' + m.deaths + '</td>' +
+      (dm ? '<td class="n">' + mitTxt(m.mit) + '</td><td class="n">' + (m.shield == null ? '<span class="muted">—</span>' : Math.round(m.shield * 100) + '%') + '</td>' : '') + '</tr>').join("") + '</tbody></table></div>';
+}
+/* ===== 減傷：本晚重點、全體 AOE 覆蓋、個人習慣與漏放 ===== */
+function mitHTML(g, data, reps) {
+  const M = MIT.analyzeMit(g, data);
+  if (!M) return '<h3>減傷</h3><p class="hint">這筆紀錄是舊版分析，按「編輯／重新分析」再分析一次就能看到減傷分析。</p>';
+  const pullUrl = no => { const p = g.pulls.find(x => x.no === no); const c = p && (reps[p.r] || {}).c; return c ? safeUrl(reportUrl(c, p.f)) : ""; };
+  const missTag = m => { const u = pullUrl(m.no); const t = '#' + m.no + (m.wipeIn != null ? '・' + Math.round(m.wipeIn / 1000) + ' 秒後滅' : ''); return '<span class="miss' + (m.wipeIn != null ? ' w' : '') + '">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t)) + '</span>'; };
+  let h = '<h3>減傷：本晚重點</h3>' + (M.highlights.length ? '<ul class="hl">' + M.highlights.map(x => '<li class="l' + x.lv + '">' + esc(x.txt) + '</li>').join("") + '</ul>' : '<p class="hint">沒有發現明顯的漏放。</p>');
+  const cov = M.coverage.filter(c => c.reached >= 2);
+  if (cov.length) h += '<details class="pulls"><summary>全體 AOE 的減傷（' + cov.length + '）</summary><div class="tw"><table class="t"><thead><tr><th>招式</th><th class="n">打到</th><th class="n">有減傷</th><th class="n">平均減傷</th></tr></thead><tbody>' +
+    cov.map(c => '<tr><td>' + esc(c.label) + '</td><td class="n">' + c.reached + '</td><td class="n">' + c.withMit + '</td><td class="n">' + mitTxt(c.mit) + '</td></tr>').join("") + '</tbody></table></div><p class="hint">「有減傷」：那一刻有團減 buff 或 Boss 身上有雪仇類 debuff。平均減傷：被打到的人受到的傷害倍率（盾另計）。</p></details>';
+  if (M.habits.length) h += '<details class="pulls"><summary>減傷習慣與漏放（' + M.habits.length + ' 個習慣、' + M.misses.length + ' 次漏放）</summary><div class="tw"><table class="t"><thead><tr><th>隊員</th><th>招式</th><th>減傷</th><th class="n">習慣</th><th>漏放的場次</th></tr></thead><tbody>' +
+    M.habits.map(b => '<tr><td class="nw"><span class="who">' + job(b.j) + esc(b.n) + '</span></td><td>' + esc(b.occ) + '</td><td class="nw">' + esc(b.s) + '</td><td class="n">' + b.used + '/' + b.eligible + '</td><td>' + (b.miss.length ? b.miss.map(missTag).join("") : '<span class="muted">—</span>') + '</td></tr>').join("") +
+    '</tbody></table></div><p class="hint">習慣：打到這一招的場次裡，有 ' + Math.round(MIT.HABIT_RATE * 100) + '% 以上都有放。漏放只算人在場、而且還活著的場次；紅色是漏放後 ' + Math.round(MIT.MISS_WIPE_MS / 1000) + ' 秒內滅團。</p></details>';
+  if (M.basic.length) h += '<details class="pulls"><summary>職能減傷（雪仇、昏亂、牽制）</summary><div class="tw"><table class="t"><thead><tr><th>隊員</th><th>減傷</th><th class="n">放了</th><th class="n">蓋到全體 AOE</th><th class="n">場數</th></tr></thead><tbody>' +
+    M.basic.map(b => '<tr><td class="nw"><span class="who">' + job(b.j) + esc(b.n) + '</span></td><td>' + esc(b.s) + '</td><td class="n">' + (b.cast ? b.cast + ' 次' : '<span style="color:var(--danger);font-weight:700">0</span>') + '</td><td class="n">' + b.cnt + ' 次</td><td class="n">' + b.pulls + '</td></tr>').join("") + '</tbody></table></div></details>';
+  return h;
 }
 function firstHTML(g) {
   if (!g.players.length) return "";
@@ -270,7 +299,7 @@ async function analyze() {
     const out = [];
     for (const [i, c] of codes.entries()) out.push(await RC.collect(c, FL.query, s => { busy = (codes.length > 1 ? "第 " + (i + 1) + " 份：" : "") + s; render(); }));
     const ana = RC.normalize(out);
-    if (JSON.stringify(ana).length > 600000) throw new Error("資料太多了，請分成幾筆紀錄");
+    if (JSON.stringify(ana).length > 900000) throw new Error("資料太多了，請分成幾筆紀錄");
     draft.ana = ana; draft.anaAt = Date.now(); dirty = true;
     if (!draft.date || draft.date === today()) { const s = (ana.reps[0] || {}).s; if (s) draft.date = dayOf(s); }
     busy = ""; render(); toast("分析完成");

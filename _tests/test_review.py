@@ -1,13 +1,11 @@
 from lib import *
 import json,os,re
 # 復盤紀錄：FFLogs 團滅分析（review-core.js 純計算）、總團長新增／分析／儲存、成員只能看、權限
-# 測試資料 ucob-report-sample.json 是一份真的絕巴哈 report（PZbGBNQVJc6fmLt8）的前 24 場與死亡紀錄
+# 測試資料 ucob-report-sample.json 是一份真的絕巴哈 report（PZbGBNQVJc6fmLt8）的前 24 場：
+#   場次、masterData、死亡紀錄、階段標誌技能、最後的 Boss 血量、減傷 buff／debuff、隊員受到的傷害（2026-12 從 FFLogs 抓下來、只留用得到的欄位）
 H=os.path.dirname(__file__)
 SAMPLE=json.load(open(os.path.join(H,"data","ucob-report-sample.json"),encoding="utf-8"))
 TOKEN="localStorage.setItem('fflogsTok',JSON.stringify({v:'test-token',exp:Date.now()+3600000}));"
-# 第 14 場在開打 100 秒時出現「天地崩潰」（26B8）→ 之後的死亡算 P2（測自己切階段）
-F14=next(f for f in SAMPLE["fights"] if f["id"]==14)
-MARK=[{"fight":14,"timestamp":F14["startTime"]+100000,"abilityGameID":0x26B8,"type":"cast"}]
 
 def fflogs_handler(log):
     async def h(r):
@@ -16,11 +14,22 @@ def fflogs_handler(log):
             return await r.fulfill(status=401,body="")
         rep={}
         if "fights(" in q:
-            rep={k:SAMPLE[k] for k in ("code","title","startTime")};rep["endTime"]=0;rep["zone"]={"name":"Ultimates (Legacy)"};rep["fights"]=SAMPLE["fights"]
+            rep={k:SAMPLE[k] for k in ("code","title","startTime","fights","masterData")};rep["endTime"]=0;rep["zone"]={"name":"Ultimates (Legacy)"}
         for m in re.finditer(r"(d\d+):table\(dataType:Deaths,fightIDs:\[([\d,]+)\]",q):
             ids={int(x) for x in m.group(2).split(",")}
             rep[m.group(1)]={"data":{"entries":[e for e in SAMPLE["entries"] if e["fight"] in ids]}}
-        if "events(" in q:rep["events"]={"data":MARK,"nextPageTimestamp":None}
+        for m in re.finditer(r"(h\d+):events\(fightIDs:\[(\d+)\]",q):
+            rep[m.group(1)]={"data":SAMPLE["hp"].get(m.group(2),[])}
+        if re.search(r"(^|[{\s])events\(",q):
+            ev=SAMPLE["markers"]["events"] if "hostilityType:Enemies,startTime" in q and "dataType:All" in q else \
+               SAMPLE["mit"]["buffs"] if "dataType:Buffs" in q else SAMPLE["mit"]["debuffs"] if "dataType:Debuffs" in q else \
+               SAMPLE["mit"]["dmg"] if "dataType:DamageTaken" in q else []
+            # 測換頁：資料多的分兩頁
+            m=re.search(r"startTime:(\d+)",q);st=int(m.group(1)) if m else 0
+            half=ev[len(ev)//2]["timestamp"] if len(ev)>10 else None
+            if half is None:rep["events"]={"data":ev,"nextPageTimestamp":None}
+            elif st<half:rep["events"]={"data":[e for e in ev if e["timestamp"]<half],"nextPageTimestamp":half}
+            else:rep["events"]={"data":[e for e in ev if e["timestamp"]>=half],"nextPageTimestamp":None}
         await r.fulfill(status=200,content_type="application/json",body=json.dumps({"data":{"reportData":{"report":rep}}}))
     return h
 
@@ -37,9 +46,10 @@ async def m():
     b=await browser(pw)
     # ---------- 純計算 ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=1');
-      const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:{ids:R.PHASE_MARKERS.ucob.ids,events:[]}}]);
-      const [g]=R.analyze(d);
+    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=3');const MIT=await import('./review-mit.js?v=1');
+      const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);
+      const [g]=R.analyze(d);const ma=MIT.analyzeMit(g,d);
+      const old=R.normalize([{code:S.code,rep:{...S,masterData:null},entries:S.entries.map(e=>({...e,events:[]})),markers:S.markers}]);const [go]=R.analyze(old);
       const p1=g.pulls[0];
       // 自己切階段：P2 之後才認 P3 的技能；P2 沒出現就不會跳到 P3
       const f={id:9,startTime:0,phaseTransitions:[{id:1,startTime:0}]};
@@ -52,8 +62,15 @@ async def m():
       const q=async(qs)=>{calls.push(qs);if(qs.includes('fights('))return{reportData:{report:{code:'X',startTime:0,fights:[{id:1,encounterID:5,name:'B',startTime:0,endTime:10},{id:2,encounterID:5,name:'B',startTime:0,endTime:10},{id:3,encounterID:5,name:'B',startTime:0,endTime:0}]}}};
         const out={};[...qs.matchAll(/(d\\d+):table\\(dataType:Deaths,fightIDs:\\[([\\d,]+)\\]/g)].forEach(m=>{const ids=m[2].split(',').map(Number);out[m[1]]={data:{entries:ids.length>1?big:big.filter(e=>e.fight===ids[0]).slice(0,5)}}});return{reportData:{report:out}}};
       const col=await R.collect('X',q);
+      const p24=g.pulls.find(p=>p.f===24),p14=g.pulls.find(p=>p.f===14);
       return {n:d.pulls.length,pl:d.pl.length,size:JSON.stringify(d).length,jobs:d.pl.map(x=>x.j),
         wipes:g.wipes,kills:g.kills,deaths:g.deaths,best:R.progressText(g.best),phases:g.phases,
+        p24:R.progressText(p24),p14:R.progressText(p14),p24pp:p24.pp.length,oldBest:R.progressText(go.best),oldMit:MIT.analyzeMit(go,old),oldHas:go.hasDeathMit,
+        hp4:R.progressText({ph:4,mp:1,hp:[{g:8159,n:'雙塔尼亞',v:40,t:1},{g:8161,n:'奈爾',v:55,t:1},{g:0,n:'巴哈姆特・始祖',v:70,t:1}]}),
+        hp5:R.progressText({ph:5,mp:1,hp:[{g:0,n:'巴哈姆特・始祖',v:0,t:5},{g:0,n:'巴哈姆特・始祖',v:62,t:9}]}),
+        mF:g.mechanics.find(m=>m.a==='火球'),dm:g.hasDeathMit,st:d.st,
+        hl:ma.highlights,hab:ma.habits.map(h=>h.n+'|'+h.s+'|'+h.occ+'|'+h.used+'/'+h.eligible+'|'+h.miss.map(m=>m.no+':'+m.wipeIn).join(',')),
+        basic:ma.basic.map(b=>b.n+'|'+b.s+'|'+b.cast+'|'+b.cnt),cov:ma.coverage.filter(c=>c.reached>=3).map(c=>c.label+' '+c.withMit+'/'+c.reached),
         first1:p1.first.map(x=>d.pl[x.p].n).sort(),cause1:d.ab[p1.cause.a],
         top:g.players[0].n,topF:g.players[0].firsts,sumF:g.players.reduce((n,x)=>n+x.firsts,0),
         mech0:g.mechanics[0].a,fix:d.ab.includes('雙塔自動攻擊'),unk:R.abilityName({name:'unknown_26ff',guid:1}),nd:R.abilityName(null),
@@ -61,24 +78,39 @@ async def m():
         codes:R.parseReportCodes('https://cn.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=3\\nPZbGBNQVJc6fmLt8 abc https://www.fflogs.com/reports/aaaaBBBBccccDDDD'),
         colN:col.entries.length,colCalls:calls.length,valid:R.validFights(col.rep).length,
         cas:R.cascade([{t:0,a:1,ph:1},{t:20000,a:2,ph:1},{t:21000,a:2,ph:1},{t:25000,a:3,ph:1}]),
+        rem:[R.progressText({ph:1,mp:1,bp:0.01,pct:80}),R.progressText({ph:2,mp:1,bp:35,pct:87}),R.progressText({ph:3,mp:0,bp:20,pct:41.2})],
         cause2:R.wipeCause([{t:5,a:7,ph:2}]),fd:R.firstDeaths([{t:100,p:1},{t:300,p:2},{t:500,p:3}]).length}}""",SAMPLE)
     ok(r["n"]==24 and r["pl"]==8,"24 場、8 位隊員")
-    ok(r["size"]<15000,f"壓縮後的復盤資料很小（{r['size']} 字元）")
+    ok(r["size"]<30000,f"壓縮後的復盤資料很小（{r['size']} 字元，含減傷）")
     ok(set(r["jobs"])<= {"PLD","DNC","AST","SCH","SGE","DRK","SMN","MNK"} and "DNC" in r["jobs"],"FFLogs 職業名稱換成網站的職業代碼")
-    ok(r["wipes"]==24 and r["kills"]==0 and r["deaths"]==200,"24 次滅團、200 個死亡")
-    ok(r["best"]=="P1・剩 83.4%","最佳進度用 FFLogs 的整體剩餘百分比")
-    ok(r["phases"]==[{"ph":1,"reached":24,"wiped":24}],"沒有標誌技能時都算 P1")
+    ok(r["wipes"]==24 and r["kills"]==0 and r["deaths"]==213,"24 次滅團、213 個死亡")
+    ok(r["phases"]==[{"ph":1,"reached":24,"wiped":23},{"ph":2,"reached":1,"wiped":1}],"第 24 場出現天崩地裂（26B8）→ 自己切出 P2")
+    ok(r["p14"]=="P1・雙塔剩 17.1%" and r["p24"]=="P2・奈爾剩 73.7%","各階段的血量：P1 雙塔、P2 奈爾（讀最後打到 Boss 時的血量）")
+    ok(r["best"]=="P2・奈爾剩 73.7%","最佳進度：階段優先、再比該階段 Boss 血量")
+    ok(r["hp4"]=="P4・雙塔剩 40.0%・奈爾剩 55.0%・巴哈剩 70.0%","P4 三巨頭三隻都列（用遊戲內編號或名稱比對）")
+    ok(r["hp5"]=="P5・金巴哈剩 62.0%","P5 取最後被打到的巴哈（金巴哈）")
+    ok(r["oldBest"]=="P2" and r["oldMit"] is None and not r["oldHas"],"舊版紀錄（沒有血量、減傷資料）照常顯示：P2 以後只顯示階段，減傷分析不顯示")
+    ok(r["p24pp"]==8,"記下每場在場的 8 位隊員")
     ok(r["first1"]==["Jman","Shiro一"],"第 1 場兩人同時被旋風即死，都算首死")
     ok(r["cause1"]=="旋風","第 1 場團滅原因是旋風")
     ok(r["top"]=="Shiro一" and r["topF"]==8,"首死排行第一名是 Shiro一（8 次）")
     ok(r["sumF"]>=24,"每次滅團至少一個首死")
     ok(r["mech0"]=="旋風","造成最多次滅團的機制排第一")
+    mf=r["mF"]
+    ok(r["dm"] and mf and abs(mf["mit"]-0.09)<0.02 and abs(mf["shield"]-0.67)<0.02,f"死亡時減傷：被火球打死平均只減了 9%、67% 有盾（{mf and round(mf['mit'],3)}／{mf and round(mf['shield'],3)}）")
+    ok({"堅角清汁","聖光幕簾","均衡預後","野戰治療陣","鼓舞","命運之輪"}<=set(r["st"]),"減傷名稱用 FFLogs 給的繁中名稱")
+    ok("Cirtus|堅角清汁|P1 火球（第 1 次）|17/18|24:2000" in [h.rsplit('|',1)[0]+'|'+h.rsplit('|',1)[1][:7] for h in r["hab"]] or any(h.startswith("Cirtus|堅角清汁|P1 火球（第 1 次）|17/18|24:") for h in r["hab"]),"習慣：Cirtus 在第 1 次火球放堅角清汁（17/18 場），第 24 場漏放")
+    ok(r["hl"][0]["lv"]==3 and "第 24 場漏放" in r["hl"][0]["txt"] and "秒後滅團" in r["hl"][0]["txt"],"本晚重點第一條：漏放後很快滅團")
+    ok(any("山壯 整晚沒有放過雪仇" in x["txt"] for x in r["hl"]) and any("飛雷虛 整晚沒有放過牽制" in x["txt"] for x in r["hl"]) and any("Paku 整晚沒有放過昏亂" in x["txt"] for x in r["hl"]),"職能減傷整晚 0 次會提醒")
+    ok(any(x["txt"]=="Jman 放了 1 次雪仇，但都沒有蓋到全體 AOE" for x in r["hl"]) and not any("Jman 整晚沒有放過" in x["txt"] for x in r["hl"]),"有放但沒蓋到 AOE 不會說成沒放過")
+    ok("P1 火球（第 1 次） 18/18" in r["cov"],"全體 AOE 覆蓋：第 1 次火球 18 場都有減傷")
     ok(r["fix"] and r["unk"]=="未命名技能（26FF）" and r["nd"]=="非傷害致死","沒有名稱的技能：手動補的名稱、未命名、非傷害致死")
     ok(r["st1"]=="1@0 2@80 3@90" and r["st2"]==1,"自己切階段：依序認標誌技能，前一階段沒進去就不往後跳")
     ok(r["st3"]=="12","有階段資料的副本用 FFLogs 的 phaseTransitions")
     ok(r["codes"]==["PZbGBNQVJc6fmLt8","aaaaBBBBccccDDDD"],"從網址取出 report 代碼（去掉重複和看不懂的）")
-    ok(r["valid"]==2 and r["colN"]==10 and r["colCalls"]==3,"死亡表剛好 200 筆時拆成一場一批重查；0 秒的場次不算")
+    ok(r["valid"]==2 and r["colN"]==10 and r["colCalls"]==6,"死亡表剛好 200 筆時拆成一場一批重查；0 秒的場次不算（另外 3 次是減傷查詢）")
     ok(r["cas"] and r["cas"]["a"]==2 and r["cas"]["n"]==3,"10 秒內倒 3 人＝一波團滅，取最多人中的技能")
+    ok(r["rem"]==["P1・雙塔剩 0.01%","P2","P3・剩 41.2%"],"進度文字：絕巴哈 P1 顯示雙塔血量、P2 以後先不顯示；一般副本用整場百分比")
     ok(r["cause2"]["a"]==7 and not r["cause2"]["wave"],"沒有一波團滅時用第一個死亡")
     ok(r["fd"]==2,"300 毫秒內同時倒下都算首死")
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
@@ -93,11 +125,15 @@ async def m():
     await p.fill("#fNotes","火球要圍緊一點")
     await p.click('[data-a="analyze"]');await p.wait_for_timeout(1500)
     ok(await p.locator("text=分析結果：24 場").count()==1,"分析完成：24 場")
-    ok(any("fights(" in q for q in log) and any("table(dataType:Deaths" in q for q in log) and any("26B8" in q or "9912" in q for q in log),"查了場次、死亡表、絕巴哈的標誌技能")
+    ok(any("fights(" in q for q in log) and any("table(dataType:Deaths" in q for q in log) and any("9912" in q for q in log),"查了場次、死亡表、絕巴哈的標誌技能")
+    ok(any("includeResources:true" in q for q in log) and any("dataType:Buffs" in q for q in log) and any("dataType:Debuffs" in q for q in log) and any("dataType:DamageTaken" in q for q in log),"查了 Boss 血量、減傷 buff／debuff、受到的傷害")
+    ok(sum(1 for q in log if "dataType:Buffs" in q)==2,"減傷紀錄會換頁")
     ok(await p.input_value("#fDate")=="2026-12-20" or await p.input_value("#fDate")=="2026-12-21","日期自動帶入 report 的日期")
     ok(await p.locator(".enc h3",has_text="各階段").count()==1,"絕巴哈有自己切的階段表")
     t=await p.locator(".enc").inner_text()
-    ok("P2" in t,"第 14 場遇到天地崩潰後進 P2")
+    ok("P2" in t and "奈爾剩 73.7%" in t,"第 24 場進 P2，顯示奈爾血量")
+    ok("減傷：本晚重點" in t and "第 24 場漏放" in t,"顯示減傷本晚重點")
+    ok("死時減傷" in t,"滅團原因表有死時減傷")
     ok("階段是依各階段的標誌技能自動判斷" in t,"說明階段是網站判斷的")
     await p.click('[data-a="save"]');await p.wait_for_timeout(500)
     w=await p.evaluate("window.__writes.filter(x=>x.path.startsWith('statics/s1/reviews/'))")
@@ -109,9 +145,14 @@ async def m():
     first_row=await p.locator("h3:has-text('首死排行') + .tw tbody tr").first.inner_text()
     ok("Shiro一" in first_row,"首死排行第一列是 Shiro一")
     ok(await p.locator("h3:has-text('首死排行') + .tw img.jico").count()>=8,"首死排行有職業圖示")
-    await p.click("details.pulls summary");await p.wait_for_timeout(100)
-    ok(await p.locator("details.pulls tbody tr").count()==24,"每一場的列表")
-    href=await p.locator("details.pulls tbody tr a").first.get_attribute("href")
+    pd=p.locator("details.pulls",has=p.locator("summary",has_text="每一場"))
+    await pd.locator("summary").click();await p.wait_for_timeout(100)
+    ok(await pd.locator("tbody tr").count()==24,"每一場的列表")
+    hd=p.locator("details.pulls",has=p.locator("summary",has_text="減傷習慣"))
+    await hd.locator("summary").click();await p.wait_for_timeout(100)
+    ok(await hd.locator(".miss.w").count()>=1,"減傷習慣表：漏放後滅團的場次標紅")
+    ok(await hd.locator(".miss a").first.get_attribute("href")=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=24","漏放的場次連到 FFLogs 那一場")
+    href=await pd.locator("tbody tr a").first.get_attribute("href")
     ok(href=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=1","場次連到 FFLogs 那一場")
     # 刪除要按兩次
     await p.click('[data-a="del"]');await p.wait_for_timeout(200)
