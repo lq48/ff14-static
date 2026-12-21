@@ -1,5 +1,15 @@
 // 只有資料指定的場地才替換預設底圖。每個播放器使用自己的 SVG 定義。
 export function drillFloor(name, prefix) {
+  // 原圖 843 × 800，圓心 (418,403)，可走半徑 375。與 P1 共用半徑 300 的座標。
+  if (name==="ucob-p3") {
+    const clip = prefix+"p3-floor";
+    return `<g data-floor="ucob-p3">
+      <defs><clipPath id="${clip}"><circle r="300"/></clipPath></defs>
+      <circle r="300" fill="#282829"/>
+      <image href="./arena/ucob-p3.webp?v=1" x="-334.4" y="-322.4" width="674.4" height="640" clip-path="url(#${clip})"/>
+      <circle r="300" fill="none" stroke="#b3bfbc" stroke-width="1.5"/>
+    </g>`;
+  }
   if (name==="ucob-p1") return bahamutRim(prefix+"p1-", true);
   return name==="ucob-p2" ? bahamutRim(prefix+"p2-") : "";
 }

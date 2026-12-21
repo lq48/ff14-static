@@ -159,7 +159,7 @@ function verify(data, errors) {
   if (own(data, "meta") && fields(data.meta, "meta", ["title","subtitle"],
       ["arenaLabel","note","stack","modes","modeStart","modeLabel","floor"])) {
     const m = data.meta;
-    if (own(m,"floor")) check(m.floor==="ucob-p2" || m.floor==="ucob-p1","meta.floor 未知場地");
+    if (own(m,"floor")) check(m.floor==="ucob-p2" || m.floor==="ucob-p1" || m.floor==="ucob-p3","meta.floor 未知場地");
     for (const k of ["title","subtitle","arenaLabel","note","modeLabel"])
       if (own(m,k)) label(m[k],"meta."+k);
     for (const [key, count] of [["stack",2],["modes",3]]) if (own(m,key)) {

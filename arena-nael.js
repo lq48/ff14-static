@@ -1,10 +1,10 @@
 // 連續演練播放器。機制時鐘以戰鬥秒數為準，走位與命中由共用的播放時鐘 clockFrame 驅動。
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {waymarkSVG} from "./arena-marks.js?v=1";
-import {drillFloor} from "./drill-floors.js?v=2";
+import {drillFloor} from "./drill-floors.js?v=3";
 import {clockFrame} from "./arena-core.js?v=2";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=9";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=10";
 import {paintOverlays} from "./drill-overlays.js?v=5";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=2";
 
