@@ -6,7 +6,9 @@
    3. 絕巴哈這類 FFLogs 沒有分階段的副本，另外用 markerQuery 查標誌技能，自己切階段（PHASE_MARKERS）
    4. normalize(...) 把 FFLogs 的回應壓成小小的「復盤資料」存進 Firestore（字串只存一次，用編號引用）
    5. 畫面用 analyze(資料) 即時算出各種統計：之後改統計方式，舊紀錄不用重抓
+   6. 另外查每場最後 60 秒打在 Boss 身上的血量（hpQuery），和減傷資料（review-mit.js）
 */
+import * as MIT from "./review-mit.js?v=1";
 
 // 這段時間內倒下這麼多人，就當成「開始團滅」
 export const CASCADE_MS = 10000, CASCADE_MIN = 3;
@@ -59,8 +61,21 @@ export function parseReportCodes(text) {
 
 export const fightsQuery = `query($code:String){reportData{report(code:$code){
   code title startTime endTime zone{name}
-  fights(killType:Encounters,translate:false){id encounterID name kill lastPhase bossPercentage fightPercentage startTime endTime phaseTransitions{id startTime}}
+  fights(killType:Encounters,translate:false){id encounterID name kill lastPhase bossPercentage fightPercentage startTime endTime phaseTransitions{id startTime} friendlyPlayers}
+  masterData(translate:false){abilities{gameID name} actors{id name type subType petOwner}}
 }}}`;
+export const HP_WINDOW = 60000, HP_CHUNK = 10;
+// 每場最後 60 秒打在 Boss 身上的傷害（帶血量 targetResources），第 i 場在 report.h{i}
+export function hpQuery(fights, bossIds) {
+  const parts = fights.map((f, i) => `h${i}:events(fightIDs:[${Number(f.id)}],dataType:DamageDone,hostilityType:Friendlies,startTime:${Math.max(f.startTime, f.endTime - HP_WINDOW)},endTime:${f.endTime},includeResources:true,limit:3000,filterExpression:"target.id in (${bossIds.map(Number).join(",")})"){data}`);
+  return `query($code:String){reportData{report(code:$code){${parts.join(" ")}}}}`;
+}
+// 每個 Boss 最後一次被打到時的血量 → [{id, n 名稱, v 剩餘%, t 時間}]
+export function lastHp(events, actors) {
+  const last = new Map();
+  (events || []).forEach(e => { const r = e.targetResources; if (r && r.maxHitPoints > 0 && (!last.has(e.targetID) || last.get(e.targetID).timestamp <= e.timestamp)) last.set(e.targetID, e); });
+  return [...last.values()].map(e => ({ id: e.targetID, n: (actors.get(e.targetID) || {}).name || "?", v: Math.round(e.targetResources.hitPoints / e.targetResources.maxHitPoints * 10000) / 100, t: e.timestamp }));
+}
 
 // 有效場次：有 Boss、時間大於 0（進副本沒開打就重來的不算）
 export const validFights = rep => ((rep && rep.fights) || []).filter(f => f.encounterID && f.endTime > f.startTime);
@@ -122,7 +137,27 @@ export async function collect(code, q, onStep) {
     }
     markers = { ids, events };
   }
-  return { code, rep, entries, markers };
+  // Boss 血量（每場最後 60 秒）
+  const actors = ((rep.masterData && rep.masterData.actors) || []);
+  const bossIds = actors.filter(a => a.subType === "Boss").map(a => a.id);
+  const hp = {};
+  if (bossIds.length) {
+    step("讀取 Boss 血量");
+    for (const grp of chunk(fights, HP_CHUNK)) {
+      const d = await q(hpQuery(grp, bossIds), { code });
+      const r = (d && d.reportData && d.reportData.report) || {};
+      grp.forEach((f, i) => { hp[f.id] = (r["h" + i] && r["h" + i].data) || []; });
+    }
+  }
+  // 減傷：隊員身上的團減、Boss 身上的 debuff、隊員受到的傷害
+  step("讀取減傷紀錄");
+  const ids = fights.map(f => f.id);
+  const mit = ids.length ? {
+    buffs: await MIT.pagedEvents(q, code, MIT.buffsArgs(ids)),
+    debuffs: await MIT.pagedEvents(q, code, MIT.debuffsArgs(ids)),
+    dmg: await MIT.pagedEvents(q, code, MIT.damageTakenArgs(ids))
+  } : null;
+  return { code, rep, entries, markers, hp, mit };
 }
 
 /* ---------- 壓縮成存檔用的資料 ---------- */
@@ -130,6 +165,13 @@ function killing(entry) {
   if (entry.killingBlow && entry.killingBlow.name) return entry.killingBlow;
   const ab = (entry.damage && entry.damage.abilities) || [];
   return ab.reduce((b, a) => (!b || a.total > b.total ? a : b), null);
+}
+// 致死那一下的傷害事件（死亡表的 events 裡和致死技能相同的最後一下；沒有就用最後一下）
+export function killingEvent(entry) {
+  const evs = ((entry && entry.events) || []).filter(e => e.type === "damage").sort((a, b) => a.timestamp - b.timestamp);
+  const kb = entry && entry.killingBlow && entry.killingBlow.guid;
+  const same = kb ? evs.filter(e => e.ability && e.ability.guid === kb) : [];
+  return (same.length ? same : evs).slice(-1)[0] || null;
 }
 export function abilityName(ab) {
   if (!ab || !ab.name) return NON_DAMAGE;
@@ -162,16 +204,27 @@ export function phaseAt(starts, t) {
 
 /* reports：[{code, rep, entries:[死亡紀錄…], markers:{ids, events}}]
    回傳存檔格式：
-   {v:1, reps:[{c, t, s}], pl:[{n, j}], ab:[技能名], enc:{encounterID: 名稱},
-    pulls:[{r 第幾份, f 場次, e encounterID, k 通關 0/1, ph 最後階段, mp 有自己切階段 0/1, pct 整體剩餘%, bp Boss 剩餘%, s 開打（絕對毫秒）, d 長度毫秒,
-            ds:[{p 誰, a 技能, t 開打後毫秒, ph 階段}]}]} */
+    {v:2, reps:[{c, t, s}], pl:[{n, j}], ab:[技能名], enc:{encounterID: 名稱}, st:[減傷狀態名], sid:[狀態編號],
+     pulls:[{r 第幾份, f 場次, e encounterID, k 通關 0/1, ph 最後階段, mp 有自己切階段 0/1, pct 整體剩餘%, bp Boss 剩餘%, s 開打（絕對毫秒）, d 長度毫秒,
+             pp:[在場的隊員], hp:[{n Boss 名稱, v 剩餘%, t}],
+             ds:[{p 誰, a 技能, t 開打後毫秒, ph 階段, m 受到的傷害倍率, sh 盾吸收}],
+             oc:[{a 招式, n 第幾次, t, ph, k 打到幾人, m 平均倍率, sh 平均盾, mt:"隊員.狀態 隊員.狀態"}]}]}
+   v1 的舊紀錄沒有 pp/hp/oc、死亡沒有 m/sh，畫面要能照常顯示 */
 export function normalize(reports) {
-  const pl = [], plIx = new Map(), ab = [], abIx = new Map(), enc = {};
+  const pl = [], plIx = new Map(), ab = [], abIx = new Map(), enc = {}, st = [], sid = [], stIx = new Map();
   const P = (n, j) => { const k = n + "|" + j; if (!plIx.has(k)) { plIx.set(k, pl.length); pl.push({ n, j }); } return plIx.get(k); };
   const A = n => { if (!abIx.has(n)) { abIx.set(n, ab.length); ab.push(n); } return abIx.get(n); };
   const pulls = [], reps = [];
   reports.forEach((R, ri) => {
     const rep = R.rep || {};
+    const md = rep.masterData || {}, actors = new Map((md.actors || []).map(a => [a.id, a]));
+    const abName = new Map((md.abilities || []).map(a => [a.gameID, a.name]));
+    // 演員 → 隊員編號（寵物、小仙女算主人的）
+    const who = id => {
+      let a = actors.get(id); if (a && a.petOwner != null && actors.get(a.petOwner)) a = actors.get(a.petOwner);
+      return a && a.type === "Player" && jobCode(a.subType) ? P(String(a.name), jobCode(a.subType)) : -1;
+    };
+    const S = id => { if (!stIx.has(id)) { stIx.set(id, st.length); sid.push(id); const n = abName.get(id + 1000000); st.push(n && CJK.test(n) ? n : (MIT.MIT_STATUS[id] || {}).n || n || String(id)); } return stIx.get(id); };
     reps.push({ c: rep.code || R.code, t: rep.title || "", s: rep.startTime || 0 });
     const fights = validFights(rep), byId = new Map(fights.map(f => [f.id, f]));
     const starts = new Map(fights.map(f => {
@@ -183,12 +236,29 @@ export function normalize(reports) {
     (R.entries || []).forEach(e => {
       const f = byId.get(e.fight); if (!f) return;
       const key = e.fight + "|" + e.id + "|" + e.timestamp; if (seen.has(key)) return; seen.add(key);
-      ds.get(f.id).push({ p: P(String(e.name || "?"), jobCode(e.type) || String(e.type || "")), a: A(abilityName(killing(e))), t: Math.max(0, e.timestamp - f.startTime), ph: phaseAt(starts.get(f.id), e.timestamp) });
+      const d = { p: P(String(e.name || "?"), jobCode(e.type) || String(e.type || "")), a: A(abilityName(killing(e))), t: Math.max(0, e.timestamp - f.startTime), ph: phaseAt(starts.get(f.id), e.timestamp) };
+      const ke = killingEvent(e);
+      if (ke && typeof ke.multiplier === "number") { d.m = Math.round(ke.multiplier * 100) / 100; d.sh = ke.absorbed || 0; }
+      ds.get(f.id).push(d);
     });
+    // 減傷：依場次分開
+    const mit = R.mit || null, byFight = k => { const m = new Map(fights.map(f => [f.id, []])); ((mit && mit[k]) || []).forEach(e => { if (m.has(e.fight)) m.get(e.fight).push(e); }); return m; };
+    const bF = mit && byFight("buffs"), dF = mit && byFight("debuffs"), gF = mit && byFight("dmg");
     fights.forEach(f => {
       enc[f.encounterID] = f.name || String(f.encounterID);
       const st = starts.get(f.id), mp = !!(markerSetOf(f) && R.markers);
-      pulls.push({
+      const extra = {};
+      if (rep.masterData) extra.pp = [...new Set((f.friendlyPlayers || []).map(who).filter(x => x >= 0))];
+      if (R.hp && R.hp[f.id]) extra.hp = lastHp(R.hp[f.id], actors).map(h => ({ n: h.n, v: h.v, t: Math.max(0, h.t - f.startTime) }));
+      if (mit) {
+        const bIv = MIT.intervals(bF.get(f.id), f.endTime), dIv = MIT.intervals(dF.get(f.id), f.endTime);
+        extra.oc = MIT.findOccurrences(gF.get(f.id)).map(o => {
+          const mt = MIT.activeMit(o, bIv, dIv).map(([src, s]) => [who(src), s]).filter(x => x[0] >= 0).map(([w, s]) => w + "." + S(s));
+          return { a: A(abilityName({ name: abName.get(o.ab) || "unknown_" + o.ab.toString(16), guid: o.ab })), n: o.n, t: Math.max(0, o.t - f.startTime), ph: phaseAt(st, o.t), k: o.tg.size,
+            m: o.m == null ? null : Math.round(o.m * 100) / 100, sh: Math.round(o.sh || 0), mt: [...new Set(mt)].join(" ") };
+        });
+      }
+      pulls.push({ ...extra,
         r: ri, f: f.id, e: f.encounterID, k: f.kill ? 1 : 0,
         ph: mp ? st[st.length - 1].ph : (f.lastPhase || st[st.length - 1].ph || 1), mp: mp ? 1 : 0,
         pct: typeof f.fightPercentage === "number" ? Math.round(f.fightPercentage * 100) / 100 : null,
@@ -199,7 +269,7 @@ export function normalize(reports) {
     });
   });
   pulls.sort((a, b) => a.s - b.s);
-  return { v: 1, reps, pl, ab, enc, pulls };
+  return { v: 2, reps, pl, ab, enc, st, sid, pulls };
 }
 
 /* ---------- 統計（畫面用） ---------- */
@@ -233,17 +303,35 @@ export const phaseLabel = ph => "P" + (ph || 1);
 /* 剩餘血量
    - 一般副本：FFLogs 的 fightPercentage（整場的剩餘百分比）
    - 自己切階段的（絕巴哈）：FFLogs 不知道有階段，fightPercentage 一律是 80 + 雙塔血量 × 0.2，沒有意義。
-     停在 P1 的場次，bossPercentage 就是雙塔的血量（推到轉場會停在 0.01%）；P2 以後 bossPercentage 指的是哪隻 Boss 還不確定，先不顯示 */
-export const PHASE_BOSS = { ucob: ["雙塔", "奈爾", "巴哈", "三巨頭", "金巴哈"] };
+     停在 P1 的場次，bossPercentage 就是雙塔的血量（推到轉場會停在 0.01%）；P2 以後 bossPercentage 不是那一階段 Boss 的血量（實測第 24 場：bossPercentage 35%，奈爾實際剩 73.7%）
+   新的紀錄有每場最後的 Boss 血量（hp），依階段挑那一階段的 Boss（P4 三隻都列）。 */
+export const PHASE_BOSS = {
+  ucob: [["Twintania"], ["Nael Deus Darnus"], ["Bahamut Prime"], ["Twintania", "Nael Deus Darnus", "Bahamut Prime"], ["Bahamut Prime"]]
+};
+export const BOSS_TC = { "Twintania": "雙塔", "Nael Deus Darnus": "奈爾", "Bahamut Prime": "巴哈" };
+const pctTxt = v => v.toFixed(v < 1 ? 2 : 1) + "%";
 export function remaining(p) {
   if (p.k) return null;
-  if (p.mp) return (p.ph || 1) === 1 && p.bp != null ? { who: PHASE_BOSS.ucob[0], v: p.bp } : null;
-  return p.pct == null ? null : { who: "", v: p.pct };
+  if (p.mp) {
+    const ph = p.ph || 1, names = PHASE_BOSS.ucob[ph - 1] || [];
+    if (p.hp && p.hp.length) {
+      // 同名的取最後被打到的那隻（P5 金巴哈）
+      const pick = names.map(n => p.hp.filter(h => h.n === n).sort((a, b) => b.t - a.t)[0]).filter(Boolean);
+      if (pick.length) {
+        const v = pick.reduce((s, h) => s + h.v, 0) / pick.length;
+        const nm = h => (ph === 5 ? "金巴哈" : BOSS_TC[h.n] || h.n);
+        return { v, txt: pick.map(h => nm(h) + "剩 " + pctTxt(h.v)).join("・") };
+      }
+    }
+    // 舊紀錄沒有 hp：P1 的 bossPercentage 就是雙塔血量
+    return ph === 1 && p.bp != null ? { v: p.bp, txt: "雙塔剩 " + pctTxt(p.bp) } : null;
+  }
+  return p.pct == null ? null : { v: p.pct, txt: "剩 " + pctTxt(p.pct) };
 }
 export function progressText(p) {
   if (p.k) return "通關";
   const r = remaining(p);
-  return phaseLabel(p.ph) + (r ? "・" + r.who + "剩 " + r.v.toFixed(r.v < 1 ? 2 : 1) + "%" : "");
+  return phaseLabel(p.ph) + (r ? "・" + r.txt : "");
 }
 
 export function analyze(data) {
@@ -269,10 +357,10 @@ function summarize(g, pl, ab) {
   pulls.forEach(p => { for (let i = 0; i < (p.ph || 1); i++) phases[i].reached++; if (p.wipe) phases[(p.ph || 1) - 1].wiped++; });
   // 機制排行：（階段, 技能）造成幾次滅團、幾個死亡、幾次首死
   const mech = new Map();
-  const M = (ph, a) => { const k = ph + "|" + a; if (!mech.has(k)) mech.set(k, { ph, a: ab[a] || "?", wipes: 0, deaths: 0, firsts: 0 }); return mech.get(k); };
+  const M = (ph, a) => { const k = ph + "|" + a; if (!mech.has(k)) mech.set(k, { ph, a: ab[a] || "?", wipes: 0, deaths: 0, firsts: 0, mN: 0, mSum: 0, shN: 0 }); return mech.get(k); };
   wipes.forEach(p => {
     if (p.cause) M(p.cause.ph, p.cause.a).wipes++;
-    p.ds.forEach(d => M(d.ph, d.a).deaths++);
+    p.ds.forEach(d => { const m = M(d.ph, d.a); m.deaths++; if (typeof d.m === "number") { m.mN++; m.mSum += d.m; if (d.sh > 0) m.shN++; } });
     p.first.forEach(d => M(d.ph, d.a).firsts++);
   });
   // 個人：首死次數、首死最常見的技能、滅團中的總死亡
@@ -293,8 +381,9 @@ function summarize(g, pl, ab) {
     deaths: wipes.reduce((n, p) => n + p.ds.length, 0),
     time: pulls.reduce((n, p) => n + (p.d || 0), 0),
     best, phases,
-    mechanics: [...mech.values()].sort((a, b) => b.wipes - a.wipes || b.firsts - a.firsts || b.deaths - a.deaths || a.ph - b.ph),
+    mechanics: [...mech.values()].map(m => ({ ...m, mit: m.mN ? 1 - m.mSum / m.mN : null, shield: m.mN ? m.shN / m.mN : null })).sort((a, b) => b.wipes - a.wipes || b.firsts - a.firsts || b.deaths - a.deaths || a.ph - b.ph),
     players,
-    selfPhased: pulls.some(p => p.mp)
+    selfPhased: pulls.some(p => p.mp),
+    hasDeathMit: wipes.some(p => p.ds.some(d => typeof d.m === "number"))
   };
 }
