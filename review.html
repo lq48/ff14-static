@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="skin.js?v=3"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>復盤紀錄｜光之戰士．飛地</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23DD7655%27/%3E%3Cg transform=%27translate(4 4)%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%272.1%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M21 12l-9-9-9 9h2v7a2 2 0 0 0 2 2h6%27/%3E%3Cpath d=%27M9 21v-6a2 2 0 0 1 2-2h2%27/%3E%3Cpath d=%27M18 22l3.35-3.284a2.143 2.143 0 0 0 .005-3.071 2.242 2.242 0 0 0-3.129-.006l-.224.22-.223-.22a2.242 2.242 0 0 0-3.128-.006 2.143 2.143 0 0 0-.006 3.071L18 22z%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#E8ECF3; --surface:#F7F9FC; --ink:#1B2232; --muted:#5A6377; --line:#C9D1DE;
+  --accent:#2F63C9; --accent-ink:#FFFFFF; --gold:#B8860B; --danger:#C23A4F;
+  --tank:#2F63C9; --heal:#2E8B57; --dps:#C0392B; --raid:#7A45C2;
+  --surface2:#EDF1F7; --headbg:#E1E4EA; --warnbg:#FFE7CF; --warn:#A9520A;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#111622; --surface:#192031; --ink:#E5E9F2; --muted:#97A0B3; --line:#2C3549;
+    --accent:#6E9BFF; --accent-ink:#0D1320; --gold:#E9BE4B; --danger:#FF7D8F;
+    --tank:#7FA6FF; --heal:#5FCB8E; --dps:#FF8A7A; --raid:#C3A0FF;
+    --surface2:#202940; --headbg:#262C38; --warnbg:#4A3118; --warn:#F2A65A;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111622; --surface:#192031; --ink:#E5E9F2; --muted:#97A0B3; --line:#2C3549;
+  --accent:#6E9BFF; --accent-ink:#0D1320; --gold:#E9BE4B; --danger:#FF7D8F;
+  --tank:#7FA6FF; --heal:#5FCB8E; --dps:#FF8A7A; --raid:#C3A0FF;
+  --surface2:#202940; --headbg:#262C38; --warnbg:#4A3118; --warn:#F2A65A;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+main{max-width:860px;margin:0 auto;padding:18px 16px 80px}
+.back{font-size:13px;color:var(--muted);text-decoration:none}.back:hover{color:var(--accent)}
+h1{font-family:"Noto Serif TC",serif;font-weight:900;font-size:26px;margin:4px 0 2px}
+h2{font-family:"Noto Serif TC",serif;font-size:19px;margin:0 0 10px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;min-height:40px;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.danger{color:var(--danger)}.btn:disabled{opacity:.5;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.f{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;width:100%}
+textarea.f{min-height:70px;resize:vertical;line-height:1.6}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.rlist{display:grid;gap:10px}
+.rcard{display:grid;gap:4px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit}
+.rcard:hover{border-color:var(--accent)}
+.rcard b{font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.tag.kill{border-color:var(--heal);color:var(--heal)}.tag.best{border-color:var(--accent);color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;z-index:50;font-size:14px}
+label.l{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+.row2{display:grid;grid-template-columns:180px 1fr;gap:10px}
+@media (max-width:560px){.row2{grid-template-columns:1fr}}
+.txt{white-space:pre-wrap;margin:0}
+.ffl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prog{font-size:13px;color:var(--muted);margin:8px 0 0}
+.err{color:var(--danger);font-size:13.5px;margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:0 0 14px}
+.stat{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat .k{font-size:12px;color:var(--muted)}.stat .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:13px;font-weight:600;color:var(--muted)}
+h3{font-size:15px;margin:16px 0 8px}
+.tw{overflow-x:auto;margin:0 -4px;padding:0 4px}
+table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+table.t th,table.t td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t th{font-size:12px;color:var(--muted);white-space:nowrap;font-weight:600}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
+table.t td.nw{white-space:nowrap}
+.bar{height:8px;border-radius:999px;background:var(--surface2);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--danger);border-radius:999px}
+.who{display:inline-flex;align-items:center;gap:6px}
+.jico{vertical-align:-4px}
+.ph{display:inline-block;font-size:12px;font-weight:800;padding:0 6px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);margin-right:4px}
+.wave{color:var(--muted);font-size:12px}
+.kill{color:var(--heal);font-weight:700}
+.rk{font-weight:900;width:2em}
+details.pulls summary{cursor:pointer;font-weight:700;margin:14px 0 8px}
+.enc+.enc{margin-top:22px;padding-top:16px;border-top:2px solid var(--line)}
+.muted{color:var(--muted)}
+footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
+</style>
+<link rel="stylesheet" href="cozy.css?v=27">
+</head>
+<body>
+<header class="sitebar" id="sitebar"></header>
+<main id="app"><div class="empty">載入中…</div></main>
+<script type="module">
+import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
+import { mountNav } from "./nav.js?v=15";
+import { esc, safeUrl, jobIcon, JOB } from "./common.js?v=5";
+import * as RC from "./review-core.js?v=1";
+import * as FL from "./fflogs.js?v=1";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const fb = initializeApp(FIREBASE_CONFIG), auth = getAuth(fb), db = getFirestore(fb);
+mountNav({ page: "team", auth, bottom: false });
+
+/* ===== 復盤紀錄（每個固定團各自的）=====
+   statics/{tid}/reviews/{rid} = {date:"YYYY-MM-DD", title, notes（檢討）, next（下次重點）, codes:[FFLogs report 代碼],
+                                  ana:（review-core.js normalize 的結果，沒分析過是 null）, anaAt, createdAt, updatedAt, by}
+   - 看得到：照固定團「功能開放」的復盤紀錄設定（和減傷軸一樣：總團長、團長、開放的成員）
+   - 新增、修改、分析、刪除：只有總團長（firestore.rules 的 reviews 也是）
+   - 分析在總團長的瀏覽器裡直接查 FFLogs（fflogs.js），結果壓縮後存進紀錄，團員看的是存好的資料 */
+const qs = new URLSearchParams(location.search);
+let tid = qs.get("team") || "", rid = qs.get("r") || "";
+let me = null, isOwner = false, st = null, members = {}, reviews = [], ready = false;
+let view = "list", draft = null, dirty = false, busy = "", err = "", toastT = null, armed = {};
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const p2 = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const dayOf = ms => { const d = new Date(ms); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const hm = ms => { const d = new Date(ms); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+const mmss = ms => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(s / 60) + ":" + p2(s % 60); };
+const hhmm = ms => { const m = Math.round((ms || 0) / 60000); return m >= 60 ? Math.floor(m / 60) + " 小時 " + (m % 60) + " 分" : m + " 分"; };
+const reportUrl = (c, f) => "https://www.fflogs.com/reports/" + encodeURIComponent(c) + (f ? "#fight=" + Number(f) : "");
+function toast(m) { let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); } el.textContent = m; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
+function armedTwice(k, btn, label) { if (armed[k] && Date.now() - armed[k] < 4000) { delete armed[k]; return true; } armed[k] = Date.now(); const t = btn.textContent; btn.textContent = label; setTimeout(() => { if (btn.isConnected) btn.textContent = t; }, 4000); return false; }
+
+/* ===== 權限（和 firestore.rules 一致）===== */
+const isLeader = () => !!(me && st && (st.leaders || {})[me.uid]);
+const myMem = () => (me && members[me.uid]) || null;
+const active = () => { const m = myMem(); return !!(m && m.status === "active"); };
+function canView() {
+  if (!tid || !me) return false;
+  if (isOwner || isLeader()) return true;
+  if (!active()) return false;
+  const s = ((st && st.modules) || {}).review || "owner";
+  return s === "all" || (s === "selected" && (((myMem() || {}).perms || {}).review || "none") !== "none");
+}
+const canEdit = () => isOwner;
+const cur = () => reviews.find(r => r.id === rid) || null;
+
+/* ===== 畫面 ===== */
+function render() {
+  const app = $("#app");
+  if (!me) return app.innerHTML = '<div class="empty">請先登入。</div>';
+  if (!tid) return app.innerHTML = '<div class="empty">找不到固定團。</div>';
+  if (!st) return app.innerHTML = '<div class="empty">載入中…</div>';
+  if (!canView()) return app.innerHTML = backTeam() + '<div class="empty">復盤紀錄目前沒有開放給你。</div>';
+  const sy = scrollY;
+  app.innerHTML = view === "edit" && draft ? editHTML() : rid ? (cur() ? detailHTML(cur()) : ready ? backList() + '<div class="empty">找不到這筆紀錄。</div>' : '<div class="empty">載入中…</div>') : listHTML();
+  scrollTo(0, sy);
+}
+const backTeam = () => '<a class="back" href="index.html?team=' + encodeURIComponent(tid) + '">← 回 ' + esc((st && st.name) || "固定團") + '</a>';
+const backList = () => '<a class="back" href="?team=' + encodeURIComponent(tid) + '" data-a="list">← 復盤紀錄</a>';
+const titleOf = r => r.title || (r.date ? r.date + " 團練" : "未命名紀錄");
+function bestTag(r) {
+  if (!r.ana) return '<span class="tag">尚未分析</span>';
+  const G = RC.analyze(r.ana);
+  return G.map(g => '<span class="tag">' + esc(g.name) + ' ' + g.count + ' 場</span>' + (g.kills ? '<span class="tag kill">通關 ' + g.kills + ' 次</span>' : g.best ? '<span class="tag best">最佳 ' + esc(RC.progressText(g.best)) + '</span>' : '')).join("");
+}
+function listHTML() {
+  const L = reviews.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt || 0) - (a.createdAt || 0));
+  return backTeam() + '<h1>復盤紀錄</h1><p class="sub">每次團練的進度與檢討。貼上 FFLogs 紀錄就能看到大家死在哪、誰先倒下。</p>' +
+    (canEdit() ? '<div class="btns"><button class="btn primary" data-a="new">＋ 新增復盤</button>' + fflogsBadge() + '</div>' : '') +
+    (!ready ? '<div class="empty">載入中…</div>' : !L.length ? '<div class="empty">還沒有復盤紀錄。</div>' :
+      '<div class="rlist">' + L.map(r => '<a class="rcard" href="?team=' + encodeURIComponent(tid) + '&r=' + encodeURIComponent(r.id) + '" data-r="' + esc(r.id) + '"><b>' + esc(titleOf(r)) + '</b>' +
+        '<span class="muted" style="font-size:13px">' + esc(r.date || "") + '</span><span class="tags">' + bestTag(r) + '</span></a>').join("") + '</div>');
+}
+function fflogsBadge() {
+  if (FL.connected()) return '<span class="ffl"><span class="tag kill">已連結 FFLogs</span><button class="btn" data-a="ffout">中斷連結</button></span>';
+  if (!FL.configured()) return '<span class="hint">FFLogs 還沒設定（config.js 的 FFLOGS_CLIENT_ID）</span>';
+  return '<button class="btn" data-a="ffin">連結 FFLogs</button>';
+}
+function detailHTML(r) {
+  let h = backList() + '<h1>' + esc(titleOf(r)) + '</h1><p class="sub">' + esc(r.date || "") +
+    (r.codes && r.codes.length ? '・FFLogs：' + r.codes.map(c => '<a href="' + esc(safeUrl(reportUrl(c))) + '" target="_blank" rel="noopener">' + esc(c) + '</a>').join("、") : '') + '</p>';
+  if (canEdit()) h += '<div class="btns"><button class="btn" data-a="edit">編輯／重新分析</button><button class="btn danger" data-a="del">刪除紀錄</button></div>';
+  if (r.notes) h += '<div class="panel"><h2>檢討</h2><p class="txt">' + esc(r.notes) + '</p></div>';
+  if (r.next) h += '<div class="panel"><h2>下次重點</h2><p class="txt">' + esc(r.next) + '</p></div>';
+  h += r.ana ? '<div class="panel">' + anaHTML(r.ana) + '</div>' : '<div class="panel"><p class="hint">這筆紀錄還沒有分析 FFLogs。</p></div>';
+  return h;
+}
+
+/* ===== 分析結果 ===== */
+const job = j => JOB[j] ? jobIcon(j, 18) : (j ? '<span class="muted" style="font-size:12px">' + esc(j) + '</span>' : '');
+const who = (pl, i) => { const p = pl[i] || {}; return '<span class="who">' + job(p.j) + esc(p.n || "?") + '</span>'; };
+const ph = n => '<span class="ph">' + esc(RC.phaseLabel(n)) + '</span>';
+function anaHTML(data) {
+  const G = RC.analyze(data);
+  if (!G.length) return '<p class="hint">這些 report 裡沒有 Boss 戰。</p>';
+  const reps = data.reps || [];
+  return '<h2>團滅分析</h2>' + G.map(g => '<section class="enc">' + (G.length > 1 ? '<h3 style="margin-top:0">' + esc(g.name) + '</h3>' : '') +
+    '<div class="stats">' +
+      stat("場數", g.count) + stat("滅團", g.wipes) + stat("通關", g.kills) +
+      stat("最佳進度", g.best ? esc(RC.progressText(g.best)) : "—") + stat("戰鬥時間", esc(hhmm(g.time))) + stat("滅團中死亡", g.deaths) +
+    '</div>' +
+    (g.selfPhased ? '<p class="hint" style="margin:-6px 0 10px">FFLogs 沒有這個副本的階段資料，階段是依各階段的標誌技能自動判斷的。</p>' : '') +
+    phasesHTML(g) + mechHTML(g) + firstHTML(g, data.pl || []) + pullsHTML(g, data, reps) + '</section>').join("") +
+    '<p class="hint" style="margin-top:12px">團滅原因：10 秒內倒下 3 人以上的那一波，取最多人中的技能；沒有的話用第一個倒下的人。首死：每次滅團最早倒下的人（同時倒下的都算）。通關那場的死亡不列入。</p>';
+}
+const stat = (k, v) => '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+function phasesHTML(g) {
+  if (g.phases.length < 2 && !g.selfPhased) return "";
+  const mx = Math.max(1, ...g.phases.map(p => p.wiped));
+  return '<h3>各階段</h3><div class="tw"><table class="t"><thead><tr><th>階段</th><th class="n">到達</th><th class="n">在此滅團</th><th style="width:40%"></th></tr></thead><tbody>' +
+    g.phases.map(p => '<tr><td>' + ph(p.ph) + '</td><td class="n">' + p.reached + '</td><td class="n">' + p.wiped + '</td><td><div class="bar"><i style="width:' + Math.round(p.wiped / mx * 100) + '%"></i></div></td></tr>').join("") + '</tbody></table></div>';
+}
+function mechHTML(g) {
+  const L = g.mechanics.filter(m => m.wipes || m.firsts);
+  if (!L.length) return "";
+  return '<h3>滅團原因</h3><div class="tw"><table class="t"><thead><tr><th>機制</th><th class="n">造成滅團</th><th class="n">首死</th><th class="n">死亡</th></tr></thead><tbody>' +
+    L.slice(0, 12).map(m => '<tr><td>' + ph(m.ph) + esc(m.a) + '</td><td class="n">' + m.wipes + '</td><td class="n">' + m.firsts + '</td><td class="n">' + m.deaths + '</td></tr>').join("") + '</tbody></table></div>';
+}
+function firstHTML(g) {
+  if (!g.players.length) return "";
+  return '<h3>首死排行</h3><div class="tw"><table class="t"><thead><tr><th class="rk">#</th><th>隊員</th><th class="n">首死</th><th>最常首死在</th><th class="n">滅團中死亡</th></tr></thead><tbody>' +
+    g.players.map((p, i) => '<tr><td class="rk">' + (i + 1) + '</td><td class="nw"><span class="who">' + job(p.j) + esc(p.n) + '</span></td><td class="n">' + p.firsts + '</td><td>' + (p.topFirst ? esc(p.topFirst.a) + ' <span class="muted">×' + p.topFirst.n + '</span>' : '<span class="muted">—</span>') + '</td><td class="n">' + p.deaths + '</td></tr>').join("") + '</tbody></table></div>';
+}
+function pullsHTML(g, data, reps) {
+  const pl = data.pl || [], ab = data.ab || [];
+  return '<details class="pulls"><summary>每一場（' + g.count + '）</summary><div class="tw"><table class="t"><thead><tr><th class="n">#</th><th>時間</th><th class="n">長度</th><th>進度</th><th>團滅原因</th><th>首死</th></tr></thead><tbody>' +
+    g.pulls.map(p => {
+      const c = (reps[p.r] || {}).c;
+      const cause = p.k ? '<span class="kill">通關</span>' : p.cause ? ph(p.cause.ph) + esc(ab[p.cause.a] || "?") + ' <span class="wave">' + (p.cause.wave ? '一波 ' + p.cause.n + ' 人' : '第一個倒下') + '・' + mmss(p.cause.t) + '</span>' : '<span class="muted">沒人倒下</span>';
+      return '<tr><td class="n">' + (c ? '<a href="' + esc(safeUrl(reportUrl(c, p.f))) + '" target="_blank" rel="noopener">' + p.no + '</a>' : p.no) + '</td><td class="nw">' + hm(p.s) + '</td><td class="n">' + mmss(p.d) + '</td><td class="nw">' + (p.k ? '<span class="kill">通關</span>' : esc(RC.progressText(p))) + '</td><td>' + cause + '</td><td>' + p.first.map(d => who(pl, d.p)).join("、") + '</td></tr>';
+    }).join("") + '</tbody></table></div></details>';
+}
+
+/* ===== 編輯（只有總團長）===== */
+function editHTML() {
+  const d = draft;
+  return '<a class="back" href="#" data-a="cancel">← 取消</a><h1>' + (d.id && reviews.some(r => r.id === d.id) ? '編輯復盤' : '新增復盤') + '</h1>' +
+    '<div class="panel"><div class="row2"><div><label class="l" for="fDate">日期</label><input class="f" type="date" id="fDate" data-f="date" value="' + esc(d.date) + '"></div>' +
+    '<div><label class="l" for="fTitle">標題（可留白）</label><input class="f" id="fTitle" data-f="title" maxlength="60" value="' + esc(d.title) + '" placeholder="例如：第 3 次團練"></div></div>' +
+    '<label class="l" for="fCodes">FFLogs 紀錄網址（一行一份，report 要設成公開）</label><textarea class="f" id="fCodes" data-f="codesText" placeholder="https://www.fflogs.com/reports/…">' + esc(d.codesText) + '</textarea>' +
+    '<div class="btns" style="margin:10px 0 0">' + (FL.connected() ? '<button class="btn primary" data-a="analyze"' + (busy ? ' disabled' : '') + '>' + (d.ana ? '重新分析' : '分析 FFLogs') + '</button>' : FL.configured() ? '<button class="btn primary" data-a="ffin">連結 FFLogs 後分析</button>' : '<span class="hint">FFLogs 還沒設定，暫時不能分析</span>') + '</div>' +
+    (busy ? '<p class="prog" role="status">' + esc(busy) + '…</p>' : '') + (err ? '<p class="err" role="alert">' + esc(err) + '</p>' : '') +
+    (d.ana ? '<p class="prog">分析結果：' + (d.ana.pulls || []).length + ' 場（' + (d.anaAt ? dayOf(d.anaAt) + ' ' + hm(d.anaAt) : '') + ' 分析）。儲存後會一起存起來。</p>' : '') +
+    '<label class="l" for="fNotes">檢討</label><textarea class="f" id="fNotes" data-f="notes" maxlength="4000" style="min-height:110px">' + esc(d.notes) + '</textarea>' +
+    '<label class="l" for="fNext">下次重點</label><textarea class="f" id="fNext" data-f="next" maxlength="2000">' + esc(d.next) + '</textarea>' +
+    '<div class="btns" style="margin:14px 0 0"><button class="btn primary" data-a="save"' + (busy ? ' disabled' : '') + '>儲存</button><button class="btn" data-a="cancel">取消</button></div></div>' +
+    (d.ana ? '<div class="panel">' + anaHTML(d.ana) + '</div>' : '');
+}
+function openEdit(r) {
+  draft = r ? { id: r.id, date: r.date || today(), title: r.title || "", notes: r.notes || "", next: r.next || "", codesText: (r.codes || []).map(c => reportUrl(c)).join("\n"), ana: r.ana || null, anaAt: r.anaAt || 0, createdAt: r.createdAt || 0 }
+    : { id: uid(), date: today(), title: "", notes: "", next: "", codesText: "", ana: null, anaAt: 0, createdAt: 0 };
+  view = "edit"; dirty = false; err = ""; busy = ""; render();
+}
+const STASH = "reviewDraft";
+async function connectFF() {
+  if (view === "edit" && draft) sessionStorage.setItem(STASH, JSON.stringify(draft));
+  const back = "?team=" + encodeURIComponent(tid) + (rid ? "&r=" + encodeURIComponent(rid) : "");
+  try { await FL.connect(back); } catch (e) { toast(e.message); }
+}
+async function analyze() {
+  const codes = RC.parseReportCodes(draft.codesText);
+  if (!codes.length) { err = "請貼上 FFLogs 紀錄網址"; render(); return; }
+  if (codes.length > 5) { err = "一次最多分析 5 份 report"; render(); return; }
+  err = ""; busy = "連線中"; render();
+  try {
+    const out = [];
+    for (const [i, c] of codes.entries()) out.push(await RC.collect(c, FL.query, s => { busy = (codes.length > 1 ? "第 " + (i + 1) + " 份：" : "") + s; render(); }));
+    const ana = RC.normalize(out);
+    if (JSON.stringify(ana).length > 600000) throw new Error("資料太多了，請分成幾筆紀錄");
+    draft.ana = ana; draft.anaAt = Date.now(); dirty = true;
+    if (!draft.date || draft.date === today()) { const s = (ana.reps[0] || {}).s; if (s) draft.date = dayOf(s); }
+    busy = ""; render(); toast("分析完成");
+  } catch (e) {
+    console.error(e); busy = ""; err = e.message || String(e);
+    if (e.code === "auth") err += "（按上面的按鈕重新連結）";
+    render();
+  }
+}
+async function save() {
+  const d = draft;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) { err = "請填日期"; render(); return; }
+  const codes = RC.parseReportCodes(d.codesText);
+  const data = { date: d.date, title: String(d.title || "").trim().slice(0, 60), notes: String(d.notes || "").slice(0, 4000), next: String(d.next || "").slice(0, 2000),
+    codes, ana: d.ana || null, anaAt: d.anaAt || 0, createdAt: d.createdAt || Date.now(), updatedAt: Date.now(), by: me.uid };
+  busy = "儲存中"; render();
+  try {
+    await setDoc(doc(db, "statics", tid, "reviews", d.id), data);
+    busy = ""; dirty = false; view = "list"; draft = null; rid = d.id;
+    history.pushState(null, "", "?team=" + encodeURIComponent(tid) + "&r=" + encodeURIComponent(rid));
+    render(); toast("已儲存");
+  } catch (e) { console.error(e); busy = ""; err = "儲存失敗：" + (e.code === "permission-denied" ? "沒有權限" : e.code || e.message); render(); }
+}
+
+/* ===== 事件 ===== */
+function go(r) { rid = r || ""; view = "list"; history.pushState(null, "", "?team=" + encodeURIComponent(tid) + (rid ? "&r=" + encodeURIComponent(rid) : "")); render(); scrollTo(0, 0); }
+async function onClick(e) {
+  const card = e.target.closest("a[data-r]");
+  if (card && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(card.dataset.r); return; }
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a;
+  if (a === "list") { e.preventDefault(); go(""); }
+  else if (a === "new" && canEdit()) openEdit(null);
+  else if (a === "edit" && canEdit() && cur()) openEdit(cur());
+  else if (a === "cancel") { e.preventDefault(); if (dirty && !armedTwice("cancel", b, "再按一次放棄修改")) return; view = "list"; draft = null; render(); }
+  else if (a === "ffin") connectFF();
+  else if (a === "ffout") { FL.disconnect(); render(); toast("已中斷 FFLogs 連結"); }
+  else if (a === "analyze" && canEdit() && !busy) analyze();
+  else if (a === "save" && canEdit() && !busy) save();
+  else if (a === "del" && canEdit() && cur()) {
+    if (!armedTwice("del", b, "再按一次刪除")) return;
+    try { await deleteDoc(doc(db, "statics", tid, "reviews", rid)); go(""); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code || er.message)); }
+  }
+}
+function onInput(e) { const f = e.target.dataset && e.target.dataset.f; if (!f || !draft) return; draft[f] = e.target.value; dirty = true; }
+
+let rSub = null;
+function subReviews() {
+  if (rSub || !canView()) return;
+  rSub = onSnapshot(collection(db, "statics", tid, "reviews"), s => { reviews = s.docs.map(d => ({ id: d.id, ...d.data() })); ready = true; if (view !== "edit") render(); }, e => { console.error(e); ready = true; render(); });
+}
+let started = false;
+function start() {
+  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固定團）" }; subReviews(); render(); }, e => console.error(e));
+  onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); subReviews(); render(); }, e => console.error(e));
+}
+document.getElementById("app").addEventListener("click", onClick);
+document.addEventListener("input", onInput);
+window.addEventListener("popstate", () => { const p = new URLSearchParams(location.search); rid = p.get("r") || ""; view = "list"; draft = null; render(); });
+window.addEventListener("beforeunload", e => { if (view === "edit" && dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+// FFLogs 授權回來（網址帶 code）：換 token、回到原本的頁面、還原草稿
+let pendingDraft = null;
+async function boot() {
+  try {
+    const back = await FL.finishLogin();
+    if (back !== null) {
+      history.replaceState(null, "", location.pathname + back);
+      const p = new URLSearchParams(back); tid = p.get("team") || ""; rid = p.get("r") || "";
+      toast("已連結 FFLogs");
+    }
+  } catch (e) {
+    if (e.back != null) { history.replaceState(null, "", location.pathname + e.back); const p = new URLSearchParams(e.back); tid = p.get("team") || ""; rid = p.get("r") || ""; }
+    toast(e.message);
+  }
+  try { pendingDraft = JSON.parse(sessionStorage.getItem(STASH) || "null"); } catch (e) { }
+  sessionStorage.removeItem(STASH);
+  onAuthStateChanged(auth, async u => {
+    if (!u) { me = null; render(); return; }
+    me = u; try { const tr = await u.getIdTokenResult(); isOwner = tr.claims.dc === OWNER_DISCORD_ID || (u.email === OWNER_EMAIL && u.emailVerified); } catch (e) { isOwner = false; }
+    if (!started && tid) { started = true; start(); }
+    if (pendingDraft && isOwner) { draft = pendingDraft; pendingDraft = null; view = "edit"; dirty = true; }
+    render();
+  });
+}
+boot();
+</script>
+</body>
+</html>

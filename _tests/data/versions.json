@@ -158,5 +158,13 @@
  "bgm.js": {
   "v": 2,
   "sha": "925223d901735a47"
+ },
+ "review-core.js": {
+  "v": 1,
+  "sha": "e7c3699bdcdfe89b"
+ },
+ "fflogs.js": {
+  "v": 1,
+  "sha": "73ebc47d09908dc6"
  }
 }

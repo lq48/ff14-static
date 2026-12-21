@@ -15,6 +15,7 @@ FF14 固定團的線上小據點：大廳（今日飛地）、固定團、BiS、
 | `events.html` | 自由揪團：候選時間、回覆、成團判斷、分享到 Discord |
 | `away.html` | 請假行事曆 |
 | `mit.html` | 減傷軸（完整時間軸／我的減傷） |
+| `review.html` | 復盤紀錄：每次團練的檢討與 FFLogs 團滅分析（各階段、滅團原因、首死排行） |
 | `memories.html` | 飛地回憶錄（照片存在 Firestore） |
 | `news.html` | 飛地最新情報：列表、閱讀、投稿與總團長審核（`?id=` `?new=1` `?edit=`）。資料在 news（文章資訊）、newsBody（內文）、newsImgs（圖片） |
 | `moogle.html` | 莫古莫古大收集試算（只存在瀏覽器） |
@@ -69,3 +70,12 @@ FF14 固定團的線上小據點：大廳（今日飛地）、固定團、BiS、
 - 技能庫「匯入完整技能庫」是**合併**：同名技能保留代碼與圖示、只加入／更新同等級分頁；新技能加在最後；可選類別；可復原。
 - 重新產生：`python _tests/data/build_lib.py 日文減傷表匯出.txt mit-lib-tc.json`（資料在 `_tests/data/tc_lib.py`）。
 - 血量計算另有：坦克自帶減傷（預設 20%，副本設定可改）、無敵（效果「其他：無敵」，最多打到剩 1）、可存次數（CD 檢查）。
+
+## 復盤紀錄的團滅分析（review-core.js、fflogs.js）
+- 只有總團長能新增、分析、修改、刪除；團員依固定團「功能開放」的復盤紀錄設定觀看（firestore.rules 的 `reviewCanView`）。
+- 分析時在總團長的瀏覽器裡直接查 FFLogs（OAuth 授權碼＋PKCE，不經過 Worker、沒有密鑰）。token 存在那台電腦的 localStorage。
+- FFLogs client：到 <https://www.fflogs.com/api/clients/> 建立，勾 **Public Client**，Redirect URL 填 `https://lq48.github.io/ff14-static/review.html`，把 client ID 填進 `config.js` 的 `FFLOGS_CLIENT_ID`。
+- `review-core.js`（純函式）：查詢字串、死亡表分批（一次最多 200 筆，剛好滿就拆開重查）、壓縮成存檔資料（`normalize`）、即時統計（`analyze`）。分析結果存在 `statics/{tid}/reviews/{rid}.ana`，改統計方式不用重抓。
+- 團滅原因：10 秒內倒下 3 人以上的那一波取最多人中的技能，否則用第一個死亡。首死：每次滅團最早倒下的人，300 毫秒內同時倒下的都算。
+- 絕巴哈在 FFLogs 沒有階段資料，用 `PHASE_MARKERS` 的標誌技能自己切 P1～P5（技能編號取自 cactbot 時間軸，P2 以後尚待實際 report 驗證）。
+- 測試：`_tests/test_review.py`（實際資料 `_tests/data/ucob-report-sample.json`）。

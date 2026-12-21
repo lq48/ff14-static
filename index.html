@@ -1900,7 +1900,7 @@ function modulesHTML(st){
   const card=(tag,attr,ic,tone,t,d,extra,cls)=>'<'+tag+' class="mod tm-mod'+(cls||'')+'" '+attr+'>'+icb(ic,tone)+'<span class="mt"><span class="t">'+t+'</span><span class="d">'+d+'</span></span>'+(extra||'')+'<span class="go" aria-hidden="true">'+icon("right",16)+'</span></'+tag+'>';
   return'<section class="panel tm-prep" aria-labelledby="prepH"><h2 id="prepH" data-ico="1">冒險準備</h2><div class="mods">'+
     card("a",'href="schedule.html?team='+encodeURIComponent(st.id)+'"',"cal","sage","出席調查",nOpen?nOpen+' 份調查進行中':'安排下一次團練',nOpen?'<span class="tm-live" aria-label="進行中"></span>':'')+
-    vis.map(x=>{const s=mods[x.k]||"owner",u=MOD_UI[x.k]||[x.n,"note","sky",x.d],wip=!["bis","mit","guide"].includes(x.k);
+    vis.map(x=>{const s=mods[x.k]||"owner",u=MOD_UI[x.k]||[x.n,"note","sky",x.d],wip=!["bis","mit","guide","review"].includes(x.k);
       const lock=mgr&&s==="owner"?'<span class="tm-lock" title="目前只有團長看得到，可在管理固定團的「功能開放」調整">'+icon("lock",13)+'<span class="sr">只有團長可見</span></span>':'';
       const note=mgr&&s==="selected"?'<span class="tm-flag">指定成員</span>':'';
       return card("button",'data-mod="'+esc(x.k)+'"',u[1],u[2],esc(u[0])+lock+note+(wip?'<span class="tm-flag">建置中</span>':''),esc(u[3]),'',wip?' wip':'');}).join("")+
@@ -2150,7 +2150,7 @@ document.addEventListener("click",async e=>{
     const ldel=t.closest("[data-ldel]");if(ldel){if(!armedTwice("ldel"+ldel.dataset.ldel,ldel,"確定？"))return;await deleteDoc(doc(db,"links",ldel.dataset.ldel));toast(isOwner?"已下架":"已撤回");return;}
     const lpin=t.closest("[data-lpin]");if(lpin){const l=links[lpin.dataset.lpin];await updateDoc(doc(db,"links",l.id),{pinned:!l.pinned});toast(l.pinned?"已取消置頂":"已置頂");return;}
     const mg=t.closest("[data-mg]");if(mg){mgTab=mg.dataset.mg;tgtDraft=null;render();return;}
-    const md=t.closest("button[data-mod]");if(md){if(md.dataset.mod==="mit"){location.href="mit.html?team="+encodeURIComponent(curTid);return;}if(md.dataset.mod==="guide"){location.href="guide.html?team="+encodeURIComponent(curTid);return;}if(md.dataset.mod==="bis"){bisTab="mine";go("mod");return;}toast("「"+MODULES.find(x=>x.k===md.dataset.mod).n+"」還在建置中");return;}
+    const md=t.closest("button[data-mod]");if(md){if(md.dataset.mod==="mit"){location.href="mit.html?team="+encodeURIComponent(curTid);return;}if(md.dataset.mod==="guide"){location.href="guide.html?team="+encodeURIComponent(curTid);return;}if(md.dataset.mod==="review"){location.href="review.html?team="+encodeURIComponent(curTid);return;}if(md.dataset.mod==="bis"){bisTab="mine";go("mod");return;}toast("「"+MODULES.find(x=>x.k===md.dataset.mod).n+"」還在建置中");return;}
     const rm=t.closest("[data-tgtrm]");if(rm){tgtDraft.splice(+rm.dataset.tgtrm,1);$("#tgtList").innerHTML=tgtListHTML();return;}
     const sub=t.closest("[data-sub]");if(sub){const k=sub.dataset.sub,s=profileDraft.subJobs;const i=s.indexOf(k);i<0?s.push(k):s.splice(i,1);sub.setAttribute("aria-pressed",i<0);return;}
     const ap=t.closest("[data-approve]");if(ap){
