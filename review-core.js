@@ -212,7 +212,8 @@ export function phaseAt(starts, t) {
      pulls:[{r 第幾份, f 場次, e encounterID, k 通關 0/1, ph 最後階段, mp 有自己切階段 0/1, pct 整體剩餘%, bp Boss 剩餘%, s 開打（絕對毫秒）, d 長度毫秒,
              pp:[在場的隊員], hp:[{n Boss 名稱, v 剩餘%, t}],
              ds:[{p 誰, a 技能, t 開打後毫秒, ph 階段, m 受到的傷害倍率, sh 盾吸收}],
-             oc:[{a 招式, n 第幾次, t, ph, k 打到幾人, m 平均倍率, sh 平均盾, mt:"隊員.狀態 隊員.狀態"}]}]}
+             oc:[{a 招式, n 第幾次, t, ph, k 打到幾人, m 平均倍率, sh 平均盾, mt:"隊員.狀態 隊員.狀態"}],
+             us:"隊員.狀態.次數 …"（每種減傷放了幾次）}]}
    v1 的舊紀錄沒有 pp/hp/oc、死亡沒有 m/sh，畫面要能照常顯示 */
 export function normalize(reports) {
   const pl = [], plIx = new Map(), ab = [], abIx = new Map(), enc = {}, st = [], sid = [], stIx = new Map();
@@ -261,6 +262,7 @@ export function normalize(reports) {
           return { a: A(abilityName({ name: abName.get(o.ab) || "unknown_" + o.ab.toString(16), guid: o.ab })), n: o.n, t: Math.max(0, o.t - f.startTime), ph: phaseAt(st, o.t), k: o.tg.size,
             m: o.m == null ? null : Math.round(o.m * 100) / 100, sh: Math.round(o.sh || 0), mt: [...new Set(mt)].join(" ") };
         });
+        extra.us = MIT.countUses(bF.get(f.id), dF.get(f.id)).map(([src, s, n]) => [who(src), s, n]).filter(x => x[0] >= 0).map(([w, s, n]) => w + "." + S(s) + "." + n).join(" ");
       }
       pulls.push({ ...extra,
         r: ri, f: f.id, e: f.encounterID, k: f.kill ? 1 : 0,

@@ -160,11 +160,15 @@
   "sha": "925223d901735a47"
  },
  "review-core.js": {
-  "v": 2,
-  "sha": "995b2ab2264e5387"
+  "v": 3,
+  "sha": "2790c386d2863a56"
  },
  "fflogs.js": {
   "v": 1,
   "sha": "73ebc47d09908dc6"
+ },
+ "review-mit.js": {
+  "v": 1,
+  "sha": "305c4d1e2536c671"
  }
 }

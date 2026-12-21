@@ -114,6 +114,18 @@ export function activeMit(oc, buffIv, debuffIv) {
   return [...res.values()];
 }
 
+// 每個人每種減傷放了幾次（同一個人 1 秒內套到好幾個人算一次）→ [[施放者 actor, 狀態, 次數]]
+export function countUses(buffEvents, debuffEvents) {
+  const seen = new Set(), cnt = new Map();
+  [...buffEvents, ...debuffEvents].filter(e => /^apply(buff|debuff)$/.test(e.type)).sort((a, b) => a.timestamp - b.timestamp).forEach(e => {
+    const sid = e.abilityGameID - SID, k = e.sourceID + "|" + sid;
+    const slot = k + "|" + Math.floor(e.timestamp / 1000);
+    if (seen.has(slot) || seen.has(k + "|" + (Math.floor(e.timestamp / 1000) - 1))) return;
+    seen.add(slot); cnt.set(k, (cnt.get(k) || 0) + 1);
+  });
+  return [...cnt].map(([k, n]) => { const [src, sid] = k.split("|").map(Number); return [src, sid, n]; });
+}
+
 /* ---------- 習慣分析（畫面用；g 是 review-core summarize 的結果，data 是存檔資料） ---------- */
 const occKey = o => o.a + "|" + o.n;
 export function analyzeMit(g, data) {
@@ -128,7 +140,7 @@ export function analyzeMit(g, data) {
     const toks = String(o.mt || "").split(" ").filter(Boolean);
     occ.get(k).hits.push({ p, t: o.t, ph: o.ph, m: o.m, sh: o.sh, toks: new Set(toks) });
   }));
-  const label = o => "P" + o.ph + " " + o.name + (o.n > 1 || o.multi ? "（第 " + o.n + " 次）" : "");
+  const label = o => "P" + o.ph + " " + o.name + (o.multi ? "（第 " + o.n + " 次）" : "");
   occ.forEach(o => { o.multi = [...occ.values()].some(x => x.a === o.a && x.n > 1); });
   const alive = (p, who, t) => !p.ds.some(d => d.p === who && d.t < t);
   const present = (p, who) => !p.pp || p.pp.includes(who);
@@ -157,13 +169,17 @@ export function analyzeMit(g, data) {
   });
   coverage.sort((a, b) => a.ph - b.ph || a.t - b.t);
   habits.sort((a, b) => a.ph - b.ph || a.n.localeCompare(b.n));
-  // 職能共通減傷（雪仇、昏亂、牽制）整晚幾次
+  // 職能共通減傷（雪仇、昏亂、牽制）：整晚放了幾次（pull.us）、蓋到幾次全體 AOE
   const basic = [];
-  const usedBy = new Map();
+  const usedBy = new Map(), cast = new Map();
   pulls.forEach(p => (p.oc || []).forEach(o => String(o.mt || "").split(" ").filter(Boolean).forEach(tok => {
     const [who, si] = tok.split(".").map(Number); const k = who + "|" + sid[si];
     usedBy.set(k, (usedBy.get(k) || new Set()).add(p.no + ":" + o.t));
   })));
+  pulls.forEach(p => String(p.us || "").split(" ").filter(Boolean).forEach(tok => {
+    const [who, si, n] = tok.split(".").map(Number); const k = who + "|" + sid[si];
+    cast.set(k, (cast.get(k) || 0) + n);
+  }));
   const inPulls = new Map();
   pulls.forEach(p => (p.pp || []).forEach(w => inPulls.set(w, (inPulls.get(w) || 0) + 1)));
   inPulls.forEach((n, who) => {
@@ -171,16 +187,17 @@ export function analyzeMit(g, data) {
     Object.entries(ROLE_BASIC).forEach(([s, jobs]) => {
       if (!jobs.includes(j)) return;
       const c = (usedBy.get(who + "|" + s) || new Set()).size;
-      basic.push({ who, n: pl[who].n, j, s: (MIT_STATUS[s] || {}).n || s, cnt: c, pulls: n });
+      basic.push({ who, n: pl[who].n, j, s: (MIT_STATUS[s] || {}).n || s, cnt: c, cast: cast.get(who + "|" + s) || 0, pulls: n });
     });
   });
   // 本晚重點：漏放後很快滅團 → 覆蓋率很低的全體 AOE → 職能減傷整晚沒用 → 其他漏放
   const hl = [];
   misses.filter(m => m.wipeIn != null).sort((a, b) => a.wipeIn - b.wipeIn).slice(0, 4).forEach(m =>
-    hl.push({ lv: 3, txt: m.hb.n + " 在 " + m.hb.occ + " 通常會放" + m.hb.s + "（" + m.hb.used + "/" + m.hb.eligible + " 場），第 " + m.no + " 場漏放，" + Math.round(m.wipeIn / 1000) + " 秒後滅團", no: m.no }));
+    hl.push({ lv: 3, txt: m.hb.n + "：" + m.hb.occ + "通常會放" + m.hb.s + "（" + m.hb.used + "/" + m.hb.eligible + " 場），第 " + m.no + " 場漏放，" + Math.round(m.wipeIn / 1000) + " 秒後滅團", no: m.no }));
   coverage.filter(c => c.reached >= HABIT_MIN_REACHED && c.withMit / c.reached < 0.5).slice(0, 3).forEach(c =>
-    hl.push({ lv: 2, txt: c.label + "：打到 " + c.reached + " 次，只有 " + c.withMit + " 次有團減" }));
-  basic.filter(b => b.cnt === 0 && b.pulls >= HABIT_MIN_REACHED).forEach(b => hl.push({ lv: 2, txt: b.n + " 整晚沒有放過" + b.s + "（打了 " + b.pulls + " 場）" }));
+    hl.push({ lv: 2, txt: c.label + "：打到 " + c.reached + " 次，只有 " + c.withMit + " 次有團減或雪仇類減傷" }));
+  basic.filter(b => b.cast === 0 && b.pulls >= HABIT_MIN_REACHED).forEach(b => hl.push({ lv: 2, txt: b.n + " 整晚沒有放過" + b.s + "（打了 " + b.pulls + " 場）" }));
+  basic.filter(b => b.cast > 0 && b.cnt === 0 && b.pulls >= HABIT_MIN_REACHED).forEach(b => hl.push({ lv: 1, txt: b.n + " 放了 " + b.cast + " 次" + b.s + "，但都沒有蓋到全體 AOE" }));
   const other = misses.filter(m => m.wipeIn == null);
   if (other.length) hl.push({ lv: 1, txt: "另外還有 " + other.length + " 次漏放（沒有直接造成滅團），見下方「減傷習慣」" });
   return { habits, misses, coverage, basic, highlights: hl };

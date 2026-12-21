@@ -78,4 +78,7 @@ FF14 固定團的線上小據點：大廳（今日飛地）、固定團、BiS、
 - `review-core.js`（純函式）：查詢字串、死亡表分批（一次最多 200 筆，剛好滿就拆開重查）、壓縮成存檔資料（`normalize`）、即時統計（`analyze`）。分析結果存在 `statics/{tid}/reviews/{rid}.ana`，改統計方式不用重抓。
 - 團滅原因：10 秒內倒下 3 人以上的那一波取最多人中的技能，否則用第一個死亡。首死：每次滅團最早倒下的人，300 毫秒內同時倒下的都算。
 - 絕巴哈在 FFLogs 沒有階段資料，用 `PHASE_MARKERS` 的標誌技能自己切 P1～P5（技能編號取自 cactbot 時間軸，P2 以後尚待實際 report 驗證）。
-- 測試：`_tests/test_review.py`（實際資料 `_tests/data/ucob-report-sample.json`）。
+- 各階段 Boss 血量：每場最後 60 秒隊員打出的傷害帶 `targetResources`，取每隻 Boss 最後的血量（FFLogs 的 `target.*` 篩選會回傳 0 筆，所以全抓再篩）。絕巴哈依遊戲內編號（雙塔 8159、奈爾 8161）比對。
+- 死亡時減傷：致死那一下的 `multiplier`（<1 有減傷、>1 易傷）與 `absorbed`（盾）。
+- 減傷習慣（`review-mit.js`）：從隊員受到的傷害找出全體 AOE（1.5 秒內打到 4 人以上），讀當下生效的團減 buff 與 Boss 身上的雪仇類 debuff；某人的減傷在打到那一招的場次有 60% 以上都有 → 習慣，沒放（在場且活著）→ 漏放，漏放後 20 秒內滅團列為重點。雪仇、昏亂、牽制整晚 0 次會提醒。
+- 測試：`_tests/test_review.py`（實際資料 `_tests/data/ucob-report-sample.json`，前 24 場的完整資料）。
