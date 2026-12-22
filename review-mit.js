@@ -71,7 +71,7 @@ export function intervals(events, fightEnd) {
   return out;
 }
 // 受到的傷害 → 全體 AOE 招式 [{ab 技能編號, t, tg:Set 被打到的人, src:Set 來源, m 平均倍率, sh 平均盾}]
-export function findOccurrences(dmg) {
+export function findOccurrences(dmg, minTargets = OCC_MIN) {
   const byAb = new Map();
   dmg.forEach(e => {
     if (e.tick || e.sourceIsFriendly || e.type !== "damage") return;
@@ -82,7 +82,7 @@ export function findOccurrences(dmg) {
   byAb.forEach((es, ab) => {
     es.sort((a, b) => a.timestamp - b.timestamp);
     let cur = null;
-    const flush = () => { if (cur && cur.tg.size >= OCC_MIN) out.push(cur); };
+    const flush = () => { if (cur && cur.tg.size >= minTargets) out.push(cur); };
     es.forEach(e => {
       if (!cur || e.timestamp - cur.last > OCC_GAP) { flush(); cur = { ab, t: e.timestamp, last: e.timestamp, tg: new Set(), src: new Set(), ms: [], sh: [] }; }
       cur.last = e.timestamp; cur.tg.add(e.targetID); cur.src.add(e.sourceID);

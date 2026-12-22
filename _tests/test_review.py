@@ -13,6 +13,14 @@ def fflogs_handler(log):
         if r.request.headers.get("authorization")!="Bearer test-token":
             return await r.fulfill(status=401,body="")
         rep={}
+        if "hits:events(" in q:
+            t=SAMPLE["fights"][9]["startTime"]
+            rep["masterData"]=SAMPLE["masterData"]
+            rep["hits"]={"data":[
+                {"type":"damage","timestamp":t+36652,"targetID":9,"abilityGameID":9900,"amount":15897,"absorbed":3100,"multiplier":0.9,"targetResources":{"hitPoints":12345}},
+                {"type":"damage","timestamp":t+36652,"targetID":4,"amount":999999},
+                {"type":"calculateddamage","timestamp":t+36652,"targetID":9,"amount":999999}]}
+            rep["heals"]={"data":[{"type":"heal","timestamp":t+34652,"targetID":9,"amount":890,"abilityGameID":1234}]}
         if "fights(" in q:
             rep={k:SAMPLE[k] for k in ("code","title","startTime","fights","masterData")};rep["endTime"]=0;rep["zone"]={"name":"Ultimates (Legacy)"}
         for m in re.finditer(r"(d\d+):table\(dataType:Deaths,fightIDs:\[([\d,]+)\]",q):
@@ -53,7 +61,7 @@ async def m():
     b=await browser(pw)
     # ---------- 純計算 ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=4');const MIT=await import('./review-mit.js?v=2');
+    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=5');const MIT=await import('./review-mit.js?v=3');
       const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);
       const [g]=R.analyze(d);const ma=MIT.analyzeMit(g,d);
       const old=R.normalize([{code:S.code,rep:{...S,masterData:null},entries:S.entries.map(e=>({...e,events:[]})),markers:S.markers}]);const [go]=R.analyze(old);
@@ -151,6 +159,7 @@ async def m():
     ok(await p.locator("h1").inner_text()=="2026-12-20 團練" or "團練" in await p.locator("h1").inner_text(),"存完顯示這筆紀錄")
     t=await p.locator("main").inner_text()
     ok("首死排行" in t and "滅團原因" in t and "火球要圍緊一點" in t,"詳情頁：檢討、滅團原因、首死排行")
+    await p.locator("summary",has_text="首死排行").click()
     first_row=await p.locator("h3:has-text('首死排行') + .tw tbody tr").first.inner_text()
     ok("Shiro一" in first_row,"首死排行第一列是 Shiro一")
     ok(await p.locator("h3:has-text('首死排行') + .tw img.jico").count()>=8,"首死排行有職業圖示")
@@ -174,8 +183,8 @@ async def m():
 
     # ---------- 影片復盤（用舊格式的紀錄：同時測自動搬進 private） ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    ana=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=4');return R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);}""",SAMPLE)
-    pure=await p.evaluate("""async(D)=>{const P=await import('./review-replay.js?v=1');const ps=P.buildPulls(D);const p24=ps.find(x=>x.f===24);
+    ana=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=5');return R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);}""",SAMPLE)
+    pure=await p.evaluate("""async(D)=>{const P=await import('./review-replay.js?v=2');const ps=P.buildPulls(D);const p24=ps.find(x=>x.f===24);
       return {v:['https://youtu.be/M_HWBEQI62A?t=3','https://www.youtube.com/live/M_HWBEQI62A?si=x','https://studio.youtube.com/video/M_HWBEQI62A/edit','M_HWBEQI62A','https://example.com/watch?v=M_HWBEQI62A','亂打'].map(x=>(P.parseVideo(x)||{}).v||null),
         t:P.parseVideo('https://dj8ps3cfl.github.io/ff14-prog-tracker/#/replay/PZbGBNQVJc6fmLt8?v=M_HWBEQI62A&t0=1797771818000'),
         sec:P.videoSec({s:1000000},5000,900000),ev:P.eventsOf(p24,D),draft:P.conclusionDraft(D),names:D.pl.map(x=>x.n),
@@ -232,6 +241,45 @@ async def m():
     ok(r["d"]["shared"] is True and "ana" not in r["d"] and r["v"]["video"] and len(r["v"]["marks"])==1,"第二次才發布；影片和筆記沒有被編輯蓋掉")
     await p.screenshot(path=os.path.join(OUT,"review_detail.png"))
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+    # 同機制對照：保留 4 人以下的火球，切換到有 5 人受擊的場次。用模擬播放器驗證時間。
+    detail_log=[]
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&mock=owner",1440,900,extra=seed+TOKEN,log=detail_log)
+    await p.click('[data-a="play"]')
+    await p.click('#rpList [data-rp="pick"][data-no="10"]')
+    await p.locator('#rpEvs button',has_text='火球 · 第 2 次').click()
+    ok('4 人受擊' in await p.inner_text('#rpEvidence') and '野戰治療陣' in await p.inner_text('#rpEvidence'),"未貼影片也能看受擊、團減和死亡紀錄")
+    await p.click('[data-rp="compare"]')
+    ok(await p.locator('#rpList li[data-no]').count()==14 and '1 人受擊' in await p.inner_text('#rpList li[data-no="3"]'),"第二顆火球包含 1～3 人受擊的場次")
+    await p.fill("#rpNote","核對第二顆火球");await p.press("#rpNote","Enter")
+    await p.select_option('#rpReason','分攤人數')
+    await p.wait_for_selector('#rpSaved:text("私人判定已儲存")')
+    await p.fill("#rpUrl","https://dj8ps3cfl.github.io/ff14-prog-tracker/#/replay/PZbGBNQVJc6fmLt8?v=M_HWBEQI62A&t0="+str(p1["s"]-600000))
+    await p.click("#rpForm button");await p.wait_for_timeout(350)
+    await p.click('#rpList [data-rp="pick"][data-no="24"]');await p.wait_for_timeout(500)
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-(want+2+36.702-5))<0.01 and '5 人受擊' in await p.inner_text('#rpEvidence'),"同招跨場定位到第二顆火球前五秒，列出五人受擊")
+    ok(await p.input_value('#rpState')=='todo' and not await p.inner_text('#rpMarks') and await p.evaluate("__yt.made")==1,"跨場不帶入別場的判定、筆記，且未重載影片")
+    await p.screenshot(path=os.path.join(OUT,"review_compare.png"))
+    await p.select_option('[data-filter="state"]','done')
+    ok(await p.locator('#rpList li[data-no]').count()==1 and await p.input_value('#rpReason')=='分攤人數' and '核對第二顆火球' in await p.inner_text('#rpMarks'),"依進度篩選回到已確認的場次")
+    await p.locator('#rpEvs button',has_text='倒下（火球）').first.click()
+    await p.wait_for_selector('#rpHistory .rp-hit')
+    detail=await p.inner_text('#rpHistory')
+    ok('HP 12345' in detail and '−15897' in detail and '+890' in detail and '盾 3100' in detail and '999999' not in detail,"回溯含目標血量、傷害、盾與治療，排除其他人和 calculateddamage")
+    await p.locator('#rpHistory .rp-hit').last.click()
+    ok(any('startTime:1218602,endTime:1228603' in x and 'includeResources:true' in x for x in detail_log),"十秒回溯使用該次死亡的 report 相對時間")
+    await p.click('[data-a="notes"]')
+    ok('分攤人數 1 場' in await p.inner_text('main') and not await p.locator('#rpRoot').count(),"結論分頁彙整手動主因")
+    await p.click('[data-a="edit"]');await p.click('[data-a="fill"]')
+    ok("已確認主因" in await p.input_value('#fNotes') and "核對第二顆火球" not in await p.input_value('#fNotes'),"草稿優先採用已確認分類，私人筆記須手動帶入")
+    await p.click('[data-a="save"]');await p.wait_for_timeout(350)
+    x=await p.evaluate("({pub:__MOCK.db['statics/s1/reviews/rv1'],pv:__MOCK.db['statics/s1/reviews/rv1/private/main']})")
+    ok("verdicts" not in x["pub"] and x["pv"]["verdicts"]["PZbGBNQVJc6fmLt8_10"]["state"]=="done" and x['pv']['marks'][0]['t']==36652,"判定只存私人資料，編輯後保留時間筆記")
+    remap=await p.evaluate("""async()=>{const E=await import('./review-evidence.js?v=1');
+      const a={reps:[{c:'A'}],pulls:[{r:0,f:1}]},b={reps:[{c:'B'},{c:'A'}],pulls:[{r:0,f:1},{r:1,f:1}]};
+      return E.reindexMarks([{no:1,t:900}],a,b)[0].no;}""")
+    ok(remap==2,"多份報告重排時以 report 和 fight ID 對回筆記")
+    ok(not errs,"逐場比較沒有程式錯誤 "+str(errs[:2]))
     await ctx.close()
     ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&play=24&mock=owner",390,844,extra=seed.replace('"by": "u2"','"by": "u2"')+"window.__MOCK.db['statics/s1/reviews/rv1/private/main']="+json.dumps({"codes":[],"ana":ana,"anaAt":1,"video":{"v":"M_HWBEQI62A","t0":p1["s"]-600000},"marks":[]})+";")
     await p.wait_for_timeout(500)
