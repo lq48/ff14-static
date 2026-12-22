@@ -138,10 +138,10 @@ footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, YOUTUBE_API_KEY, DIRECTORY } from "./config.js";
 import { mountNav } from "./nav.js?v=15";
 import { esc, safeUrl, jobIcon, JOB } from "./common.js?v=5";
-import * as RC from "./review-core.js?v=5";
-import * as MIT from "./review-mit.js?v=3";
-import * as E from "./review-evidence.js?v=1";
-import * as RP from "./review-replay.js?v=2";
+import * as RC from "./review-core.js?v=6";
+import * as MIT from "./review-mit.js?v=4";
+import * as E from "./review-evidence.js?v=2";
+import * as RP from "./review-replay.js?v=3";
 import * as FL from "./fflogs.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -161,7 +161,12 @@ const qs = new URLSearchParams(location.search);
 let tid = qs.get("team") || "", rid = qs.get("r") || "";
 let conclusion = qs.get("tab") === "notes", overview = null;
 const resume = new Map();
-let play = Number(qs.get("play")) || 0, playAt = null, rp = null; // 影片復盤：目前場次、要跳到的場內毫秒、播放器
+// 保留場內時間，重新整理、授權返回或瀏覽器前進時仍回到同一招。
+function readAt(params) {
+  const raw = params.get("at");
+  return /^\d{1,9}$/.test(raw || "") ? Number(raw) : null;
+}
+let play = Number(qs.get("play")) || 0, playAt = readAt(qs), rp = null; // 影片復盤：目前場次、要跳到的場內毫秒、播放器
 const priv = {}; // 私人資料快取 {rid: 資料}
 let me = null, isOwner = false, st = null, members = {}, reviews = [], ready = false;
 let view = "list", draft = null, dirty = false, busy = "", err = "", toastT = null, armed = {};
@@ -260,10 +265,14 @@ function mountReplay(app) {
   app.innerHTML = '<div class="rp-nav">' + backList() + '<h1>' + esc(titleOf(r)) + '</h1>' + tabs(r,"play") + '</div>' + '<div id="rpRoot"></div>';
   rp = RP.mount($("#rpRoot"), { data: pv.ana, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, filters: resume.get(id)?.filters, connected: FL.connected, query: FL.query, start: { no: play, at: playAt }, key: YOUTUBE_API_KEY, esc, toast,
     save: patch => patchPrivate(id, patch),
-    onPull: no => { if (rid === id && play && no !== play) { play = no; history.replaceState(null, "", urlOf()); } } });
-  rp.id = id; playAt = null;
+    onPull: (no, at) => {
+      if (rid !== id || !play || (play === no && playAt === at)) return;
+      play = no; playAt = at;
+      history.replaceState(null, "", urlOf());
+    } });
+  rp.id = id;
 }
-const urlOf = () => "?team=" + encodeURIComponent(tid) + (rid ? "&r=" + encodeURIComponent(rid) + (play ? "&play=" + play : conclusion ? "&tab=notes" : "") : "");
+const urlOf = () => "?team=" + encodeURIComponent(tid) + (rid ? "&r=" + encodeURIComponent(rid) + (play ? "&play=" + play + (playAt == null ? "" : "&at=" + playAt) : conclusion ? "&tab=notes" : "") : "");
 function listHTML() {
   const L = reviews.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt || 0) - (a.createdAt || 0));
   return backTeam() + '<h1>復盤紀錄</h1><p class="sub">' + (canEdit() ? '分析和影片只有你看得到。寫好結論按「發布」，隊友才會看到結論。' : '每次團練的進度與下次重點。') + '</p>' +
@@ -308,7 +317,7 @@ function detailHTML(r) {
 /* ===== 分析結果 ===== */
 const job = j => JOB[j] ? jobIcon(j, 18) : (j ? '<span class="muted" style="font-size:12px">' + esc(j) + '</span>' : '');
 const who = (pl, i) => { const p = pl[i] || {}; return '<span class="who">' + job(p.j) + esc(p.n || "?") + '</span>'; };
-const goBtn = (no, t) => view === "edit" ? '' : '<button class="go" data-play="' + Number(no) + '" data-at="' + Math.round(t || 0) + '" aria-label="復盤第 ' + Number(no) + ' 場">逐場復盤 ›</button>';
+const goBtn = (no, t, timed = false) => view === "edit" ? '' : '<button class="go" data-play="' + Number(no) + '" data-at="' + Math.round(t || 0) + '" aria-label="復盤第 ' + Number(no) + ' 場' + (timed ? ' ' + E.time(t) : '') + '">' + (timed ? '▶ ' + E.time(t) : '逐場復盤 ›') + '</button>';
 const ph = n => '<span class="ph">' + esc(RC.phaseLabel(n)) + '</span>';
 function anaHTML(data) {
   const G = RC.analyze(data);
@@ -352,8 +361,8 @@ function mitHTML(g, data, reps) {
   const M = MIT.analyzeMit(g, data);
   if (!M) return '<h3>減傷</h3><p class="hint">這筆紀錄是舊版分析，按「編輯／重新分析」再分析一次就能看到減傷分析。</p>';
   const pullUrl = no => { const p = g.pulls.find(x => x.no === no); const c = p && (reps[p.r] || {}).c; return c ? safeUrl(reportUrl(c, p.f)) : ""; };
-  const missTag = m => { const u = pullUrl(m.no); const t = '#' + m.no + (m.wipeIn != null ? '・' + Math.round(m.wipeIn / 1000) + ' 秒後滅' : ''); return '<span class="miss' + (m.wipeIn != null ? ' w' : '') + '">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t)) + '</span>' + goBtn(m.no, m.t); };
-  let h = '<h3>減傷：本晚重點</h3>' + (M.highlights.length ? '<ul class="hl">' + M.highlights.map(x => '<li class="l' + x.lv + '"><span>' + esc(x.txt) + (x.no ? goBtn(x.no, x.t) : '') + '</span></li>').join("") + '</ul>' : '<p class="hint">沒有發現明顯的漏放。</p>');
+  const missTag = m => { const u = pullUrl(m.no); const t = '#' + m.no + (m.wipeIn != null ? '・' + Math.round(m.wipeIn / 1000) + ' 秒後滅' : ''); return '<span class="miss' + (m.wipeIn != null ? ' w' : '') + '">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t) + '</a>' : esc(t)) + '</span>' + goBtn(m.no, m.t, true); };
+  let h = '<h3>減傷：本晚重點</h3>' + (M.highlights.length ? '<ul class="hl">' + M.highlights.map(x => '<li class="l' + x.lv + '"><span>' + esc(x.txt) + (x.no ? goBtn(x.no, x.t, true) : '') + '</span></li>').join("") + '</ul>' : '<p class="hint">沒有發現明顯的漏放。</p>');
   const cov = M.coverage.filter(c => c.reached >= 2);
   if (cov.length) h += '<details class="pulls"><summary>全體 AOE 的減傷（' + cov.length + '）</summary><div class="tw"><table class="t"><thead><tr><th>招式</th><th class="n">打到</th><th class="n">有減傷</th><th class="n">平均減傷</th></tr></thead><tbody>' +
     cov.map(c => '<tr><td>' + esc(c.label) + '</td><td class="n">' + c.reached + '</td><td class="n">' + c.withMit + '</td><td class="n">' + mitTxt(c.mit) + '</td></tr>').join("") + '</tbody></table></div><p class="hint">「有減傷」：那一刻有團減 buff 或 Boss 身上有雪仇類 debuff。平均減傷：被打到的人受到的傷害倍率（盾另計）。</p></details>';
@@ -511,7 +520,7 @@ function start() {
 }
 document.getElementById("app").addEventListener("click", onClick);
 document.addEventListener("input", onInput);
-window.addEventListener("popstate", () => { const p = new URLSearchParams(location.search); rid = p.get("r") || ""; conclusion = p.get("tab") === "notes"; play = Number(p.get("play")) || 0; playAt = null; view = "list"; draft = null; render(); });
+window.addEventListener("popstate", () => { const p = new URLSearchParams(location.search); rid = p.get("r") || ""; conclusion = p.get("tab") === "notes"; play = Number(p.get("play")) || 0; playAt = readAt(p); view = "list"; draft = null; render(); });
 window.addEventListener("beforeunload", e => { if (view === "edit" && dirty) { e.preventDefault(); e.returnValue = ""; } });
 
 // FFLogs 授權回來（網址帶 code）：換 token、回到原本的頁面、還原草稿
@@ -521,7 +530,7 @@ async function boot() {
     const back = await FL.finishLogin();
     if (back !== null) {
       history.replaceState(null, "", location.pathname + back);
-      const p = new URLSearchParams(back); tid = p.get("team") || ""; rid = p.get("r") || ""; play = Number(p.get("play")) || 0;
+      const p = new URLSearchParams(back); tid = p.get("team") || ""; rid = p.get("r") || ""; play = Number(p.get("play")) || 0; playAt = readAt(p);
       toast("已連結 FFLogs");
     }
   } catch (e) {

@@ -21,14 +21,15 @@ export function reindexMarks(marks, prev, next) {
 export function occurrences(p, data) {
   const seen = new Map();
   return [...(p.oc || []), ...(p.small || [])].sort((a, b) => a.t - b.t).map(o => {
-    const name = data.ab[o.a] || "未知招式";
-    const key = [p.e, o.ph, o.id ?? o.a].join("/");
+    const name = data.ab?.[o.a] || "未知招式";
+    // v2 只有顯示名稱索引。階段必須入鍵，否則雙塔的 9900 與奈爾的 9925 都會變成同一顆「火球」。
+    const key = [p.e, o.ph, o.id == null ? "a" + o.a : "id" + o.id].join("/");
     let nth = (seen.get(key) || 0) + 1;
     // 絕巴哈開場兩顆火球約 17s、37s，舊檔漏記第一顆時仍能比到第二顆。
     const opening = p.mp && o.ph === 1 && (o.id === 9900 || (!o.id && name === "火球"));
     if (opening && o.t > 27000) nth = Math.max(nth, o.t < 55000 ? 2 : 3);
     seen.set(key, nth);
-    return { ...o, key: key + "/" + nth, label: "P" + o.ph + " " + name + " · 第 " + nth + " 次", opening: opening && nth <= 2 };
+    return { ...o, n: nth, skillKey: key, key: key + "/" + nth, label: "P" + o.ph + " " + name + " · 第 " + nth + " 次", opening: opening && nth <= 2 };
   });
 }
 export function nearby(p, o) {

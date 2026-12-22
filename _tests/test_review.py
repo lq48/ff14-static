@@ -61,7 +61,7 @@ async def m():
     b=await browser(pw)
     # ---------- 純計算 ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=5');const MIT=await import('./review-mit.js?v=3');
+    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=6');const MIT=await import('./review-mit.js?v=4');
       const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);
       const [g]=R.analyze(d);const ma=MIT.analyzeMit(g,d);
       const old=R.normalize([{code:S.code,rep:{...S,masterData:null},entries:S.entries.map(e=>({...e,events:[]})),markers:S.markers}]);const [go]=R.analyze(old);
@@ -85,7 +85,7 @@ async def m():
         hp5:R.progressText({ph:5,mp:1,hp:[{g:0,n:'巴哈姆特・始祖',v:0,t:5},{g:0,n:'巴哈姆特・始祖',v:62,t:9}]}),
         mF:g.mechanics.find(m=>m.a==='火球'),dm:g.hasDeathMit,st:d.st,
         hl:ma.highlights,hab:ma.habits.map(h=>h.n+'|'+h.s+'|'+h.occ+'|'+h.used+'/'+h.eligible+'|'+h.miss.map(m=>m.no+':'+m.wipeIn).join(',')),
-        basic:ma.basic.map(b=>b.n+'|'+b.s+'|'+b.cast+'|'+b.cnt),cov:ma.coverage.filter(c=>c.reached>=3).map(c=>c.label+' '+c.withMit+'/'+c.reached),
+        basic:ma.basic.map(b=>b.n+'|'+b.s+'|'+b.cast+'|'+b.cnt),cov:ma.coverage.map(c=>c.label+' '+c.withMit+'/'+c.reached),
         first1:p1.first.map(x=>d.pl[x.p].n).sort(),cause1:d.ab[p1.cause.a],
         top:g.players[0].n,topF:g.players[0].firsts,sumF:g.players.reduce((n,x)=>n+x.firsts,0),
         mech0:g.mechanics[0].a,fix:d.ab.includes('雙塔自動攻擊'),unk:R.abilityName({name:'unknown_26ff',guid:1}),nd:R.abilityName(null),
@@ -114,11 +114,11 @@ async def m():
     mf=r["mF"]
     ok(r["dm"] and mf and abs(mf["mit"]-0.09)<0.02 and abs(mf["shield"]-0.67)<0.02,f"死亡時減傷：被火球打死平均只減了 9%、67% 有盾（{mf and round(mf['mit'],3)}／{mf and round(mf['shield'],3)}）")
     ok({"堅角清汁","聖光幕簾","均衡預後","野戰治療陣","鼓舞","命運之輪"}<=set(r["st"]),"減傷名稱用 FFLogs 給的繁中名稱")
-    ok("Cirtus|堅角清汁|P1 火球（第 1 次）|17/18|24:2000" in [h.rsplit('|',1)[0]+'|'+h.rsplit('|',1)[1][:7] for h in r["hab"]] or any(h.startswith("Cirtus|堅角清汁|P1 火球（第 1 次）|17/18|24:") for h in r["hab"]),"習慣：Cirtus 在第 1 次火球放堅角清汁（17/18 場），第 24 場漏放")
-    ok(r["hl"][0]["lv"]==3 and "第 24 場漏放" in r["hl"][0]["txt"] and "秒後滅團" in r["hl"][0]["txt"],"本晚重點第一條：漏放後很快滅團")
+    ok("Cirtus|堅角清汁|P1 火球（第 1 次）|17/17|" in r["hab"],"第 24 場 P1 有堅角清汁，不能混入 P2 同名火球誤報漏放")
+    ok(not any(x.get("no")==24 for x in r["hl"]),"原始報告第 24 場沒有跨階段誤報")
     ok(any("山壯 整晚沒有放過雪仇" in x["txt"] for x in r["hl"]) and any("飛雷虛 整晚沒有放過牽制" in x["txt"] for x in r["hl"]) and any("Paku 整晚沒有放過昏亂" in x["txt"] for x in r["hl"]),"職能減傷整晚 0 次會提醒")
     ok(any(x["txt"]=="Jman 放了 1 次雪仇，但都沒有蓋到全體 AOE" for x in r["hl"]) and not any("Jman 整晚沒有放過" in x["txt"] for x in r["hl"]),"有放但沒蓋到 AOE 不會說成沒放過")
-    ok("P1 火球（第 1 次） 18/18" in r["cov"],"全體 AOE 覆蓋：第 1 次火球 18 場都有減傷")
+    ok("P1 火球（第 1 次） 17/17" in r["cov"] and "P2 火球 1/1" in r["cov"],"P1 與 P2 的火球覆蓋分列，合計 18 次")
     ok(r["fix"] and r["unk"]=="未命名技能（26FF）" and r["nd"]=="非傷害致死","沒有名稱的技能：手動補的名稱、未命名、非傷害致死")
     ok(r["st1"]=="1@0 2@80 3@90" and r["st2"]==1,"自己切階段：依序認標誌技能，前一階段沒進去就不往後跳")
     ok(r["st3"]=="12","有階段資料的副本用 FFLogs 的 phaseTransitions")
@@ -147,7 +147,7 @@ async def m():
     ok(await p.locator(".enc h3",has_text="各階段").count()==1,"絕巴哈有自己切的階段表")
     t=await p.locator(".enc").inner_text()
     ok("P2" in t and "奈爾剩 73.7%" in t,"第 24 場進 P2，顯示奈爾血量")
-    ok("減傷：本晚重點" in t and "第 24 場漏放" in t,"顯示減傷本晚重點")
+    ok("減傷：本晚重點" in t and "第 24 場漏放" not in t and "整晚沒有放過雪仇" in t,"本晚重點保留職能減傷提示，排除錯誤的 P1 漏放")
     ok("死時減傷" in t,"滅團原因表有死時減傷")
     ok("階段是依各階段的標誌技能自動判斷" in t,"說明階段是網站判斷的")
     await p.click('[data-a="save"]');await p.wait_for_timeout(500)
@@ -166,11 +166,7 @@ async def m():
     pd=p.locator("details.pulls",has=p.locator("summary",has_text="每一場"))
     await pd.locator("summary").click();await p.wait_for_timeout(100)
     ok(await pd.locator("tbody tr").count()==24,"每一場的列表")
-    hd=p.locator("details.pulls",has=p.locator("summary",has_text="減傷習慣"))
-    await hd.locator("summary").click();await p.wait_for_timeout(100)
-    ok(await hd.locator(".miss.w").count()>=1,"減傷習慣表：漏放後滅團的場次標紅")
-    ok(await hd.locator("[data-play]").count()>=1,"漏放的場次可以跳影片")
-    ok(await hd.locator(".miss a").first.get_attribute("href")=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=24","漏放的場次連到 FFLogs 那一場")
+    ok(not await p.locator(".hl [data-play]").count(),"第 24 場 03:40 的 P2 火球不會被列為 P1 漏放跳點")
     href=await pd.locator("tbody tr a").first.get_attribute("href")
     ok(href=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=1","場次連到 FFLogs 那一場")
     # 刪除要按兩次
@@ -183,26 +179,58 @@ async def m():
 
     # ---------- 影片復盤（用舊格式的紀錄：同時測自動搬進 private） ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    ana=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=5');return R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);}""",SAMPLE)
-    pure=await p.evaluate("""async(D)=>{const P=await import('./review-replay.js?v=2');const ps=P.buildPulls(D);const p24=ps.find(x=>x.f===24);
+    ana=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=6');return R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);}""",SAMPLE)
+    # 舊版沒有技能 ID。另造一筆第 13 場 P1 第二顆缺野戰治療陣的正例，保留實際受擊、死亡時間。
+    legacy=await p.evaluate("""async d=>{
+      const R=await import('./review-core.js?v=6'), M=await import('./review-mit.js?v=4');
+      for(const p of d.pulls){delete p.small; for(const o of p.oc) delete o.id;}
+      d.v=2;
+      const ma=M.analyzeMit(R.analyze(d)[0],d);
+      const item=d.pulls[12].oc.find(o=>o.t===36507);
+      item.mt=item.mt.split(' ').filter(tok=>d.st[tok.split('.')[1]]!=='野戰治療陣').join(' ');
+      const positive=M.analyzeMit(R.analyze(d)[0],d);
+      return {ma:ma.coverage.map(c=>[c.label,c.reached]),wrong:ma.misses.length,hl:positive.highlights[0],d};
+    }""",ana)
+    ok(legacy['wrong']==0 and ['P1 火球（第 1 次）',17] in legacy['ma'] and ['P2 火球',1] in legacy['ma'],"v2 無技能 ID 仍能正確分開兩個階段")
+    h=legacy['hl']
+    ok(h['lv']==3 and h['no']==13 and h['t']==36507 and "P1 火球（第 2 次）" in h["txt"] and "2 秒後滅團" in h["txt"],"真漏放對應第 13 場第二顆，時間和減傷線索一致")
+    cases=await p.evaluate("""async d=>{
+      const M=await import('./review-mit.js?v=4');
+      const p=d.pulls[23], first=p.oc[0], second=p.oc[1];
+      const same={...first,id:99999,t:20000,mt:""};
+      const small={...first,k:2};
+      const hit={...second,n:1};
+      const summary=(oc,small=[])=>M.analyzeMit({pulls:[{...p,no:1,oc,small}]},d).coverage.map(x=>[x.label,x.t]);
+      return [summary([first,same]),summary([hit],[small]),summary([hit])];
+    }""",ana)
+    ok(len(cases[0])==2 and cases[0][1][1]==20000,"同階段同名但技能 ID 不同也不合併")
+    ok(cases[1]==cases[2]==[["P1 火球（第 2 次）",36702]],"第一顆不足 4 人或未記錄，不會把第二顆當成第一顆")
+    pure=await p.evaluate("""async(D)=>{const P=await import('./review-replay.js?v=3');const ps=P.buildPulls(D);const p24=ps.find(x=>x.f===24);
       return {v:['https://youtu.be/M_HWBEQI62A?t=3','https://www.youtube.com/live/M_HWBEQI62A?si=x','https://studio.youtube.com/video/M_HWBEQI62A/edit','M_HWBEQI62A','https://example.com/watch?v=M_HWBEQI62A','亂打'].map(x=>(P.parseVideo(x)||{}).v||null),
         t:P.parseVideo('https://dj8ps3cfl.github.io/ff14-prog-tracker/#/replay/PZbGBNQVJc6fmLt8?v=M_HWBEQI62A&t0=1797771818000'),
-        sec:P.videoSec({s:1000000},5000,900000),ev:P.eventsOf(p24,D),draft:P.conclusionDraft(D),names:D.pl.map(x=>x.n),
-        ni:P.namesIn('shiro一 的火球，打了 33 場',['Shiro一','33','Jman'])}}""",ana)
+        sec:P.videoSec({s:1000000},5000,900000),ev:P.eventsOf(p24,D),ev13:P.eventsOf(ps.find(x=>x.f===13),D),draft:P.conclusionDraft(D),names:D.pl.map(x=>x.n),
+        ni:P.namesIn('shiro一 的火球，打了 33 場',['Shiro一','33','Jman'])}}""",legacy["d"])
     ok(pure["v"]==["M_HWBEQI62A"]*4+[None,None],"看得懂各種 YouTube 網址，其他網站不收")
     ok(pure["t"]=={"v":"M_HWBEQI62A","t0":1797771818000},"影片復盤連結的 t0 直接沿用")
     ok(pure["sec"]==105,"影片秒數＝開打時間＋場內時間−t0")
-    ok({"aoe","death","miss"}=={e["k"] for e in pure["ev"]} and all(a["t"]<=c["t"] for a,c in zip(pure["ev"],pure["ev"][1:])),"第 24 場的事件：全體 AOE、漏放、倒下，依時間排")
+    ok({"aoe","death","miss"}=={e["k"] for e in pure["ev13"]} and not any(e["k"]=="miss" for e in pure["ev"]) and all(a["t"]<=c["t"] for a,c in zip(pure["ev"],pure["ev"][1:])),"第 13 場有漏放，第 24 場沒有誤報，時間軸依序排列")
     ok("主要卡在" in pure["draft"] and "旋風" in pure["draft"] and not any(n in pure["draft"] for n in pure["names"]),"結論草稿只講機制，沒有人名")
     ok(pure["ni"]==["Shiro一"],"人名檢查：不分大小寫，純數字的暱稱不算")
     await ctx.close()
     OLD=json.dumps({"date":"2026-12-20","title":"初見","notes":"","next":"","codes":["PZbGBNQVJc6fmLt8"],"ana":ana,"anaAt":1,"createdAt":1,"updatedAt":1,"by":"u2"})
     seed=f"window.__MOCK.db['statics/s1'].modules.review='all';window.__MOCK.db['statics/s1/reviews/rv1']={OLD};"
-    ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&mock=owner",extra=seed)
+    missSeed=seed+"window.__MOCK.db['statics/s1/reviews/rv1'].ana="+json.dumps(legacy['d'])+";"
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&mock=owner",extra=missSeed)
     d=await p.evaluate("({a:window.__MOCK.db['statics/s1/reviews/rv1'],b:window.__MOCK.db['statics/s1/reviews/rv1/private/main']})")
     ok("ana" not in d["a"] and "codes" not in d["a"] and d["a"]["shared"] is False and len(d["b"]["ana"]["pulls"])==24,"舊紀錄打開時自動把分析搬進 private")
+    hd=p.locator("details.pulls",has=p.locator("summary",has_text="減傷習慣"))
+    await hd.locator("summary").click();await p.wait_for_timeout(100)
+    ok(await hd.locator(".miss.w").count()==1,"減傷習慣表：漏放後滅團的場次標紅")
+    ok(await hd.locator("[data-play]").count()>=1,"漏放的場次可以跳影片")
+    ok(await hd.locator(".miss a").first.get_attribute("href")=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=13","漏放的場次連到 FFLogs 那一場")
+    ok("0:36.50" in await p.inner_text(".hl [data-play]") and await p.get_attribute(".hl [data-play]","data-at")=="36507","總覽按鈕顯示場內時間，保留毫秒定位")
     await p.click(".hl [data-play]");await p.wait_for_timeout(300)
-    ok("play=24" in p.url and await p.locator("#rpBody").is_hidden(),"從本晚重點進影片復盤；還沒有影片時先要網址")
+    ok("play=13&at=36507" in p.url and await p.locator("#rpBody").is_hidden(),"從本晚重點進影片復盤；還沒有影片時先要網址")
     await p.fill("#rpUrl","亂打");await p.click("#rpForm button");ok(await p.locator("#rpErr").is_visible(),"看不懂的網址有提示")
     await p.fill("#rpUrl","https://youtu.be/M_HWBEQI62A");await p.click("#rpForm button");await p.wait_for_timeout(300)
     ok(await p.locator('#rpList [data-rp="start"]').first.is_disabled(),"還沒對齊時不能跳")
@@ -210,6 +238,12 @@ async def m():
     await p.evaluate("__yt.t=600");await p.select_option("#rpPick","1");await p.click('[data-rp="align"]');await p.wait_for_timeout(900)
     v=await p.evaluate("window.__MOCK.db['statics/s1/reviews/rv1/private/main'].video")
     ok(v=={"v":"M_HWBEQI62A","t0":p1["s"]-600000},"手動對齊：算出 t0 並存進私人資料")
+    where=600+(ana['pulls'][12]['s']-p1['s']+36507)/1000-5
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-where)<0.01 and '第 13 場' in await p.inner_text('#rpTitle'),"拿第 1 場對齊後自動返回原本選的第 13 場第二顆火球前 5 秒")
+    await p.select_option('#rpLead','0')
+    await p.locator('#rpEvs button',has_text='火球 · 第 2 次').click()
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-where-5)<0.01,"提前 0 秒時直接跳到受擊秒數")
+    await p.select_option('#rpLead','5')
     await p.click('#rpList [data-no="24"] [data-rp="start"]');await p.wait_for_timeout(500)
     want=600+(p24["s"]-p1["s"])/1000-2
     ok(abs(await p.evaluate("__yt.seeks.at(-1)")-want)<0.01,"跳到第 24 場開打前 2 秒")
@@ -228,6 +262,9 @@ async def m():
     await p.screenshot(path=os.path.join(OUT,"review_replay.png"),full_page=True)
     await p.click('[data-a="unplay"]');await p.wait_for_timeout(200)
     ok(await p.evaluate("__yt.dead")==1 and await p.locator("text=團滅分析").count()>=1,"離開時關掉播放器，回到分析")
+    await p.click('.hl [data-play]');await p.wait_for_timeout(400)
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-(where+1))<0.01 and 'P1 火球 · 第 2 次' in await p.inner_text('#rpEvidence'),"已有影片時，本晚重點使用微調後的時間定位場次與招式")
+    await p.click('[data-a="unplay"]')
     # 結論：草稿、筆記、人名提醒、發布
     await p.click('[data-a="edit"]');await p.click('[data-a="fill"]');await p.click('[data-a="fillm"]')
     n=await p.input_value("#fNotes")
@@ -241,6 +278,11 @@ async def m():
     ok(r["d"]["shared"] is True and "ana" not in r["d"] and r["v"]["video"] and len(r["v"]["marks"])==1,"第二次才發布；影片和筆記沒有被編輯蓋掉")
     await p.screenshot(path=os.path.join(OUT,"review_detail.png"))
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+    saved=missSeed+"window.__MOCK.db['statics/s1/reviews/rv1/private/main']="+json.dumps({"codes":[],"ana":legacy["d"],"video":v,"marks":[]})+";"
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&play=13&at=36507&mock=owner",extra=saved)
+    await p.reload();await p.wait_for_timeout(900)
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-where)<0.01 and 'P1 火球 · 第 2 次' in await p.inner_text('#rpEvidence') and not errs,"重整帶有場次和時間的網址，保留本晚重點跳點")
     await ctx.close()
     # 同機制對照：保留 4 人以下的火球，切換到有 5 人受擊的場次。用模擬播放器驗證時間。
     detail_log=[]
@@ -275,7 +317,7 @@ async def m():
     await p.click('[data-a="save"]');await p.wait_for_timeout(350)
     x=await p.evaluate("({pub:__MOCK.db['statics/s1/reviews/rv1'],pv:__MOCK.db['statics/s1/reviews/rv1/private/main']})")
     ok("verdicts" not in x["pub"] and x["pv"]["verdicts"]["PZbGBNQVJc6fmLt8_10"]["state"]=="done" and x['pv']['marks'][0]['t']==36652,"判定只存私人資料，編輯後保留時間筆記")
-    remap=await p.evaluate("""async()=>{const E=await import('./review-evidence.js?v=1');
+    remap=await p.evaluate("""async()=>{const E=await import('./review-evidence.js?v=2');
       const a={reps:[{c:'A'}],pulls:[{r:0,f:1}]},b={reps:[{c:'B'},{c:'A'}],pulls:[{r:0,f:1},{r:1,f:1}]};
       return E.reindexMarks([{no:1,t:900}],a,b)[0].no;}""")
     ok(remap==2,"多份報告重排時以 report 和 fight ID 對回筆記")

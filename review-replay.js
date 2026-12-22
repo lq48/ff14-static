@@ -4,10 +4,10 @@
    t0 來源：貼上的網址帶 t0=、紀錄裡存好的、YouTube 直播開始時間（要設定 YOUTUBE_API_KEY）、手動對一次。
    上半是純函式（測試直接呼叫），下半的 mount() 才碰畫面與播放器。
 */
-import * as RC from "./review-core.js?v=5";
-import * as MIT from "./review-mit.js?v=3";
+import * as RC from "./review-core.js?v=6";
+import * as MIT from "./review-mit.js?v=4";
 
-import * as E from "./review-evidence.js?v=1";
+import * as E from "./review-evidence.js?v=2";
 
 const VID = /^[A-Za-z0-9_-]{11}$/;
 // 貼上的網址 → {v 影片代碼, t0 對齊時間或 null}；看得懂一般網址、youtu.be、直播、嵌入、工作室編輯頁，以及帶 v= 和 t0= 的影片復盤連結
@@ -105,16 +105,16 @@ export async function liveStart(v, key) {
   return Date.parse(((it || {}).liveStreamingDetails || {}).actualStartTime || "") || null;
 }
 const ERR = { 2: "影片網址不對", 5: "這部影片無法在這裡播放", 100: "找不到這部影片，可能刪除了或設成私人（「不公開」可以用，「私人」不行）", 101: "這部影片不允許嵌入，請到 YouTube 工作室打開「允許嵌入」", 150: "這部影片不允許嵌入，請到 YouTube 工作室打開「允許嵌入」", 153: "YouTube 拒絕播放（瀏覽器沒有送出來源網址，請檢查隱私外掛）" };
-const LEADS = [3, 5, 10, 20], LEAD_KEY = "reviewLead";
+const LEADS = [0, 3, 5, 10, 20], LEAD_KEY = "reviewLead";
 
-/* c：{data 分析資料, video:{v,t0}|null, marks:[{id,no,t,txt}], start:{no,at}|null, key YouTube 金鑰, esc, toast, save(patch) 存進私人資料, onPull(no) 換場次時通知}
+/* c：{data 分析資料, video:{v,t0}|null, marks:[{id,no,t,txt}], start:{no,at}|null, key YouTube 金鑰, esc, toast, save(patch) 存進私人資料, onPull(no,at) 換場或跳到指定事件時通知}
    回傳 {destroy, jump(no, 場內毫秒)} */
 export function mount(root, c) {
   const { esc, data } = c, pulls = buildPulls(data), byNo = new Map(pulls.map(p => [p.no, p]));
   const multi = new Set(pulls.map(p => p.e)).size > 1;
   let video = c.video ? { ...c.video } : null, marks = (c.marks || []).slice(), player = null, ready = false, dead = false, gen = 0;
   let sel = byNo.get((c.start || {}).no) || pulls[0] || null, evs = [], timer = null, saveT = null, pendingJump = c.start || null, last = null;
-  let lead = 5; try { const n = Number(localStorage.getItem(LEAD_KEY)); if (LEADS.includes(n)) lead = n; } catch (e) { }
+  let lead = 5; try { const n = Number(localStorage.getItem(LEAD_KEY) ?? 5); if (LEADS.includes(n)) lead = n; } catch (e) { }
   const $ = s => root.querySelector(s);
   const aligned = () => !!(video && video.t0 != null);
 
@@ -266,7 +266,7 @@ export function mount(root, c) {
     const t = at ?? mechanism(sel)?.t ?? sel.cause?.t;
     const i = t == null ? 0 : evs.findIndex(e => e.t >= t);
     inspect(i < 0 ? evs.length - 1 : i);
-    if (c.onPull) c.onPull(sel.no);
+    c.onPull?.(sel.no, at ?? null);
   }
   function inspect(i) {
     selected = i;
@@ -364,17 +364,28 @@ export function mount(root, c) {
     root.querySelectorAll('[data-rp="nudge"]').forEach(b => { b.disabled = !aligned(); });
     videoButtons();
   }
-  function seek(p, ms) {
-    if (!ready || !aligned()) { pendingJump = { no: p.no, at: ms + lead * 1000 }; return; }
+  function seek(p, ms, at = null) {
+    c.onPull?.(p.no, at);
+    if (!ready || !aligned()) { pendingJump = { no: p.no, at }; return; }
     const s = Math.max(0, videoSec(p, ms, video.t0));
-    if (!inRange(s) || videoSec(p,Math.min(p.d,Math.max(0,ms + lead*1000)),video.t0) < 0) { following = false; player.pauseVideo(); c.toast("這個時間點不在影片範圍內"); return; }
-    following = true; last = { p, ms }; lastSeek = Date.now();
-    if (!sel || sel.no !== p.no) { sel = p; drawSel(); }
+    if (!inRange(s) || !inRange(videoSec(p, at ?? Math.max(ms,0),video.t0))) { following = false; player.pauseVideo(); c.toast("這個時間點不在影片範圍內"); return; }
+    following = true; last = { p, ms, at }; lastSeek = Date.now();
+    if (!sel || sel.no !== p.no) { sel = p; drawSel(at); }
     player.seekTo(s, true); player.playVideo();
     const r = $(".rp-player").getBoundingClientRect();
     if (r.top < 65 || r.bottom > innerHeight) $(".rp-player").scrollIntoView({ block: "start" });
   }
-  const jump = (no, at) => { const p = byNo.get(Number(no)); if (p) seek(p, at == null ? 0 : Math.max(-3000, at - lead * 1000)); };
+  const jump = (no, at) => { const p = byNo.get(Number(no)); if (p) seek(p, at == null ? 0 : Math.max(-3000, at - lead * 1000), at ?? null); };
+  function resumeJump() {
+    if (!pendingJump || !ready || !aligned()) return false;
+    const { no, at } = pendingJump;
+    pendingJump = null;
+    const p = byNo.get(no);
+    if (!p) return false;
+    if (sel !== p) { sel = p; drawSel(at); }
+    jump(no, at);
+    return true;
+  }
   const wipeT = p => p.cause ? p.cause.t : p.d;
   function setT0(v, msg) { video.t0 = Math.round(v); saveVideo(); drawVideo(); c.toast(msg); }
   async function auto() {
@@ -384,7 +395,7 @@ export function mount(root, c) {
       if (dead || !video || video.v !== id) return;
       if (t && !aligned()) {
         setT0(t, "已用直播開始時間對齊，可能差幾秒，可以再微調");
-        if (pendingJump && ready) { const j = pendingJump; pendingJump = null; jump(j.no,j.at); }
+        resumeJump();
         return;
       }
       if (aligned()) return;
@@ -401,7 +412,7 @@ export function mount(root, c) {
     let YT; try { YT = await loadYT(); } catch (e) { err(e.message); return; }
     if (dead || my !== gen) return;
     player = new YT.Player("rpYT", { videoId: video.v, playerVars: { rel: 0, playsinline: 1 }, events: {
-      onReady: () => { if (dead || my !== gen) return; ready = true; drawVideo(); if (pendingJump && aligned()) { const j = pendingJump; pendingJump = null; jump(j.no, j.at); } },
+      onReady: () => { if (dead || my !== gen) return; ready = true; drawVideo(); resumeJump(); },
       onStateChange: () => { if (!dead && my === gen) drawVideo(); },
       onError: e => { if (my === gen) err(ERR[e.data] || "影片播放失敗（" + e.data + "）"); }
     } });
@@ -411,7 +422,7 @@ export function mount(root, c) {
     const now = video.t0 + player.getCurrentTime() * 1000, p = pullAt(pulls, now);
     // YouTube 尚在跳轉時可能短暫回傳上一場的秒數。
     if (p && p.no !== sel.no && Date.now() - lastSeek < 350) return;
-    if (p && p.no !== sel.no) { sel = p; drawSel(now - p.s); }
+    if (p && p.no !== sel.no) { sel = p; drawSel(Math.round(now - p.s)); }
     const h = $("#rpHead"); if (!h || !sel) return;
     const rel = now - sel.s; h.hidden = rel < 0 || rel > sel.d; h.style.left = Math.max(0, Math.min(100, rel / sel.d * 100)) + "%";
     $("#rpClock").textContent = h.hidden ? "場次間隔" : E.time(rel);
@@ -455,14 +466,15 @@ export function mount(root, c) {
     else if (a === "mark") { const m = marks.find(x => x.id === b.dataset.id); if (m && byNo.has(m.no)) {
       const i = evs.findIndex(e => e.t === m.t);
       if (i >= 0) inspect(i);
-      seek(byNo.get(m.no), m.t - lead * 1000);
+      seek(byNo.get(m.no), m.t - lead * 1000, m.t);
     } }
     else if (a === "mdel") { marks = marks.filter(x => x.id !== b.dataset.id); drawMarks(); c.save({ marks }).catch(fail); }
     else if (a === "prev") step(-1); else if (a === "next") step(1);
     else if (a === "back") rel5(-5); else if (a === "fwd") rel5(5); else if (a === "play") toggle();
     else if (a === "slow") { if (!ready) return; const on = b.getAttribute("aria-pressed") !== "true"; player.setPlaybackRate(on ? 0.5 : 1); b.setAttribute("aria-pressed", on); b.classList.toggle("primary", on); }
-    else if (a === "align") { if (!ready) return; const q = byNo.get(Number($("#rpPick").value)); pendingJump = null; sel = q; setT0(q.s - player.getCurrentTime() * 1000, "已對齊第 " + q.no + " 場"); drawSel(); }
-    else if (a === "nudge") { setT0(video.t0 - Number(b.dataset.n) * 1000, "已微調"); if (last) seek(last.p, last.ms); }
+    else if (a === "align") { if (!ready) return; const q = byNo.get(Number($("#rpPick").value)); last = null; setT0(q.s - player.getCurrentTime() * 1000, "已對齊第 " + q.no + " 場");
+      if (!resumeJump()) { sel = q; drawSel(); } }
+    else if (a === "nudge") { setT0(video.t0 - Number(b.dataset.n) * 1000, "已微調"); if (last) seek(last.p, last.ms, last.at); }
     else if (a === "auto") auto();
   }
   function onSubmit(e) {
@@ -472,7 +484,7 @@ export function mount(root, c) {
     if (!v) { err("看不懂這個網址，請貼上 YouTube 影片的網址"); return; }
     if (ready && video && v.v === video.v && v.t0 == null) return;
     $("#rpSource").open = false; $("#rpSource summary").textContent = "更換影片";
-    pendingJump = { no: sel.no, at: evs[selected]?.t }; video = v; last = null; saveVideo(); open();
+    pendingJump ??= { no: sel.no, at: evs[selected]?.t }; video = v; last = null; saveVideo(); open();
   }
   function onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
