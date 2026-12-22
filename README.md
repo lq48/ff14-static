@@ -71,11 +71,13 @@ FF14 固定團的線上小據點：大廳（今日飛地）、固定團、BiS、
 - 重新產生：`python _tests/data/build_lib.py 日文減傷表匯出.txt mit-lib-tc.json`（資料在 `_tests/data/tc_lib.py`）。
 - 血量計算另有：坦克自帶減傷（預設 20%，副本設定可改）、無敵（效果「其他：無敵」，最多打到剩 1）、可存次數（CD 檢查）。
 
-## 復盤紀錄的團滅分析（review-core.js、fflogs.js）
-- 只有總團長能新增、分析、修改、刪除；團員依固定團「功能開放」的復盤紀錄設定觀看（firestore.rules 的 `reviewCanView`）。
+## 復盤紀錄的團滅分析（review-core.js、review-replay.js、fflogs.js）
+- **分析和影片只有總團長看得到，隊友只看總團長發布的結論**（避免變成找戰犯）。資料分兩份：`statics/{tid}/reviews/{rid}` 放結論與全隊進度，`shared == true` 才給團長和「功能開放」的成員讀；`reviews/{rid}/private/main` 放分析、FFLogs 代碼、影片、筆記，只有總團長讀得到。團員端的功能一律不要去讀 private，也不要把隊員名字寫進外層。
+- 影片復盤（`review-replay.js`）：`影片秒數 = (每場開打的真實時間 + 場內毫秒 − t0) / 1000`，t0 是影片 0:00 的真實時間，整部影片對一次就好。`YOUTUBE_API_KEY` 可不填，填了就用直播開始時間自動對齊。
+- 結論草稿（`conclusionDraft`）只講機制不提人名；文字裡出現隊員名字會提醒，發布要再按一次。
 - 分析時在總團長的瀏覽器裡直接查 FFLogs（OAuth 授權碼＋PKCE，不經過 Worker、沒有密鑰）。token 存在那台電腦的 localStorage。
 - FFLogs client：到 <https://www.fflogs.com/api/clients/> 建立，勾 **Public Client**，Redirect URL 填 `https://lq48.github.io/ff14-static/review.html`，把 client ID 填進 `config.js` 的 `FFLOGS_CLIENT_ID`。
-- `review-core.js`（純函式）：查詢字串、死亡表分批（一次最多 200 筆，剛好滿就拆開重查）、壓縮成存檔資料（`normalize`）、即時統計（`analyze`）。分析結果存在 `statics/{tid}/reviews/{rid}.ana`，改統計方式不用重抓。
+- `review-core.js`（純函式）：查詢字串、死亡表分批（一次最多 200 筆，剛好滿就拆開重查）、壓縮成存檔資料（`normalize`）、即時統計（`analyze`）。分析結果存在 `reviews/{rid}/private/main` 的 `ana`，改統計方式不用重抓。
 - 團滅原因：10 秒內倒下 3 人以上的那一波取最多人中的技能，否則用第一個死亡。首死：每次滅團最早倒下的人，300 毫秒內同時倒下的都算。
 - 絕巴哈在 FFLogs 沒有階段資料，用 `PHASE_MARKERS` 的標誌技能自己切 P1～P5（技能編號取自 cactbot 時間軸，P2 以後尚待實際 report 驗證）。
 - 各階段 Boss 血量：每場最後 60 秒隊員打出的傷害帶 `targetResources`，取每隻 Boss 最後的血量（FFLogs 的 `target.*` 篩選會回傳 0 筆，所以全抓再篩）。絕巴哈依遊戲內編號（雙塔 8159、奈爾 8161）比對。

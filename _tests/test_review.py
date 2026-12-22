@@ -33,10 +33,17 @@ def fflogs_handler(log):
         await r.fulfill(status=200,content_type="application/json",body=json.dumps({"data":{"reportData":{"report":rep}}}))
     return h
 
+# 假的 YouTube 播放器：記下跳到哪裡，時間由測試控制
+YT="""window.__yt={t:0,seeks:[],made:0,rate:1,state:2};window.YT={Player:function(id,o){__yt.made++;__yt.vid=o.videoId;document.getElementById(id).dataset.fake=1;
+ Object.assign(this,{seekTo:s=>{__yt.t=s;__yt.seeks.push(s);},getCurrentTime:()=>__yt.t,getDuration:()=>12000,playVideo:()=>{__yt.state=1;},pauseVideo:()=>{__yt.state=2;},getPlayerState:()=>__yt.state,setPlaybackRate:r=>{__yt.rate=r;},destroy:()=>{__yt.dead=1;}});
+ setTimeout(()=>o.events.onReady({}),30);}};window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();"""
+async def yt_route(r):await r.fulfill(status=200,content_type="text/javascript",body=YT)
+
 async def open_rv(b,url,w=1280,h=900,extra="",log=None):
     ctx=await b.new_context(viewport={"width":w,"height":h},is_mobile=w<500,has_touch=w<500)
     await ctx.add_init_script(FIX+";"+extra);await ctx.route("**/*",route)
     await ctx.route("https://www.fflogs.com/api/v2/user",fflogs_handler(log if log is not None else []))
+    await ctx.route("https://www.youtube.com/iframe_api",yt_route)
     p=await ctx.new_page();errs=[];p.on("pageerror",lambda e:errs.append(str(e)))
     await p.goto("http://localhost:8765/"+url);await p.wait_for_timeout(900)
     return ctx,p,errs
@@ -46,7 +53,7 @@ async def m():
     b=await browser(pw)
     # ---------- 純計算 ----------
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
-    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=3');const MIT=await import('./review-mit.js?v=1');
+    r=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=4');const MIT=await import('./review-mit.js?v=2');
       const d=R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);
       const [g]=R.analyze(d);const ma=MIT.analyzeMit(g,d);
       const old=R.normalize([{code:S.code,rep:{...S,masterData:null},entries:S.entries.map(e=>({...e,events:[]})),markers:S.markers}]);const [go]=R.analyze(old);
@@ -137,8 +144,10 @@ async def m():
     ok("階段是依各階段的標誌技能自動判斷" in t,"說明階段是網站判斷的")
     await p.click('[data-a="save"]');await p.wait_for_timeout(500)
     w=await p.evaluate("window.__writes.filter(x=>x.path.startsWith('statics/s1/reviews/'))")
-    ok(len(w)==1 and w[0]["data"]["codes"]==["PZbGBNQVJc6fmLt8"] and w[0]["data"]["notes"]=="火球要圍緊一點" and len(w[0]["data"]["ana"]["pulls"])==24,"儲存：代碼、檢討、分析資料")
-    ok(set(w[0]["data"].keys())<={"date","title","notes","next","codes","ana","anaAt","createdAt","updatedAt","by"} and w[0]["data"]["by"]=="u2","欄位和 firestore.rules 的 reviewValid 一致")
+    pub=next(x["data"] for x in w if not x["path"].endswith("/private/main"));pv=next(x["data"] for x in w if x["path"].endswith("/private/main"))
+    ok(len(w)==2 and pv["codes"]==["PZbGBNQVJc6fmLt8"] and len(pv["ana"]["pulls"])==24 and pub["notes"]=="火球要圍緊一點","儲存：結論和分析分兩份，分析在 private")
+    ok(set(pub)=={"date","title","notes","next","sum","shared","createdAt","updatedAt","by"} and pub["by"]=="u2" and pub["shared"] is False,"公開那份的欄位和 firestore.rules 的 reviewValid 一致，預設不發布")
+    ok(not any(x["n"] in json.dumps(pub,ensure_ascii=False) for x in pv["ana"]["pl"]) and "PZbG" not in json.dumps(pub),"公開那份沒有任何隊員名字和 FFLogs 代碼")
     ok(await p.locator("h1").inner_text()=="2026-12-20 團練" or "團練" in await p.locator("h1").inner_text(),"存完顯示這筆紀錄")
     t=await p.locator("main").inner_text()
     ok("首死排行" in t and "滅團原因" in t and "火球要圍緊一點" in t,"詳情頁：檢討、滅團原因、首死排行")
@@ -151,14 +160,83 @@ async def m():
     hd=p.locator("details.pulls",has=p.locator("summary",has_text="減傷習慣"))
     await hd.locator("summary").click();await p.wait_for_timeout(100)
     ok(await hd.locator(".miss.w").count()>=1,"減傷習慣表：漏放後滅團的場次標紅")
+    ok(await hd.locator("[data-play]").count()>=1,"漏放的場次可以跳影片")
     ok(await hd.locator(".miss a").first.get_attribute("href")=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=24","漏放的場次連到 FFLogs 那一場")
     href=await pd.locator("tbody tr a").first.get_attribute("href")
     ok(href=="https://www.fflogs.com/reports/PZbGBNQVJc6fmLt8#fight=1","場次連到 FFLogs 那一場")
     # 刪除要按兩次
     await p.click('[data-a="del"]');await p.wait_for_timeout(200)
-    ok(not await p.evaluate("window.__writes.some(x=>x.op==='deleteDoc')"),"刪除按一次不會刪")
+    ok(not await p.evaluate("window.__writes.some(x=>x.op==='batch.delete')"),"刪除按一次不會刪")
     await p.click('[data-a="del"]');await p.wait_for_timeout(400)
-    ok(await p.evaluate("window.__writes.some(x=>x.op==='deleteDoc'&&x.path.startsWith('statics/s1/reviews/'))"),"按第二次才刪除")
+    ok(await p.evaluate("window.__writes.filter(x=>x.op==='batch.delete'&&x.path.startsWith('statics/s1/reviews/')).length")==2,"按第二次才刪除（結論和私人資料一起刪）")
+    ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+
+    # ---------- 影片復盤（用舊格式的紀錄：同時測自動搬進 private） ----------
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner")
+    ana=await p.evaluate("""async(S)=>{const R=await import('./review-core.js?v=4');return R.normalize([{code:S.code,rep:S,entries:S.entries,markers:S.markers,hp:S.hp,mit:S.mit}]);}""",SAMPLE)
+    pure=await p.evaluate("""async(D)=>{const P=await import('./review-replay.js?v=1');const ps=P.buildPulls(D);const p24=ps.find(x=>x.f===24);
+      return {v:['https://youtu.be/M_HWBEQI62A?t=3','https://www.youtube.com/live/M_HWBEQI62A?si=x','https://studio.youtube.com/video/M_HWBEQI62A/edit','M_HWBEQI62A','https://example.com/watch?v=M_HWBEQI62A','亂打'].map(x=>(P.parseVideo(x)||{}).v||null),
+        t:P.parseVideo('https://dj8ps3cfl.github.io/ff14-prog-tracker/#/replay/PZbGBNQVJc6fmLt8?v=M_HWBEQI62A&t0=1797771818000'),
+        sec:P.videoSec({s:1000000},5000,900000),ev:P.eventsOf(p24,D),draft:P.conclusionDraft(D),names:D.pl.map(x=>x.n),
+        ni:P.namesIn('shiro一 的火球，打了 33 場',['Shiro一','33','Jman'])}}""",ana)
+    ok(pure["v"]==["M_HWBEQI62A"]*4+[None,None],"看得懂各種 YouTube 網址，其他網站不收")
+    ok(pure["t"]=={"v":"M_HWBEQI62A","t0":1797771818000},"影片復盤連結的 t0 直接沿用")
+    ok(pure["sec"]==105,"影片秒數＝開打時間＋場內時間−t0")
+    ok({"aoe","death","miss"}=={e["k"] for e in pure["ev"]} and all(a["t"]<=c["t"] for a,c in zip(pure["ev"],pure["ev"][1:])),"第 24 場的事件：全體 AOE、漏放、倒下，依時間排")
+    ok("主要卡在" in pure["draft"] and "旋風" in pure["draft"] and not any(n in pure["draft"] for n in pure["names"]),"結論草稿只講機制，沒有人名")
+    ok(pure["ni"]==["Shiro一"],"人名檢查：不分大小寫，純數字的暱稱不算")
+    await ctx.close()
+    OLD=json.dumps({"date":"2026-12-20","title":"初見","notes":"","next":"","codes":["PZbGBNQVJc6fmLt8"],"ana":ana,"anaAt":1,"createdAt":1,"updatedAt":1,"by":"u2"})
+    seed=f"window.__MOCK.db['statics/s1'].modules.review='all';window.__MOCK.db['statics/s1/reviews/rv1']={OLD};"
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&mock=owner",extra=seed)
+    d=await p.evaluate("({a:window.__MOCK.db['statics/s1/reviews/rv1'],b:window.__MOCK.db['statics/s1/reviews/rv1/private/main']})")
+    ok("ana" not in d["a"] and "codes" not in d["a"] and d["a"]["shared"] is False and len(d["b"]["ana"]["pulls"])==24,"舊紀錄打開時自動把分析搬進 private")
+    await p.click(".hl [data-play]");await p.wait_for_timeout(300)
+    ok("play=24" in p.url and await p.locator("#rpBody").is_hidden(),"從本晚重點進影片復盤；還沒有影片時先要網址")
+    await p.fill("#rpUrl","亂打");await p.click("#rpForm button");ok(await p.locator("#rpErr").is_visible(),"看不懂的網址有提示")
+    await p.fill("#rpUrl","https://youtu.be/M_HWBEQI62A");await p.click("#rpForm button");await p.wait_for_timeout(300)
+    ok(await p.locator('#rpList [data-rp="start"]').first.is_disabled(),"還沒對齊時不能跳")
+    p24=next(x for x in ana["pulls"] if x["f"]==24);p1=ana["pulls"][0]
+    await p.evaluate("__yt.t=600");await p.select_option("#rpPick","1");await p.click('[data-rp="align"]');await p.wait_for_timeout(900)
+    v=await p.evaluate("window.__MOCK.db['statics/s1/reviews/rv1/private/main'].video")
+    ok(v=={"v":"M_HWBEQI62A","t0":p1["s"]-600000},"手動對齊：算出 t0 並存進私人資料")
+    await p.click('#rpList [data-no="24"] [data-rp="start"]');await p.wait_for_timeout(500)
+    want=600+(p24["s"]-p1["s"])/1000-2
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-want)<0.01,"跳到第 24 場開打前 2 秒")
+    ok("第 24 場" in await p.locator("#rpTitle").inner_text() and await p.locator("#rpLine .rp-dot").count()==len(pure["ev"]),"時間軸標出這一場的事件")
+    await p.locator('#rpEvs button').nth(1).click();await p.wait_for_timeout(500)
+    ok(abs(await p.evaluate("__yt.seeks.at(-1)")-(want+2+pure["ev"][1]["t"]/1000-5))<0.01,"點事件跳到前 5 秒")
+    await p.click("#rpSync summary");await p.click('[data-rp="nudge"][data-n="1"]') if await p.locator('[data-rp="nudge"][data-n="1"]').is_visible() else await p.evaluate("document.querySelector('[data-rp=\"nudge\"][data-n=\"1\"]').click()")
+    await p.wait_for_timeout(900)
+    ok(await p.evaluate("window.__MOCK.db['statics/s1/reviews/rv1/private/main'].video.t0")==p1["s"]-601000,"微調晚 1 秒：t0 早 1 秒")
+    await p.evaluate("__yt.t=601");await p.wait_for_timeout(500)
+    ok("第 1 場" in await p.locator("#rpTitle").inner_text(),"影片播到別場時自動切換")
+    await p.fill("#rpNote","旋風要早點散開");await p.press("#rpNote","Enter");await p.wait_for_timeout(200)
+    mk=await p.evaluate("window.__MOCK.db['statics/s1/reviews/rv1/private/main'].marks")
+    ok(len(mk)==1 and mk[0]["no"]==1 and mk[0]["t"]==0 and mk[0]["txt"]=="旋風要早點散開","筆記記下場次與時間，存進私人資料")
+    ok(await p.evaluate("__yt.made")==1,"存檔時影片不會重新載入")
+    await p.screenshot(path=os.path.join(OUT,"review_replay.png"),full_page=True)
+    await p.click('[data-a="unplay"]');await p.wait_for_timeout(200)
+    ok(await p.evaluate("__yt.dead")==1 and await p.locator("text=團滅分析").count()>=1,"離開時關掉播放器，回到分析")
+    # 結論：草稿、筆記、人名提醒、發布
+    await p.click('[data-a="edit"]');await p.click('[data-a="fill"]');await p.click('[data-a="fillm"]')
+    n=await p.input_value("#fNotes")
+    ok("主要卡在" in n and "・旋風要早點散開" in n and await p.locator("#nameWarn").is_hidden(),"帶入草稿和筆記，沒有人名就不提醒")
+    await p.fill("#fNext","Jman 記得放聖光幕簾");ok(await p.locator("#nameWarn").is_visible() and "Jman" in await p.locator("#nameWarn").inner_text(),"打到隊員名字馬上提醒")
+    await p.click('[data-a="save"]');await p.wait_for_timeout(300)
+    await p.click('[data-a="share"]');await p.wait_for_timeout(200)
+    ok(not await p.evaluate("window.__MOCK.db['statics/s1/reviews/rv1'].shared"),"有人名時按一次不會發布")
+    await p.click('[data-a="share"]');await p.wait_for_timeout(300)
+    r=await p.evaluate("({d:window.__MOCK.db['statics/s1/reviews/rv1'],v:window.__MOCK.db['statics/s1/reviews/rv1/private/main']})")
+    ok(r["d"]["shared"] is True and "ana" not in r["d"] and r["v"]["video"] and len(r["v"]["marks"])==1,"第二次才發布；影片和筆記沒有被編輯蓋掉")
+    await p.screenshot(path=os.path.join(OUT,"review_detail.png"))
+    ok(not errs,"沒有錯誤 "+str(errs[:2]))
+    await ctx.close()
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&r=rv1&play=24&mock=owner",390,844,extra=seed.replace('"by": "u2"','"by": "u2"')+"window.__MOCK.db['statics/s1/reviews/rv1/private/main']="+json.dumps({"codes":[],"ana":ana,"anaAt":1,"video":{"v":"M_HWBEQI62A","t0":p1["s"]-600000},"marks":[]})+";")
+    await p.wait_for_timeout(500)
+    ok(await p.evaluate("__yt.seeks.length")==1 and await p.evaluate("document.documentElement.scrollWidth-innerWidth")<=0,"直接開連結就跳到那一場；手機版沒有橫向溢出")
+    await p.screenshot(path=os.path.join(OUT,"review_replay_m.png"),full_page=True)
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
     await ctx.close()
 
@@ -171,17 +249,21 @@ async def m():
     await ctx.close()
 
     # ---------- 一般成員（plain：不是團長）：功能只開放給團長時看不到；開放後只能看、不能改 ----------
-    SEED=json.dumps({"date":"2026-12-20","title":"第 1 次團練","notes":"<img src=x onerror=alert(1)>","next":"","codes":["PZbGBNQVJc6fmLt8"],"ana":None,"anaAt":0,"createdAt":1,"updatedAt":1,"by":"u2"})
+    SEED=json.dumps({"date":"2026-12-20","title":"第 1 次團練","notes":"<img src=x onerror=alert(1)>","next":"","sum":[{"n":"Bahamut Prime","c":24,"k":0,"b":"P2・奈爾剩 73.7%"}],"shared":True,"createdAt":1,"updatedAt":1,"by":"u2"})
+    HID=json.dumps({**json.loads(SEED),"title":"還沒發布的","shared":False})
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=plain",extra=f"window.__MOCK.db['statics/s1/reviews/rv1']={SEED};")
     ok(await p.locator("text=復盤紀錄目前沒有開放給你").count()==1,"功能開放設定為「只有團長」時成員看不到")
     ok(not any("reviews" in x for x in await p.evaluate("window.__reads")),"看不到時不會去讀紀錄")
     await ctx.close()
-    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=plain",extra=f"window.__MOCK.db['statics/s1'].modules.review='all';window.__MOCK.db['statics/s1/reviews/rv1']={SEED};")
-    ok(await p.locator(".rcard").count()==1 and await p.locator('[data-a="new"]').count()==0,"開放後成員看得到列表，沒有新增按鈕")
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=plain",extra=f"window.__MOCK.db['statics/s1'].modules.review='all';window.__MOCK.db['statics/s1/reviews/rv1']={SEED};window.__MOCK.db['statics/s1/reviews/rv2']={HID};")
+    ok(await p.locator(".rcard").count()==1 and await p.locator('[data-a="new"]').count()==0,"成員只看得到已發布的紀錄，沒有新增按鈕")
     await p.click(".rcard");await p.wait_for_timeout(200)
-    ok(await p.locator('[data-a="edit"],[data-a="del"]').count()==0,"成員沒有編輯、刪除")
+    ok(await p.locator('[data-a="edit"],[data-a="del"],[data-a="play"],[data-a="share"],[data-play]').count()==0,"成員沒有編輯、刪除、影片、發布")
+    ok("團滅分析" not in await p.locator("main").inner_text() and "奈爾剩 73.7%" in await p.locator("main").inner_text(),"成員只看到進度和結論")
+    ok(not any("private" in x for x in await p.evaluate("window.__reads")),"成員的瀏覽器不會去讀私人分析")
+    await p.goto(p.url+"&play=24");await p.wait_for_timeout(700)
+    ok(await p.locator("#rpRoot").count()==0,"成員直接打影片復盤網址也進不去")
     ok(await p.locator("main img[src=x]").count()==0 and "<img src=x" in await p.locator(".txt").inner_text(),"檢討內容當純文字顯示（不執行 HTML）")
-    ok(await p.locator("text=還沒有分析 FFLogs").count()==1,"沒分析過的紀錄有提示")
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
     await ctx.close()
 
