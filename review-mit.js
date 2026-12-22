@@ -193,7 +193,7 @@ export function analyzeMit(g, data) {
   // 本晚重點：漏放後很快滅團 → 覆蓋率很低的全體 AOE → 職能減傷整晚沒用 → 其他漏放
   const hl = [];
   misses.filter(m => m.wipeIn != null).sort((a, b) => a.wipeIn - b.wipeIn).slice(0, 4).forEach(m =>
-    hl.push({ lv: 3, txt: m.hb.n + "：" + m.hb.occ + "通常會放" + m.hb.s + "（" + m.hb.used + "/" + m.hb.eligible + " 場），第 " + m.no + " 場漏放，" + Math.round(m.wipeIn / 1000) + " 秒後滅團", no: m.no }));
+    hl.push({ lv: 3, txt: m.hb.n + "：" + m.hb.occ + "通常會放" + m.hb.s + "（" + m.hb.used + "/" + m.hb.eligible + " 場），第 " + m.no + " 場漏放，" + Math.round(m.wipeIn / 1000) + " 秒後滅團", no: m.no, t: m.t }));
   coverage.filter(c => c.reached >= HABIT_MIN_REACHED && c.withMit / c.reached < 0.5).slice(0, 3).forEach(c =>
     hl.push({ lv: 2, txt: c.label + "：打到 " + c.reached + " 次，只有 " + c.withMit + " 次有團減或雪仇類減傷" }));
   basic.filter(b => b.cast === 0 && b.pulls >= HABIT_MIN_REACHED).forEach(b => hl.push({ lv: 2, txt: b.n + " 整晚沒有放過" + b.s + "（打了 " + b.pulls + " 場）" }));

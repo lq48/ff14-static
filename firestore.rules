@@ -216,8 +216,9 @@ service cloud.firestore {
         || (mitCanView(tid) && isActiveMember(tid) && mitPerm(tid) == 'all');
     }
     // ===== 復盤紀錄 =====
-    //  看得到：同減傷軸（總團長、該團團長，或依「復盤紀錄」功能開放狀態的成員）
-    //  新增、修改、刪除：只有總團長（團滅分析要用總團長自己的 FFLogs 連結）
+    //  reviews/{rid}：總團長寫給隊友的結論。shared == true（已發布）才給團長、開放的成員看；沒發布只有總團長看得到
+    //  reviews/{rid}/private/main：團滅分析、FFLogs 代碼、影片、筆記（有個人資料），永遠只有總團長看得到
+    //  新增、修改、刪除：只有總團長
     function reviewCanView(tid) {
       let st = get(/databases/$(database)/documents/statics/$(tid)).data;
       let status = st.get('modules', {}).get('review', 'owner');
@@ -227,13 +228,13 @@ service cloud.firestore {
             || (status == 'selected' && myMemberDoc(tid).get('perms', {}).get('review', 'none') != 'none')));
     }
     function reviewValid(d) {
-      return d.keys().hasOnly(['date', 'title', 'notes', 'next', 'codes', 'ana', 'anaAt', 'createdAt', 'updatedAt', 'by'])
+      return d.keys().hasOnly(['date', 'title', 'notes', 'next', 'sum', 'shared', 'createdAt', 'updatedAt', 'by'])
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.get('title', '') is string && d.get('title', '').size() <= 60
         && d.get('notes', '') is string && d.get('notes', '').size() <= 4000
         && d.get('next', '') is string && d.get('next', '').size() <= 2000
-        && d.get('codes', []) is list && d.get('codes', []).size() <= 5
-        && (d.get('ana', null) == null || d.ana is map)
+        && d.get('sum', []) is list && d.get('sum', []).size() <= 10
+        && d.shared is bool
         && d.by == request.auth.uid;
     }
     // ===== 攻略法（圖文攻略）=====
@@ -347,11 +348,14 @@ service cloud.firestore {
         }
       }
 
-      // ===== 復盤紀錄（團滅分析存在 ana）=====
+      // ===== 復盤紀錄（結論；團滅分析在 private 裡）=====
       match /reviews/{rid} {
-        allow read: if reviewCanView(tid);
+        allow read: if isOwner() || (resource.data.shared == true && reviewCanView(tid));
         allow create, update: if isOwner() && reviewValid(request.resource.data);
         allow delete: if isOwner();
+        match /private/{pid} {
+          allow read, write: if isOwner();
+        }
       }
 
       // ===== 攻略法：文章與圖片 =====

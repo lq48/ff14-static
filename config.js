@@ -21,6 +21,10 @@ export const WORKER_URL = "https://ff14-notify.lq0408.workers.dev";
 // Public Client 沒有密鑰，client ID 本來就是公開的，可以放在這裡
 export const FFLOGS_CLIENT_ID = "01a294af-d167-732b-92f7-6a42f6e03cc3";
 
+// YouTube Data API 金鑰（可以不填）：影片復盤用直播開始時間自動對齊。沒填就手動對一次。
+// 金鑰會公開在網頁上，建立時一定要限制「網站：https://lq48.github.io/*」和「API：YouTube Data API v3」
+export const YOUTUBE_API_KEY = "";
+
 // 常用團員通訊錄：Discord ID 對照（alias 是同一人的其他寫法）
 export const DIRECTORY = [
   {n:"飛雷虛",did:"390511952625008640"},{n:"諾爾",did:"867669258992222208"},{n:"楓之旋律",did:"488186522663649280"},
