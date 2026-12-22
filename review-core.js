@@ -8,7 +8,7 @@
    5. 畫面用 analyze(資料) 即時算出各種統計：之後改統計方式，舊紀錄不用重抓
    6. 另外查每場最後 60 秒打在 Boss 身上的血量（hpQuery），和減傷資料（review-mit.js）
 */
-import * as MIT from "./review-mit.js?v=2";
+import * as MIT from "./review-mit.js?v=3";
 
 // 這段時間內倒下這麼多人，就當成「開始團滅」
 export const CASCADE_MS = 10000, CASCADE_MIN = 3;
@@ -208,7 +208,7 @@ export function phaseAt(starts, t) {
 
 /* reports：[{code, rep, entries:[死亡紀錄…], markers:{ids, events}}]
    回傳存檔格式：
-    {v:2, reps:[{c, t, s}], pl:[{n, j}], ab:[技能名], enc:{encounterID: 名稱}, st:[減傷狀態名], sid:[狀態編號],
+    {v:3, reps:[{c, t, s}], pl:[{n, j}], ab:[技能名], enc:{encounterID: 名稱}, st:[減傷狀態名], sid:[狀態編號],
      pulls:[{r 第幾份, f 場次, e encounterID, k 通關 0/1, ph 最後階段, mp 有自己切階段 0/1, pct 整體剩餘%, bp Boss 剩餘%, s 開打（絕對毫秒）, d 長度毫秒,
              pp:[在場的隊員], hp:[{n Boss 名稱, v 剩餘%, t}],
              ds:[{p 誰, a 技能, t 開打後毫秒, ph 階段, m 受到的傷害倍率, sh 盾吸收}],
@@ -242,6 +242,7 @@ export function normalize(reports) {
       const f = byId.get(e.fight); if (!f) return;
       const key = e.fight + "|" + e.id + "|" + e.timestamp; if (seen.has(key)) return; seen.add(key);
       const d = { p: P(String(e.name || "?"), jobCode(e.type) || String(e.type || "")), a: A(abilityName(killing(e))), t: Math.max(0, e.timestamp - f.startTime), ph: phaseAt(starts.get(f.id), e.timestamp) };
+      if (Number.isInteger(e.id)) d.i = e.id; // 該 report 的 actor ID，供單次死亡回溯
       const ke = killingEvent(e);
       if (ke && typeof ke.multiplier === "number") { d.m = Math.round(ke.multiplier * 100) / 100; d.sh = ke.absorbed || 0; }
       ds.get(f.id).push(d);
@@ -257,11 +258,19 @@ export function normalize(reports) {
       if (R.hp && R.hp[f.id]) extra.hp = lastHp(R.hp[f.id], actors).map(h => ({ g: h.g, n: h.n, v: h.v, t: Math.max(0, h.t - f.startTime) }));
       if (mit) {
         const bIv = MIT.intervals(bF.get(f.id), f.endTime), dIv = MIT.intervals(dF.get(f.id), f.endTime);
-        extra.oc = MIT.findOccurrences(gF.get(f.id)).map(o => {
+        // 小於四人受擊的火球也要能比對，不改動團減習慣的樣本及順序。
+        const hits = gF.get(f.id);
+        const pack = o => {
           const mt = MIT.activeMit(o, bIv, dIv).map(([src, s]) => [who(src), s]).filter(x => x[0] >= 0).map(([w, s]) => w + "." + S(s));
-          return { a: A(abilityName({ name: abName.get(o.ab) || "unknown_" + o.ab.toString(16), guid: o.ab })), n: o.n, t: Math.max(0, o.t - f.startTime), ph: phaseAt(st, o.t), k: o.tg.size,
+          return { a: A(abilityName({ name: abName.get(o.ab) || "unknown_" + o.ab.toString(16), guid: o.ab })), n: o.n, t: Math.max(0, o.t - f.startTime), ph: phaseAt(st, o.t), k: o.tg.size, w: [...o.tg].map(who).filter(i => i >= 0).join("."), id: o.ab,
             m: o.m == null ? null : Math.round(o.m * 100) / 100, sh: Math.round(o.sh || 0), mt: [...new Set(mt)].join(" ") };
-        });
+        };
+        extra.oc = MIT.findOccurrences(hits).map(pack);
+        if (markerSetOf(f) === "ucob") {
+          const small = MIT.findOccurrences(hits.filter(e => e.abilityGameID === 9900), 1)
+            .filter(o => o.tg.size < MIT.OCC_MIN);
+          if (small.length) extra.small = small.map(pack);
+        }
         extra.us = MIT.countUses(bF.get(f.id), dF.get(f.id)).map(([src, s, n]) => [who(src), s, n]).filter(x => x[0] >= 0).map(([w, s, n]) => w + "." + S(s) + "." + n).join(" ");
       }
       pulls.push({ ...extra,
@@ -275,7 +284,7 @@ export function normalize(reports) {
     });
   });
   pulls.sort((a, b) => a.s - b.s);
-  return { v: 2, reps, pl, ab, enc, st, sid, pulls };
+  return { v: 3, reps, pl, ab, enc, st, sid, pulls };
 }
 
 /* ---------- 統計（畫面用） ---------- */
