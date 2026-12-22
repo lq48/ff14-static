@@ -166,6 +166,10 @@ export function mount(root, c) {
           <button class="btn" data-rp="next" title="快捷鍵 N">下一場</button>
         </div>
         <details id="rpSync"><summary>影片對齊<span class="hint" id="rpSt" role="status"></span></summary>
+          <div id="rpAnchor" hidden>
+            <p class="hint">將影片暫停在下方招式造成傷害的瞬間。這會校準整部影片。</p>
+            <div class="rp-row"><b id="rpAnchorName"></b><button class="btn" data-rp="alignHit">用這次受擊對齊</button></div>
+          </div>
           <p class="hint">暫停在第一下打到王的瞬間，選好該場後對齊。整部影片只要對一次。</p>
           <div class="rp-row"><select class="f" id="rpPick" aria-label="對齊場次">${pulls.map(p => '<option value="' + p.no + '">第 ' + p.no + ' 場</option>').join("")}</select><button class="btn primary" data-rp="align">用這裡對齊</button></div>
           <div class="rp-row">${[-5,-1,1,5].map(n => '<button class="btn sm" data-rp="nudge" data-n="' + n + '">' + (n < 0 ? "早 " + -n : "晚 " + n) + ' 秒</button>').join("")}
@@ -270,6 +274,7 @@ export function mount(root, c) {
   }
   function inspect(i) {
     selected = i;
+    drawAnchor();
     const e = evs[i], box = $("#rpEvidence");
     root.querySelectorAll("#rpEvs button").forEach((b,j) => b.setAttribute("aria-pressed",i===j));
     const b = $('#rpEvs [data-i="' + i + '"]'), L = $("#rpEvs");
@@ -277,7 +282,7 @@ export function mount(root, c) {
     box.hidden = !e;
     if (!e) return;
     const o = e.o;
-    let h = '<div class="rp-head"><b>' + E.time(e.t) + '　' + esc(e.txt) + '</b>' +
+    let h = '<div class="rp-head"><b>' + E.time(e.t) + '　' + esc(e.txt) + ' <small class="hint" id="rpVideoAt"></small></b>' +
       (o ? '<button class="go" data-rp="compare">比較同一招</button>' : '') + '</div>';
     if (o) {
       const hits = (o.w || "").split(".").filter(Boolean).map(i => playerName(Number(i)));
@@ -294,7 +299,19 @@ export function mount(root, c) {
       h += '<div id="rpHistory"></div>';
     } else h += '<p class="hint">依過往減傷習慣推測，請確認該場安排。</p>';
     box.innerHTML = h;
+    drawVideoTime();
     if (e.ds) trace(0);
+  }
+  function drawAnchor() {
+    const o = evs[selected]?.o;
+    $("#rpAnchor").hidden = !o;
+    if (o) $("#rpAnchorName").textContent = "#" + sel.no + " · " + E.time(o.t) + "　" + o.label;
+  }
+  function drawVideoTime() {
+    const el = $("#rpVideoAt"), e = evs[selected];
+    if (!el || !e) return;
+    const sec = aligned() ? videoSec(sel, e.t, video.t0) : null;
+    el.textContent = sec == null ? "" : inRange(sec) ? "影片 " + fmtSec(sec) : "影片範圍外";
   }
   async function trace(j) {
     const p = sel, d = evs[selected].ds[j], el = $("#rpHistory");
@@ -356,11 +373,13 @@ export function mount(root, c) {
   }
   function drawVideo() {
     $("#rpBody").hidden = !video;
+    drawVideoTime();
     $("#rpUrl").value = video ? "https://youtu.be/" + video.v : "";
     if (!video) return;
     status(aligned() ? "已對齊" : "還沒對齊");
     if (!aligned()) $("#rpSync").open = true;
     $('[data-rp="align"]').disabled = !ready;
+    $('[data-rp="alignHit"]').disabled = !ready;
     root.querySelectorAll('[data-rp="nudge"]').forEach(b => { b.disabled = !aligned(); });
     videoButtons();
   }
@@ -472,6 +491,16 @@ export function mount(root, c) {
     else if (a === "prev") step(-1); else if (a === "next") step(1);
     else if (a === "back") rel5(-5); else if (a === "fwd") rel5(5); else if (a === "play") toggle();
     else if (a === "slow") { if (!ready) return; const on = b.getAttribute("aria-pressed") !== "true"; player.setPlaybackRate(on ? 0.5 : 1); b.setAttribute("aria-pressed", on); b.classList.toggle("primary", on); }
+    else if (a === "alignHit") {
+      const o = evs[selected]?.o;
+      if (!ready || !o) return;
+      if (player.getPlayerState() !== 2) { c.toast("請先暫停在受擊的瞬間"); return; }
+      // 以實際受擊畫格校準，不扣預播秒數，也不跳離使用者暫停的位置。
+      pendingJump = null; following = true;
+      last = { p: sel, ms: o.t, at: o.t };
+      setT0(sel.s + o.t - player.getCurrentTime() * 1000, "已用第 " + sel.no + " 場的受擊時間對齊整部影片");
+      c.onPull?.(sel.no, o.t);
+    }
     else if (a === "align") { if (!ready) return; const q = byNo.get(Number($("#rpPick").value)); last = null; setT0(q.s - player.getCurrentTime() * 1000, "已對齊第 " + q.no + " 場");
       if (!resumeJump()) { sel = q; drawSel(); } }
     else if (a === "nudge") { setT0(video.t0 - Number(b.dataset.n) * 1000, "已微調"); if (last) seek(last.p, last.ms, last.at); }
