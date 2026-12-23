@@ -9,7 +9,7 @@
      受到傷害事件：amount 實際傷害、absorbed 盾吸收、mitigated 格擋、multiplier 受到的傷害倍率（<1 有減傷、>1 有易傷）、tick 持續傷害
 */
 
-import { occurrences } from "./review-evidence.js?v=2";
+import { occurrences } from "./review-evidence.js?v=3";
 
 export const OCC_MIN = 4, OCC_GAP = 1500;
 export const HABIT_RATE = 0.6, HABIT_MIN_REACHED = 4, HABIT_MIN_USED = 3;

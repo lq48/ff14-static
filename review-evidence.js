@@ -51,6 +51,10 @@ export async function historyOf(data, p, d, query) {
     'hits:events(' + scope + ',dataType:DamageTaken,hostilityType:Friendlies){data nextPageTimestamp}' +
     'heals:events(' + scope + ',dataType:Healing,hostilityType:Friendlies){data nextPageTimestamp}}}}';
   const r = (await query(q, { code: rep.c }))?.reportData?.report;
+  return historyRows(data,p,d,r);
+}
+export function historyRows(data,p,d,r) {
+  const base = p.s - data.reps[p.r].s, end = base + d.t, from = Math.max(base,end - 10000);
   if (!r?.hits || !r.heals) throw new Error("查不到這一場的傷害或治療紀錄");
   const abilities = new Map((r.masterData?.abilities || []).map(a => [a.gameID, a.name]));
   const actors = r.masterData?.actors || [], matches = actors.filter(a => a.type === "Player" && a.name === data.pl[d.p]?.n);
