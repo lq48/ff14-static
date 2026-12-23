@@ -129,7 +129,7 @@ body.wide main{max-width:1280px}
 footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 </style>
 <link rel="stylesheet" href="cozy.css?v=27">
-<link rel="stylesheet" href="./review.css?v=1">
+<link rel="stylesheet" href="./review.css?v=2">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -138,10 +138,11 @@ footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, YOUTUBE_API_KEY, DIRECTORY } from "./config.js";
 import { mountNav } from "./nav.js?v=15";
 import { esc, safeUrl, jobIcon, JOB } from "./common.js?v=5";
-import * as RC from "./review-core.js?v=6";
-import * as MIT from "./review-mit.js?v=4";
-import * as E from "./review-evidence.js?v=2";
-import * as RP from "./review-replay.js?v=4";
+import * as RC from "./review-core.js?v=7";
+import * as MIT from "./review-mit.js?v=5";
+import * as E from "./review-evidence.js?v=3";
+import * as Team from "./review-team.js?v=1";
+import * as RP from "./review-replay.js?v=5";
 import * as FL from "./fflogs.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -151,11 +152,9 @@ const fb = initializeApp(FIREBASE_CONFIG), auth = getAuth(fb), db = getFirestore
 mountNav({ page: "team", auth, bottom: false });
 
 /* ===== 復盤紀錄（每個固定團各自的）=====
-   分兩份存，個人資料不會傳到隊友的瀏覽器：
-   statics/{tid}/reviews/{rid} = {date:"YYYY-MM-DD", title, notes（結論）, next（下次重點）, sum:[{n 副本, c 場數, k 通關, b 最佳進度}], shared 已發布, createdAt, updatedAt, by}
-     給隊友看的。shared 是 true，而且固定團「功能開放」有開給他，才看得到
-   statics/{tid}/reviews/{rid}/private/main = {codes:[FFLogs 代碼], ana（review-core.js normalize 的結果）, anaAt, video:{v, t0}, marks:[{id, key, no, t, txt}], verdicts:{report_場次:{state, reason}}}
-     分析、影片、筆記，只有總團長讀得到
+   主文件只含已發布的結論與進度、版本索引。沒有 replay 欄位時沿用原本的結論權限。
+   private/main 是總團長工作稿。team/main 和 team/hN 是另行發布的分析和死亡明細。
+   personal/{uid} 只給本人。團長保留原 private/main 筆記，避免搬移既有資料。
    舊紀錄的 codes／ana 放在外層，總團長打開時自動搬進 private（沒有 shared，所以隊友看不到） */
 const qs = new URLSearchParams(location.search);
 let tid = qs.get("team") || "", rid = qs.get("r") || "";
@@ -167,7 +166,7 @@ function readAt(params) {
   return /^\d{1,9}$/.test(raw || "") ? Number(raw) : null;
 }
 let play = Number(qs.get("play")) || 0, playAt = readAt(qs), rp = null; // 影片復盤：目前場次、要跳到的場內毫秒、播放器
-const priv = {}; // 私人資料快取 {rid: 資料}
+const priv = Object.create(null); // 私人資料快取 {rid: 資料}
 let me = null, isOwner = false, st = null, members = {}, reviews = [], ready = false;
 let view = "list", draft = null, dirty = false, busy = "", err = "", toastT = null, armed = {};
 const $ = s => document.querySelector(s);
@@ -195,20 +194,63 @@ function canView() {
 }
 const canEdit = () => isOwner;
 const cur = () => reviews.find(r => r.id === rid) || null;
+const full = r => !!(r?.shared && r.replay?.rev);
+const accessLabel = r => full(r) ? "完整復盤" : r.shared ? "僅結論" : "私人";
+let shared = null, epoch = 0, publishing = null;
+const teamRef = (id,part) => doc(db,"statics",tid,"reviews",id,"team",part);
+const mineRef = (id,user) => doc(db,"statics",tid,"reviews",id,"personal",user);
+const sameTeam = r => full(r) && shared?.id === r.id && shared.rev === r.replay.rev && shared.user === me?.uid;
+const contentOf = r => isOwner ? priv[r?.id] : sameTeam(r) ? shared.data : null;
+const playable = () => canView() && !!contentOf(cur())?.ana?.pulls?.length;
+async function loadTeam(r) {
+  if (!full(r) || isOwner || sameTeam(r)) return;
+  const state = shared = { id:r.id, rev:r.replay.rev, user:me.uid, chunks:new Map() };
+  try {
+    const [main,mine] = await Promise.all([getDoc(teamRef(r.id,"main")),getDoc(mineRef(r.id,state.user))]);
+    if (shared !== state) return;
+    const a = main.data(), m = mine.data() || {};
+    if (main.metadata.fromCache || mine.metadata.fromCache || a?.rev !== state.rev || !a.ana?.pulls) throw Error("版本已變更");
+    state.data = { ana:a.ana, video:a.video, codes:a.ana.reps.map(x=>x.c), index:a.index,
+      marks:E.reindexMarks(m.marks || [],a.ana,a.ana), favorites:m.favorites || [] };
+  } catch (e) { state.failed = true; }
+  if (shared === state) render();
+}
+async function sharedHistory(state,p,d) {
+  if (!state || shared !== state) throw Error("復盤已收回");
+  const key = Team.historyKey(state.data.ana,p,d), part = state.data.index[key];
+  if (!Number.isInteger(part)) throw Error("這筆死亡沒有明細");
+  if (!state.chunks.has(part)) {
+    const snap = await getDoc(teamRef(state.id,"h"+part));
+    if (shared !== state || snap.metadata.fromCache || snap.data()?.rev !== state.rev) throw Error("請重新開啟復盤");
+    state.chunks.set(part,JSON.parse(snap.data().rows));
+  }
+  return state.chunks.get(part)[key];
+}
+async function savePersonal(state,patch) {
+  if (!state || state !== shared || !sameTeam(cur()) || !canView() ||
+      Object.keys(patch).some(k=>k !== "marks" && k !== "favorites")) throw Error("無法修改這筆紀錄");
+  const {marks,favorites} = { ...state.data, ...patch };
+  const b = writeBatch(db);
+  b.set(mineRef(state.id,state.user), {marks,favorites});
+  await b.commit();
+  Object.assign(state.data, {marks,favorites});
+}
 const pubRef = id => doc(db, "statics", tid, "reviews", id), privRef = id => doc(db, "statics", tid, "reviews", id, "private", "main");
 const legacy = r => "ana" in r || "codes" in r || typeof r.shared !== "boolean";
-const pubOf = (r, patch) => { const x = { ...r, ...patch }; return { date: x.date, title: x.title || "", notes: x.notes || "", next: x.next || "", sum: x.sum || [], shared: x.shared === true, createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), by: me.uid }; };
+const pubOf = (r, patch) => { const x = { ...r, ...patch }; return { date: x.date, title: x.title || "", notes: x.notes || "", next: x.next || "", sum: x.sum || [], shared: x.shared === true, ...(full(x) ? {replay:x.replay} : {}), createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), by: me.uid }; };
 async function persist(id, pub, pv) { const b = writeBatch(db); if (pub) b.set(pubRef(id), pub); if (pv) b.set(privRef(id), pv); if (pv) priv[id] = pv; await b.commit(); }
 const loading = new Set();
 async function loadPriv(r) {
   if (!isOwner || priv[r.id] || loading.has(r.id)) return;
+  const session = epoch;
   loading.add(r.id);
   try {
     const s = await getDoc(privRef(r.id)), d = s.exists() ? s.data() : {};
-    const pv = { codes: d.codes || r.codes || [], ana: d.ana || r.ana || null, anaAt: d.anaAt || r.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
+    if (session !== epoch) return;
+    const pv = { favorites:d.favorites || [], codes: d.codes || r.codes || [], ana: d.ana || r.ana || null, anaAt: d.anaAt || r.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
     priv[r.id] = pv;
     if (legacy(r)) { try { await persist(r.id, pubOf(r, { sum: RP.publicSummary(pv.ana) }), pv); } catch (e) { console.error(e); toast("舊紀錄還沒搬成私人：請先發布新的 firestore.rules"); } }
-  } catch (e) { console.error(e); toast("讀取分析失敗：" + (e.code || e.message)); priv[r.id] = { codes: r.codes || [], ana: r.ana || null, anaAt: r.anaAt || 0, video: null, marks: [], failed: true }; }
+  } catch (e) { if (session !== epoch) return; console.error(e); toast("讀取分析失敗：" + (e.code || e.message)); priv[r.id] = { codes: r.codes || [], ana: r.ana || null, anaAt: r.anaAt || 0, video: null, marks: [], failed: true }; }
   loading.delete(r.id); if (view !== "edit") render();
 }
 const knownNames = ana => [...((ana && ana.pl) || []).map(p => p.n), ...DIRECTORY.flatMap(m => [m.n, ...(m.alias || [])])];
@@ -217,18 +259,21 @@ const named = (d, ana) => RP.namesIn([d.title, d.notes, d.next].join("\n"), know
 /* ===== 畫面 ===== */
 function render() {
   const app = $("#app");
-  if (rp && (!me || !isOwner)) { rp.destroy(); rp = null; }
+  if (shared && (!canView() || !sameTeam(cur()))) { resume.delete(shared.id); shared = null; overview = null; }
+  const wantRp = view === "list" && rid && play && playable();
+  if (rp && (!wantRp || rp.id !== rid || rp.session !== shared)) {
+    if (canView() && (isOwner || rp.session === shared)) resume.set(rp.id,rp.position());
+    rp.destroy(); rp = null;
+  }
+  document.body.classList.toggle("wide", !!wantRp);
   if (!me) return app.innerHTML = '<div class="empty">請先登入。</div>';
   if (!tid) return app.innerHTML = '<div class="empty">找不到固定團。</div>';
   if (!st) return app.innerHTML = '<div class="empty">載入中…</div>';
   if (!canView()) return app.innerHTML = backTeam() + '<div class="empty">復盤紀錄目前沒有開放給你。</div>';
-  const wantRp = view === "list" && rid && play && isOwner && cur() && priv[rid] && priv[rid].ana && !priv[rid].failed;
-  if (rp && (!wantRp || rp.id !== rid)) { resume.set(rp.id,rp.position()); rp.destroy(); rp = null; }
-  document.body.classList.toggle("wide", !!wantRp);
   if (wantRp) { if (!rp) mountReplay(app); return; } // 已經在播就不重畫，影片才不會重新載入
   const sy = scrollY;
   app.innerHTML = view === "edit" && draft ? editHTML() : rid ? (cur() ? detailHTML(cur()) : ready ? backList() + '<div class="empty">找不到這筆紀錄。</div>' : '<div class="empty">載入中…</div>') : listHTML();
-  if (view === "list" && rid && !conclusion && overview?.id === rid && priv[rid]) {
+  if (view === "list" && rid && !conclusion && overview?.id === rid && contentOf(cur())) {
     const all = app.querySelectorAll("details.pulls");
     overview.open.forEach(i => { if (all[i]) all[i].open = true; });
     scrollTo(0, overview.y);
@@ -240,16 +285,16 @@ const backList = () => '<a class="back" href="?team=' + encodeURIComponent(tid) 
 const titleOf = r => r.title || (r.date ? r.date + " 團練" : "未命名紀錄");
 const sumOf = r => r.sum || (r.ana ? RP.publicSummary(r.ana) : []);
 function bestTag(r) {
-  return (isOwner ? (r.shared === true ? '<span class="tag kill">已發布</span>' : '<span class="tag">未發布</span>') : '') +
+  return '<span class="tag' + (full(r) ? ' kill' : '') + '">' + accessLabel(r) + '</span>' +
     sumOf(r).map(g => '<span class="tag">' + esc(g.n) + ' ' + Number(g.c) + ' 場</span>' + (g.k ? '<span class="tag kill">通關 ' + Number(g.k) + ' 次</span>' : g.b ? '<span class="tag best">最佳 ' + esc(g.b) + '</span>' : '')).join("");
 }
 function tabs(r, active) {
-  const pv = priv[r.id];
+  const pv = contentOf(r);
   return '<nav class="rv-tabs" aria-label="復盤分頁">' +
     [["unplay","團練總覽"],["play","逐場復盤"],["notes","復盤結論"]].map(([k,t]) =>
       '<button data-a="' + k + '"' + (active === k ? ' aria-current="page"' : '') +
       (k === "play" && (!pv?.ana?.pulls.length || pv.failed) ? ' disabled' : '') + '>' + t + '</button>').join("") +
-    '<span class="lock">分析與筆記僅自己可見</span></nav>';
+    '<span class="lock">筆記與收藏僅自己可見</span></nav>';
 }
 async function patchPrivate(id, patch) {
   // 播放器只更新私人欄位，不重寫整份分析或公開結論。
@@ -261,21 +306,21 @@ async function patchPrivate(id, patch) {
   catch (e) { if (priv[id] === pending) priv[id] = pv; throw e; }
 }
 function mountReplay(app) {
-  const id = rid, r = cur(), pv = priv[id];
+  const id = rid, r = cur(), pv = contentOf(r), session = shared, owner = isOwner, user = me.uid;
   app.innerHTML = '<div class="rp-nav">' + backList() + '<h1>' + esc(titleOf(r)) + '</h1>' + tabs(r,"play") + '</div>' + '<div id="rpRoot"></div>';
-  rp = RP.mount($("#rpRoot"), { data: pv.ana, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, filters: resume.get(id)?.filters, connected: FL.connected, query: FL.query, start: { no: play, at: playAt }, key: YOUTUBE_API_KEY, esc, toast,
-    save: patch => patchPrivate(id, patch),
+  rp = RP.mount($("#rpRoot"), { owner, favorites:pv.favorites, history:(p,d) => sharedHistory(session,p,d), data: pv.ana, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, filters: resume.get(id)?.filters, connected: FL.connected, query: FL.query, start: { no: play, at: playAt }, key: owner ? YOUTUBE_API_KEY : null, esc, toast,
+    save: patch => owner && isOwner && me?.uid === user ? patchPrivate(id, patch) : savePersonal(session,patch),
     onPull: (no, at) => {
       if (rid !== id || !play || (play === no && playAt === at)) return;
       play = no; playAt = at;
       history.replaceState(null, "", urlOf());
     } });
-  rp.id = id;
+  rp.id = id; rp.session = session;
 }
 const urlOf = () => "?team=" + encodeURIComponent(tid) + (rid ? "&r=" + encodeURIComponent(rid) + (play ? "&play=" + play + (playAt == null ? "" : "&at=" + playAt) : conclusion ? "&tab=notes" : "") : "");
 function listHTML() {
   const L = reviews.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt || 0) - (a.createdAt || 0));
-  return backTeam() + '<h1>復盤紀錄</h1><p class="sub">' + (canEdit() ? '分析和影片只有你看得到。寫好結論按「發布」，隊友才會看到結論。' : '每次團練的進度與下次重點。') + '</p>' +
+  return backTeam() + '<h1>復盤紀錄</h1><p class="sub">' + (canEdit() ? '新增後預設為私人。每次團練可單獨發布結論或開放完整復盤。' : '選擇「完整復盤」可逐場查看受擊、減傷與影片，並留下私人筆記。') + '</p>' +
     (canEdit() ? '<div class="btns"><button class="btn primary" data-a="new">＋ 新增復盤</button>' + fflogsBadge() + '</div>' : '') +
     (!ready ? '<div class="empty">載入中…</div>' : !L.length ? '<div class="empty">還沒有復盤紀錄。</div>' :
       '<div class="rlist">' + L.map(r => '<a class="rcard" href="?team=' + encodeURIComponent(tid) + '&r=' + encodeURIComponent(r.id) + '" data-r="' + esc(r.id) + '"><b>' + esc(titleOf(r)) + '</b>' +
@@ -287,11 +332,12 @@ function fflogsBadge() {
   return '<button class="btn" data-a="ffin">連結 FFLogs</button>';
 }
 function detailHTML(r) {
-  const own = canEdit(), pv = priv[r.id], sum = sumOf(r);
+  const own = canEdit(), pv = contentOf(r), sum = sumOf(r);
+  if (!own && full(r) && !pv) loadTeam(r);
   if (own && !pv) loadPriv(r);
   let h = backList() + '<h1>' + esc(titleOf(r)) + '</h1><p class="sub">' + esc(r.date || "") + '</p>';
+  if (own || full(r)) h += tabs(r,conclusion ? "notes" : "unplay");
   if (own) {
-    h += tabs(r,conclusion ? "notes" : "unplay");
     h += '<div class="btns rv-actions"><button class="btn sm" data-a="edit"' + (pv ? '' : ' disabled') + '>' +
       (conclusion ? '編輯結論' : '編輯／重新分析') + '</button><button class="go" data-a="del">刪除紀錄</button></div>';
     if (pv?.ana) {
@@ -302,13 +348,14 @@ function detailHTML(r) {
     }
   }
   const names = own ? named(r, pv && pv.ana) : [];
-  const summary = '<div class="panel">' + (own ? '<h2>給隊友看的結論<span class="lock">' + (r.shared === true ? '已發布' : '未發布，只有你看得到') + '</span></h2>' : '') +
+  const summary = '<div class="panel">' + (own ? '<h2>給隊友看的結論<span class="lock">' + accessLabel(r) + '</span></h2>' : '') +
     (sum.length ? '<div class="tags" style="margin:0 0 10px">' + sum.map(g => '<span class="tag">' + esc(g.n) + ' ' + Number(g.c) + ' 場</span>' + (g.k ? '<span class="tag kill">通關 ' + Number(g.k) + ' 次</span>' : g.b ? '<span class="tag best">最佳 ' + esc(g.b) + '</span>' : '')).join("") + '</div>' : '') +
     (r.notes ? '<p class="txt">' + esc(r.notes) + '</p>' : '<p class="hint">' + (own ? '還沒寫結論。按「編輯」可以帶入不含人名的草稿。' : '這次沒有寫結論。') + '</p>') +
     (r.next ? '<h3>下次重點</h3><p class="txt">' + esc(r.next) + '</p>' : '') +
     (names.length ? '<p class="warn">提到了隊員：' + esc(names.join("、")) + '</p>' : '') +
-    (own ? '<div class="btns" style="margin:14px 0 0">' + (r.shared === true ? '<button class="btn" data-a="unshare">收回</button>' : '<button class="btn primary" data-a="share"' + (r.notes || r.next ? '' : ' disabled') + '>發布給隊友</button>') + '<button class="btn" data-a="copy"' + (r.notes || r.next ? '' : ' disabled') + '>複製文字</button></div>' : '') + '</div>';
-  if (!own || conclusion) return h + summary;
+    (own ? publishHTML(r,pv) : '') + '</div>';
+  if ((!own && !full(r)) || conclusion) return h + summary;
+  if (!own && shared?.failed) return h + '<p class="err">團隊復盤讀取失敗。<button class="go" data-a="retry">重試</button></p>' + summary;
   if (!pv) return h + '<div class="empty">載入分析中…</div>';
   return h + '<div class="panel">' + (pv.codes.length ? '<p class="hint" style="margin-bottom:10px">FFLogs：' + pv.codes.map(c => '<a href="' + esc(safeUrl(reportUrl(c))) + '" target="_blank" rel="noopener">' + esc(c) + '</a>').join("、") + '</p>' : '') +
     (pv.ana ? anaHTML(pv.ana) : '<p class="hint">這筆紀錄還沒有分析 FFLogs。</p>') + '</div>' + summary;
@@ -323,7 +370,7 @@ function anaHTML(data) {
   const G = RC.analyze(data);
   if (!G.length) return '<p class="hint">這些 report 裡沒有 Boss 戰。</p>';
   const reps = data.reps || [];
-  return '<h2>團滅分析<span class="lock">只有你看得到</span></h2>' + G.map(g => '<section class="enc">' + (G.length > 1 ? '<h3 style="margin-top:0">' + esc(g.name) + '</h3>' : '') +
+  return '<h2>團滅分析<span class="lock">' + (isOwner ? '團長工作稿' : '團隊共用') + '</span></h2>' + G.map(g => '<section class="enc">' + (G.length > 1 ? '<h3 style="margin-top:0">' + esc(g.name) + '</h3>' : '') +
     '<div class="stats">' +
       stat("場數", g.count) + stat("滅團", g.wipes) + stat("通關", g.kills) +
       stat("最佳進度", g.best ? esc(RC.progressText(g.best)) : "—") + stat("戰鬥時間", esc(hhmm(g.time))) + stat("滅團中死亡", g.deaths) +
@@ -403,13 +450,13 @@ function editHTML() {
     '<label class="l" for="fNotes">結論</label><textarea class="f" id="fNotes" data-f="notes" maxlength="4000" style="min-height:110px">' + esc(d.notes) + '</textarea>' +
     '<label class="l" for="fNext">下次重點</label><textarea class="f" id="fNext" data-f="next" maxlength="2000">' + esc(d.next) + '</textarea>' +
     '<p class="warn" id="nameWarn" hidden></p>' +
-    '<p class="hint" style="margin-top:10px">' + (d.shared ? '這筆已經發布，儲存後隊友會直接看到新的結論。' : '儲存後還不會公開，要再按「發布給隊友」。') + '</p>' +
+    '<p class="hint" style="margin-top:10px">' + (d.shared ? '儲存會更新已發布的結論。分析和影片需另按「更新團隊復盤」。' : '儲存後還不會公開，要再按「發布給隊友」。') + '</p>' +
     '<div class="btns" style="margin:14px 0 0"><button class="btn primary" data-a="save"' + (busy ? ' disabled' : '') + '>儲存</button><button class="btn" data-a="cancel">取消</button></div></div>' +
     (d.ana ? '<div class="panel">' + anaHTML(d.ana) + '</div>' : '');
 }
 function openEdit(r) {
   const pv = r && priv[r.id];
-  draft = r ? { id: r.id, date: r.date || today(), title: r.title || "", notes: r.notes || "", next: r.next || "", shared: r.shared === true, codesText: pv.codes.map(c => reportUrl(c)).join("\n"), ana: pv.ana, anaAt: pv.anaAt, originalAt: pv.anaAt, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, createdAt: r.createdAt || 0 }
+  draft = r ? { id: r.id, originalUpdated:r.updatedAt, replay:r.replay, favorites:pv.favorites || [], date: r.date || today(), title: r.title || "", notes: r.notes || "", next: r.next || "", shared: r.shared === true, codesText: pv.codes.map(c => reportUrl(c)).join("\n"), ana: pv.ana, anaAt: pv.anaAt, originalAt: pv.anaAt, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, createdAt: r.createdAt || 0 }
     : { id: uid(), date: today(), title: "", notes: "", next: "", shared: false, codesText: "", ana: null, anaAt: 0, video: null, marks: [], createdAt: 0 };
   view = "edit"; dirty = false; err = ""; busy = ""; render(); warnNames();
 }
@@ -443,10 +490,16 @@ async function analyze() {
 }
 async function save() {
   const d = draft;
+  const live = reviews.find(r=>r.id === d.id);
+  if (d.originalUpdated && live?.updatedAt !== d.originalUpdated) {
+    err = "這筆復盤已在其他地方更新，請取消編輯後重新開啟。"; render(); return;
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) { err = "請填日期"; render(); return; }
   const codes = RC.parseReportCodes(d.codesText);
   const pub = pubOf(d, { title: String(d.title || "").trim().slice(0, 60), notes: String(d.notes || "").slice(0, 4000), next: String(d.next || "").slice(0, 2000), sum: RP.publicSummary(d.ana) });
-  const pv = { codes, ana: d.ana || null, anaAt: d.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
+  // 工作稿重新分析後，團隊的進度仍對應上次分享的場次，直到手動更新。
+  if (full(live)) pub.sum = live.sum || [];
+  const pv = { favorites:d.favorites || [], codes, ana: d.ana || null, anaAt: d.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
   busy = "儲存中"; render();
   try {
     await persist(d.id, pub, pv);
@@ -463,9 +516,73 @@ function rememberOverview() {
   if (!play && !conclusion) overview = { id: rid, y: scrollY, open: [...document.querySelectorAll("details.pulls")].flatMap((el,i) => el.open ? [i] : []) };
 }
 function goPlay(no, at) { rememberOverview(); conclusion = false; play = no; playAt = at; history.pushState(null, "", urlOf()); render(); scrollTo(0, 0); }
-async function setShared(on) {
-  const r = cur(), n = { ...pubOf(r, { shared: on }) };
-  try { await persist(r.id, n, null); toast(on ? "已發布，隊友看得到了" : "已收回"); } catch (e) { console.error(e); toast("更新失敗：" + (e.code || e.message)); }
+function publishHTML(r,pv) {
+  const needsLogs = pv?.ana?.pulls.some(p=>p.ds.length) && !FL.connected();
+  const hint = !pv?.ana?.pulls.length ? "請先分析 FFLogs。" :
+    pv.video && !Number.isFinite(pv.video.t0) ? "請先在逐場復盤對齊影片。" :
+    needsLogs ? "請連結 FFLogs，整理死亡前 10 秒的受傷和治療明細。" : "";
+  const working = publishing?.id === r.id;
+  const audience = st.modules?.review === "all" ? "團長及所有正式團員" :
+    st.modules?.review === "selected" ? "團長及獲指定權限的團員" : "僅團長。要開放給團員，請至固定團的「功能開放」設定復盤紀錄";
+  const status = full(r) ? "已開放完整復盤" : r.shared ? "已發布結論" : "私人";
+  return `<section class="rv-publish" aria-label="團隊分享">
+    <div class="rp-head"><b>團隊分享 · ${status}</b><button class="go" data-a="copy">複製結論</button></div>
+    <p class="hint">發布對象為${audience}。</p>
+    <p class="hint">完整復盤包含角色名稱、逐場事件、死亡明細、FFLogs 連結和已對齊的影片。收回後，已取得的外部連結仍可能有效。筆記、收藏和主因判定僅自己可見。</p>
+    ${full(r) ? '<p class="hint">團員看到上次發布的分析和影片。重新分析或調整影片後，請更新團隊復盤。</p>' : ""}
+    ${hint ? '<p class="hint">'+hint+(needsLogs ? ' <button class="go" data-a="ffin">連結 FFLogs</button>' : '')+'</p>' : ""}
+    <div class="btns">
+      <button class="btn primary" data-a="full" ${hint || working ? "disabled":""}>${full(r) ? "更新團隊復盤" : "開放完整復盤"}</button>
+      <button class="btn" data-a="share" ${working || (r.shared && !full(r)) || (!full(r) && !r.notes && !r.next) ? "disabled":""}>${full(r) ? "改為僅結論" : "僅發布結論"}</button>
+      <button class="btn" data-a="unshare" ${!r.shared || working ? "disabled":""}>${r.shared ? "收回為私人" : "保持私人"}</button>
+    </div><p class="hint" id="rvPublishing" role="status">${working ? esc(publishing.text) : ""}</p>
+  </section>`;
+}
+function removeTeam(b,r,keep=0,replace=false) {
+  if (!full(r)) return;
+  if (!replace) b.delete(teamRef(r.id,"main"));
+  for (let i=keep;i<r.replay.parts;i++) b.delete(teamRef(r.id,"h"+i));
+}
+async function publish(mode) {
+  if (publishing || !isOwner || !cur()) return;
+  const r = cur(), pv = priv[r.id], b = writeBatch(db);
+  const job = publishing = { id:r.id, text:"正在更新分享設定…" };
+  const check = () => {
+    if (publishing !== job || !isOwner || rid !== r.id || view !== "list" || play ||
+        cur()?.updatedAt !== r.updatedAt || priv[r.id] !== pv) throw Error("紀錄已切換或變更，請重新操作");
+  };
+  const tell = msg => { job.text = msg; if ($("#rvPublishing")) $("#rvPublishing").textContent = msg; };
+  const n = pubOf(r,{ shared:mode !== "private", replay:null });
+  try {
+    render();
+    if (mode === "full") {
+      const rev = uid(), snap = Team.snapshot(pv);
+      const { index,parts } = await Team.histories(snap.ana, FL.query, (done,total)=>{
+        check(); tell("整理死亡前 10 秒的紀錄 · " + done + " / " + total);
+      });
+      check();
+      n.replay = { rev, parts:parts.length, anaAt:pv.anaAt || 0 };
+      n.sum = RP.publicSummary(snap.ana);
+      removeTeam(b,r,parts.length,true);
+      b.set(teamRef(r.id,"main"),{...snap,rev,index});
+      parts.forEach((rows,i) => b.set(teamRef(r.id,"h"+i),{rev,rows}));
+    } else removeTeam(b,r);
+    tell("正在儲存…");
+    b.set(pubRef(r.id),n);
+    await b.commit();
+    toast(mode === "full" ? "已發布完整復盤" : mode === "private" ? "已收回為私人" : "已發布結論");
+  } catch (e) {
+    job.error = e.code === "permission-denied" ? "權限不足，請確認已發布新版 Firestore 規則" : e.message;
+    toast("發布失敗：" + job.error);
+  } finally {
+    if (publishing === job) {
+      publishing = null;
+      if (rid === r.id && view === "list" && !play) {
+        render();
+        if (job.error) tell("尚未變更發布範圍。" + job.error);
+      }
+    }
+  }
 }
 async function copyText() {
   const r = cur(), t = [titleOf(r), ...sumOf(r).map(g => g.n + " " + g.c + " 場" + (g.k ? "・通關 " + g.k + " 次" : g.b ? "・最佳 " + g.b : "")), "", r.notes || "", r.next ? "\n下次重點\n" + r.next : ""].join("\n").trim();
@@ -475,14 +592,15 @@ async function onClick(e) {
   const card = e.target.closest("a[data-r]");
   if (card && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(card.dataset.r); return; }
   const pb = e.target.closest("[data-play]");
-  if (pb && isOwner) { resume.delete(rid); goPlay(Number(pb.dataset.play), Number(pb.dataset.at)); return; }
+  if (pb && playable()) { resume.delete(rid); goPlay(Number(pb.dataset.play), Number(pb.dataset.at)); return; }
   const b = e.target.closest("[data-a]"); if (!b) return;
   const a = b.dataset.a;
   if (a === "list") { e.preventDefault(); go(""); }
   else if (a === "new" && canEdit()) openEdit(null);
   else if (a === "edit" && canEdit() && cur() && priv[rid]) { if (priv[rid].failed) toast("分析讀取失敗，請重新整理再編輯"); else openEdit(cur()); }
-  else if (a === "play" && canEdit() && !play) {
-    const pos = resume.get(rid), pv = priv[rid];
+  else if (a === "retry" && !isOwner) { shared = null; render(); }
+  else if (a === "play" && playable() && !play) {
+    const pos = resume.get(rid), pv = contentOf(cur());
     const first = pv.ana.pulls.findIndex(p => !["skip","done"].includes(pv.verdicts?.[E.pullKey(pv.ana, p)]?.state));
     const no = pos?.no || Math.max(1, first + 1);
     goPlay(no, pos?.at ?? RC.wipeCause(pv.ana.pulls[no - 1].ds)?.t ?? null);
@@ -490,33 +608,51 @@ async function onClick(e) {
     e.preventDefault(); rememberOverview(); conclusion = a === "notes"; play = 0;
     history.pushState(null, "", urlOf()); scrollTo(0,0); render();
   }
-  else if (a === "share" && canEdit()) { const n = named(cur(), (priv[rid] || {}).ana); if (n.length && !armedTwice("share", b, "有提到隊員，再按一次發布")) return; setShared(true); }
-  else if (a === "unshare" && canEdit()) setShared(false);
+  else if ((a === "share" || a === "full") && canEdit() && cur()) {
+    const n = named(cur(), priv[rid]?.ana);
+    if (((n.length && !cur().shared) || a === "full") && !armedTwice(a+rid, b, a === "full" ? "確認分享具名分析與影片" : "有提到隊員，再按一次發布")) return;
+    publish(a);
+  }
+  else if (a === "unshare" && canEdit()) publish("private");
   else if (a === "copy") copyText();
   else if (a === "fill" && draft) fill(RP.conclusionDraft(draft.ana, draft.verdicts));
   else if (a === "fillm" && draft) fill(draft.marks.slice().sort((x, y) => x.no - y.no || x.t - y.t).map(m => "・" + m.txt).join("\n"));
   else if (a === "cancel") { e.preventDefault(); if (dirty && !armedTwice("cancel", b, "再按一次放棄修改")) return; view = "list"; draft = null; render(); }
-  else if (a === "ffin") connectFF();
-  else if (a === "ffout") { FL.disconnect(); render(); toast("已中斷 FFLogs 連結"); }
+  else if (a === "ffin" && isOwner) connectFF();
+  else if (a === "ffout" && isOwner) { FL.disconnect(); render(); toast("已中斷 FFLogs 連結"); }
   else if (a === "analyze" && canEdit() && !busy) analyze();
   else if (a === "save" && canEdit() && !busy) save();
   else if (a === "del" && canEdit() && cur()) {
     if (!armedTwice("del", b, "再按一次刪除")) return;
-    try { const w = writeBatch(db); w.delete(privRef(rid)); w.delete(pubRef(rid)); await w.commit(); delete priv[rid]; go(""); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code || er.message)); }
+    try { const w = writeBatch(db); removeTeam(w,cur()); w.delete(privRef(rid)); w.delete(pubRef(rid)); await w.commit(); delete priv[rid]; go(""); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code || er.message)); }
   }
 }
 function onInput(e) { const f = e.target.dataset && e.target.dataset.f; if (!f || !draft) return; draft[f] = e.target.value; dirty = true; warnNames(); }
 
 let rSub = null;
 function subReviews() {
-  if (rSub || !canView()) return;
-  const col = collection(db, "statics", tid, "reviews");
-  rSub = onSnapshot(isOwner ? col : query(col, where("shared", "==", true)), s => { reviews = s.docs.map(d => ({ id: d.id, ...d.data() })); ready = true; if (view !== "edit") render(); }, e => { console.error(e); ready = true; render(); });
+  if (!canView()) {
+    rSub?.(); rSub = null; reviews = []; ready = false; return;
+  }
+  if (rSub) return;
+  const session = epoch, col = collection(db, "statics", tid, "reviews");
+  rSub = onSnapshot(isOwner ? col : query(col, where("shared", "==", true)), s => {
+    if (session !== epoch || !canView()) return;
+    reviews = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    ready = true;
+    if (view !== "edit") render();
+  }, e => {
+    if (session !== epoch) return;
+    console.error(e); reviews = []; ready = true; render();
+  });
 }
-let started = false;
+let subs = [];
 function start() {
-  onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固定團）" }; subReviews(); render(); }, e => console.error(e));
-  onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); subReviews(); render(); }, e => console.error(e));
+  const denied = () => { st=null; members={}; subReviews(); render(); };
+  subs = [
+    onSnapshot(doc(db, "statics", tid), s => { st = s.exists() ? { id: s.id, ...s.data() } : { name: "（找不到固定團）" }; subReviews(); render(); }, denied),
+    onSnapshot(collection(db, "statics", tid, "members"), s => { members = {}; s.forEach(d => { members[d.id] = d.data(); }); subReviews(); render(); }, denied)
+  ];
 }
 document.getElementById("app").addEventListener("click", onClick);
 document.addEventListener("input", onInput);
@@ -540,9 +676,18 @@ async function boot() {
   try { pendingDraft = JSON.parse(sessionStorage.getItem(STASH) || "null"); } catch (e) { }
   sessionStorage.removeItem(STASH);
   onAuthStateChanged(auth, async u => {
-    if (!u) { me = null; render(); return; }
-    me = u; try { const tr = await u.getIdTokenResult(); isOwner = tr.claims.dc === OWNER_DISCORD_ID || (u.email === OWNER_EMAIL && u.emailVerified); } catch (e) { isOwner = false; }
-    if (!started && tid) { started = true; start(); }
+    const session = ++epoch;
+    me = null; isOwner = false; shared = null; publishing = null;
+    subs.forEach(stop=>stop()); subs = []; rSub?.(); rSub = null;
+    st = null; members = {}; reviews = []; ready = false; draft = null; view = "list";
+    for (const id of Object.keys(priv)) delete priv[id];
+    loading.clear(); resume.clear(); overview = null; render();
+    if (!u) return;
+    let owner = false;
+    try { const tr = await u.getIdTokenResult(); owner = tr.claims.dc === OWNER_DISCORD_ID || (u.email === OWNER_EMAIL && u.emailVerified); } catch (e) { }
+    if (session !== epoch) return;
+    me = u; isOwner = owner;
+    if (tid) start();
     if (pendingDraft && isOwner) { draft = pendingDraft; pendingDraft = null; view = "edit"; dirty = true; }
     render();
   });

@@ -96,3 +96,14 @@ body.wide main{max-width:1760px}
   #rpRoot .rp-player{max-height:48dvh}
   #rpEvidence p{margin-top:2px}
 }
+.rv-publish{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.rv-publish .hint{margin:6px 0;line-height:1.7}
+.rv-publish .btns{margin:10px 0 0;flex-wrap:wrap}
+#rvPublishing:empty{display:none}
+#rpRoot [data-rp="favorite"][aria-pressed="true"]{color:var(--accent);border-color:currentColor}
+#rpRoot .rp-notes .rp-head{margin:6px 0}
+@media(max-width:540px){
+  .rv-publish .btns{display:grid;grid-template-columns:1fr 1fr}
+  .rv-publish .primary{grid-column:1/-1}
+  .rv-publish .btn{width:100%;min-width:0}
+}

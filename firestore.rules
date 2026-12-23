@@ -218,7 +218,8 @@ service cloud.firestore {
     // ===== 復盤紀錄 =====
     //  reviews/{rid}：總團長寫給隊友的結論。shared == true（已發布）才給團長、開放的成員看；沒發布只有總團長看得到
     //  reviews/{rid}/private/main：團滅分析、FFLogs 代碼、影片、筆記（有個人資料），永遠只有總團長看得到
-    //  新增、修改、刪除：只有總團長
+    //  team：由總團長發布的分析與死亡明細。版本必須符合目前公開的紀錄。
+    //  personal/{uid}：只有本人可讀寫自己的收藏與筆記。
     function reviewCanView(tid) {
       let st = get(/databases/$(database)/documents/statics/$(tid)).data;
       let status = st.get('modules', {}).get('review', 'owner');
@@ -228,7 +229,12 @@ service cloud.firestore {
             || (status == 'selected' && myMemberDoc(tid).get('perms', {}).get('review', 'none') != 'none')));
     }
     function reviewValid(d) {
-      return d.keys().hasOnly(['date', 'title', 'notes', 'next', 'sum', 'shared', 'createdAt', 'updatedAt', 'by'])
+      return d.keys().hasOnly(['date', 'title', 'notes', 'next', 'sum', 'shared', 'createdAt', 'updatedAt', 'by', 'replay'])
+        && (!('replay' in d) || (d.shared == true && d.replay is map
+          && d.replay.keys().hasOnly(['rev','parts','anaAt'])
+          && d.replay.rev is string && d.replay.rev.size() > 0 && d.replay.rev.size() <= 64
+          && d.replay.parts is int && d.replay.parts >= 0 && d.replay.parts <= 12
+          && d.replay.anaAt is int))
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.get('title', '') is string && d.get('title', '').size() <= 60
         && d.get('notes', '') is string && d.get('notes', '').size() <= 4000
@@ -353,6 +359,27 @@ service cloud.firestore {
         allow read: if isOwner() || (resource.data.shared == true && reviewCanView(tid));
         allow create, update: if isOwner() && reviewValid(request.resource.data);
         allow delete: if isOwner();
+        function publishedReplay() {
+          let r = get(/databases/$(database)/documents/statics/$(tid)/reviews/$(rid)).data;
+          return r.shared == true && 'replay' in r && reviewCanView(tid);
+        }
+        match /team/{part} {
+          allow get: if isOwner() || (publishedReplay()
+            && resource.data.rev == get(/databases/$(database)/documents/statics/$(tid)/reviews/$(rid)).data.replay.rev);
+          allow create, update: if isOwner() && request.resource.data.rev is string
+            && ((part == 'main' && request.resource.data.keys().hasOnly(['rev','ana','video','index'])
+              && request.resource.data.ana is map && request.resource.data.index is map)
+              || (part.matches('h[0-9]+') && request.resource.data.keys().hasOnly(['rev','rows'])
+                && request.resource.data.rows is string));
+          allow delete: if isOwner();
+        }
+        match /personal/{uid} {
+          allow get, delete: if request.auth != null && request.auth.uid == uid && publishedReplay();
+          allow create, update: if request.auth != null && request.auth.uid == uid && publishedReplay()
+            && request.resource.data.keys().hasOnly(['marks','favorites'])
+            && request.resource.data.marks is list && request.resource.data.marks.size() <= 200
+            && request.resource.data.favorites is list && request.resource.data.favorites.size() <= 1000;
+        }
         match /private/{pid} {
           allow read, write: if isOwner();
         }
