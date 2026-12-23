@@ -138,11 +138,11 @@ footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID, YOUTUBE_API_KEY, DIRECTORY } from "./config.js";
 import { mountNav } from "./nav.js?v=15";
 import { esc, safeUrl, jobIcon, JOB } from "./common.js?v=5";
-import * as RC from "./review-core.js?v=7";
-import * as MIT from "./review-mit.js?v=5";
-import * as E from "./review-evidence.js?v=3";
-import * as Team from "./review-team.js?v=1";
-import * as RP from "./review-replay.js?v=5";
+import * as RC from "./review-core.js?v=8";
+import * as MIT from "./review-mit.js?v=6";
+import * as E from "./review-evidence.js?v=4";
+import * as Team from "./review-team.js?v=2";
+import * as RP from "./review-replay.js?v=6";
 import * as FL from "./fflogs.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -197,6 +197,7 @@ const cur = () => reviews.find(r => r.id === rid) || null;
 const full = r => !!(r?.shared && r.replay?.rev);
 const accessLabel = r => full(r) ? "完整復盤" : r.shared ? "僅結論" : "私人";
 let shared = null, epoch = 0, publishing = null;
+const publishNotices = new Map();
 const teamRef = (id,part) => doc(db,"statics",tid,"reviews",id,"team",part);
 const mineRef = (id,user) => doc(db,"statics",tid,"reviews",id,"personal",user);
 const sameTeam = r => full(r) && shared?.id === r.id && shared.rev === r.replay.rev && shared.user === me?.uid;
@@ -522,12 +523,13 @@ function publishHTML(r,pv) {
     pv.video && !Number.isFinite(pv.video.t0) ? "請先在逐場復盤對齊影片。" :
     needsLogs ? "請連結 FFLogs，整理死亡前 10 秒的受傷和治療明細。" : "";
   const working = publishing?.id === r.id;
+  const notice = publishNotices.get(r.replay?.rev) || "";
   const audience = st.modules?.review === "all" ? "團長及所有正式團員" :
-    st.modules?.review === "selected" ? "團長及獲指定權限的團員" : "僅團長。要開放給團員，請至固定團的「功能開放」設定復盤紀錄";
+    st.modules?.review === "selected" ? "團長及獲指定權限的團員" : "團長。要讓團員查看，請到「管理固定團 → 功能開放 → 復盤紀錄」選擇「全團開放」或「指定成員」";
   const status = full(r) ? "已開放完整復盤" : r.shared ? "已發布結論" : "私人";
   return `<section class="rv-publish" aria-label="團隊分享">
     <div class="rp-head"><b>團隊分享 · ${status}</b><button class="go" data-a="copy">複製結論</button></div>
-    <p class="hint">發布對象為${audience}。</p>
+    <p class="hint">發布後可查看的對象為${audience}。</p>
     <p class="hint">完整復盤包含角色名稱、逐場事件、死亡明細、FFLogs 連結和已對齊的影片。收回後，已取得的外部連結仍可能有效。筆記、收藏和主因判定僅自己可見。</p>
     ${full(r) ? '<p class="hint">團員看到上次發布的分析和影片。重新分析或調整影片後，請更新團隊復盤。</p>' : ""}
     ${hint ? '<p class="hint">'+hint+(needsLogs ? ' <button class="go" data-a="ffin">連結 FFLogs</button>' : '')+'</p>' : ""}
@@ -535,7 +537,7 @@ function publishHTML(r,pv) {
       <button class="btn primary" data-a="full" ${hint || working ? "disabled":""}>${full(r) ? "更新團隊復盤" : "開放完整復盤"}</button>
       <button class="btn" data-a="share" ${working || (r.shared && !full(r)) || (!full(r) && !r.notes && !r.next) ? "disabled":""}>${full(r) ? "改為僅結論" : "僅發布結論"}</button>
       <button class="btn" data-a="unshare" ${!r.shared || working ? "disabled":""}>${r.shared ? "收回為私人" : "保持私人"}</button>
-    </div><p class="hint" id="rvPublishing" role="status">${working ? esc(publishing.text) : ""}</p>
+    </div><p class="hint" id="rvPublishing" role="status">${esc(working ? publishing.text : notice)}</p>
   </section>`;
 }
 function removeTeam(b,r,keep=0,replace=false) {
@@ -557,10 +559,11 @@ async function publish(mode) {
     render();
     if (mode === "full") {
       const rev = uid(), snap = Team.snapshot(pv);
-      const { index,parts } = await Team.histories(snap.ana, FL.query, (done,total)=>{
+      const { index,parts,unresolved } = await Team.histories(snap.ana, FL.query, (done,total)=>{
         check(); tell("整理死亡前 10 秒的紀錄 · " + done + " / " + total);
       });
       check();
+      if (unresolved) job.notice = "已發布，" + unresolved + " 筆死亡無法確認隊員身分，僅略過這些死亡前的明細。";
       n.replay = { rev, parts:parts.length, anaAt:pv.anaAt || 0 };
       n.sum = RP.publicSummary(snap.ana);
       removeTeam(b,r,parts.length,true);
@@ -570,7 +573,9 @@ async function publish(mode) {
     tell("正在儲存…");
     b.set(pubRef(r.id),n);
     await b.commit();
-    toast(mode === "full" ? "已發布完整復盤" : mode === "private" ? "已收回為私人" : "已發布結論");
+    publishNotices.delete(r.replay?.rev);
+    if (job.notice) publishNotices.set(n.replay.rev,job.notice);
+    toast(job.notice || (mode === "full" ? "已發布完整復盤" : mode === "private" ? "已收回為私人" : "已發布結論"));
   } catch (e) {
     job.error = e.code === "permission-denied" ? "權限不足，請確認已發布新版 Firestore 規則" : e.message;
     toast("發布失敗：" + job.error);
@@ -681,7 +686,7 @@ async function boot() {
     subs.forEach(stop=>stop()); subs = []; rSub?.(); rSub = null;
     st = null; members = {}; reviews = []; ready = false; draft = null; view = "list";
     for (const id of Object.keys(priv)) delete priv[id];
-    loading.clear(); resume.clear(); overview = null; render();
+    publishNotices.clear(); loading.clear(); resume.clear(); overview = null; render();
     if (!u) return;
     let owner = false;
     try { const tr = await u.getIdTokenResult(); owner = tr.claims.dc === OWNER_DISCORD_ID || (u.email === OWNER_EMAIL && u.emailVerified); } catch (e) { }

@@ -4,10 +4,10 @@
    t0 來源：貼上的網址帶 t0=、紀錄裡存好的、YouTube 直播開始時間（要設定 YOUTUBE_API_KEY）、手動對一次。
    上半是純函式（測試直接呼叫），下半的 mount() 才碰畫面與播放器。
 */
-import * as RC from "./review-core.js?v=7";
-import * as MIT from "./review-mit.js?v=5";
+import * as RC from "./review-core.js?v=8";
+import * as MIT from "./review-mit.js?v=6";
 
-import * as E from "./review-evidence.js?v=3";
+import * as E from "./review-evidence.js?v=4";
 
 const VID = /^[A-Za-z0-9_-]{11}$/;
 // 貼上的網址 → {v 影片代碼, t0 對齊時間或 null}；看得懂一般網址、youtu.be、直播、嵌入、工作室編輯頁，以及帶 v= 和 t0= 的影片復盤連結
@@ -337,6 +337,11 @@ export function mount(root, c) {
       if (!cache.has(key)) cache.set(key, own ? E.historyOf(data,p,d,c.query) : c.history(p,d));
       const result = await cache.get(key);
       if (dead || !panel.isConnected) return;
+      if (result.unresolved) {
+        panel.textContent = "無法確認這名隊員的 FFLogs 身分，未顯示這次死亡前的明細。" +
+          (own ? "可重新分析 FFLogs 以補齊角色 ID。" : "");
+        return;
+      }
       panel.innerHTML = (result.partial ? '<p class="hint">只取得部分事件</p>' : '') +
         (result.rows.map(r => `<button class="rp-hit" data-rp="hit" data-ms="${r.t}"><span>${E.time(r.t)}</span>
           <span>${esc(r.name)}<small>${esc(r.source || "")}</small></span>

@@ -23,6 +23,15 @@ async def page(b,role,db,link="",width=1340,setup=""):
     async def api(r):
         calls.append(json.loads(r.request.post_data)["query"])
         rep={"masterData":{"abilities":[dict(gameID=1,name="測試招式")]},"h0":{"data":[dict(type="damage",timestamp=31000,amount=1234,targetID=8,abilityGameID=1,targetResources=dict(hitPoints=123)),dict(type="damage",timestamp=31100,amount=999,targetID=9)]},"r0":{"data":[dict(type="heal",timestamp=29000,targetID=8,amount=56)]}}
+        if 'friendlyPlayers' in calls[-1]:
+            # 同名換職、同名同職不同場，以及無法區別的同名同職。
+            rep["masterData"]["actors"]=[
+              dict(id=i,name=n,type="Player",subType=j) for i,n,j in
+              [(2,"甲","Unknown"),(3,"甲","Scholar"),(4,"甲","WhiteMage"),(8,"甲","WhiteMage"),
+               (9,"乙","Scholar"),(10,"乙","Scholar")]]
+            rep["fights"]=[dict(id=1,friendlyPlayers=[2,3,8,9,10]),dict(id=2,friendlyPlayers=[4])]
+            rep["h0"]["data"] += [dict(type="damage",timestamp=31000,amount=9876,targetID=i) for i in [3,4]]
+            rep["hits"],rep["heals"]=rep["h0"],rep["r0"]
         await r.fulfill(json={"data":{"reportData":{"report":rep}}})
     await ctx.route("https://www.fflogs.com/api/v2/user",api)
     async def yt(r):
@@ -116,6 +125,27 @@ async def main_test():
       await m.updateDoc(m.doc({},'statics/s1/members/u5'),{status:"left"})}""")
     await p.wait_for_selector('#rpRoot',state='detached')
     ok('沒有開放' in await p.inner_text('main') and not errs,"離團後不再顯示已載入的復盤")
+    await c.close()
+    old=json.loads(json.dumps(base))
+    for death in old[private]["ana"]["pulls"][0]["ds"]: del death["i"]
+    c,p,calls,errs=await page(b,"owner",old,"&play=1")
+    await p.wait_for_selector('.rp-hit')
+    detail=await p.inner_text('#rpHistory')
+    ok("1234" in detail and "9876" not in detail and "999" not in detail,"舊版逐場回看依當場名單和職業辨識，排除同名的其他角色")
+    await p.click('[data-a="notes"]')
+    await p.click('[data-a="full"]');await p.click('[data-a="full"]')
+    await p.wait_for_selector('[data-a="full"]:text("更新團隊復盤")')
+    shared=await read(p)
+    traces=json.loads(shared[root+"/team/h0"]["rows"])
+    ok(shared[root]["shared"] and len(traces)==2 and "1 筆死亡" in await p.inner_text("main"),"無法辨識一人時仍發布整晚，團長看到略過筆數")
+    ok("9876" not in str(traces) and "999" not in str(traces) and shared[private]==old[private] and not errs,"不誤用其他人的明細，也不改動原始存檔")
+    await c.close()
+    c,p,calls,errs=await page(b,"plain",shared,"&play=1")
+    await p.wait_for_selector('.rp-hit')
+    ok("1234" in await p.inner_text('#rpHistory'),"團員仍能讀取已辨識的隊員明細")
+    await p.click('[data-rp="death"][data-j="1"]')
+    await p.locator("#rpHistory").filter(has_text="無法確認").wait_for()
+    ok(not await p.locator('.rp-hit').count() and not calls and not errs,"無法辨識的隊員顯示原因，不混入他人資料")
     await c.close()
     await b.close()
   print(RES)
