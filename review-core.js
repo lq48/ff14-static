@@ -8,7 +8,7 @@
    5. 畫面用 analyze(資料) 即時算出各種統計：之後改統計方式，舊紀錄不用重抓
    6. 另外查每場最後 60 秒打在 Boss 身上的血量（hpQuery），和減傷資料（review-mit.js）
 */
-import * as MIT from "./review-mit.js?v=3";
+import * as MIT from "./review-mit.js?v=4";
 
 // 這段時間內倒下這麼多人，就當成「開始團滅」
 export const CASCADE_MS = 10000, CASCADE_MIN = 3;

@@ -9,6 +9,8 @@
      受到傷害事件：amount 實際傷害、absorbed 盾吸收、mitigated 格擋、multiplier 受到的傷害倍率（<1 有減傷、>1 有易傷）、tick 持續傷害
 */
 
+import { occurrences } from "./review-evidence.js?v=2";
+
 export const OCC_MIN = 4, OCC_GAP = 1500;
 export const HABIT_RATE = 0.6, HABIT_MIN_REACHED = 4, HABIT_MIN_USED = 3;
 export const MISS_WIPE_MS = 20000;
@@ -127,21 +129,22 @@ export function countUses(buffEvents, debuffEvents) {
 }
 
 /* ---------- 習慣分析（畫面用；g 是 review-core summarize 的結果，data 是存檔資料） ---------- */
-const occKey = o => o.a + "|" + o.n;
 export function analyzeMit(g, data) {
   const pl = data.pl || [], ab = data.ab || [], st = data.st || [], sid = data.sid || [];
   const pulls = g.pulls.filter(p => p.oc);
   if (!pulls.length) return null;
-  // 每一招：到達的場次
-  const occ = new Map();
-  pulls.forEach(p => (p.oc || []).forEach(o => {
-    const k = occKey(o);
-    if (!occ.has(k)) occ.set(k, { a: o.a, n: o.n, name: ab[o.a] || "?", ph: o.ph, hits: [] });
-    const toks = String(o.mt || "").split(" ").filter(Boolean);
-    occ.get(k).hits.push({ p, t: o.t, ph: o.ph, m: o.m, sh: o.sh, toks: new Set(toks) });
-  }));
-  const label = o => "P" + o.ph + " " + o.name + (o.multi ? "（第 " + o.n + " 次）" : "");
-  occ.forEach(o => { o.multi = [...occ.values()].some(x => x.a === o.a && x.n > 1); });
+  // 先與逐場復盤共用完整順序，再套用團減樣本門檻。小火球不納入分母，也不會讓下一顆變成第一顆。
+  const occ = new Map(), repeated = new Set();
+  for (const p of pulls) {
+    for (const o of occurrences(p, data)) {
+      if (o.n > 1) repeated.add(o.skillKey);
+      if (o.k < OCC_MIN) continue;
+      if (!occ.has(o.key)) occ.set(o.key, { ...o, name: ab[o.a] || "?", hits: [] });
+      const toks = String(o.mt || "").split(" ").filter(Boolean);
+      occ.get(o.key).hits.push({ p, t: o.t, m: o.m, toks: new Set(toks) });
+    }
+  }
+  const label = o => "P" + o.ph + " " + o.name + (repeated.has(o.skillKey) ? "（第 " + o.n + " 次）" : "");
   const alive = (p, who, t) => !p.ds.some(d => d.p === who && d.t < t);
   const present = (p, who) => !p.pp || p.pp.includes(who);
   const habits = [], misses = [], coverage = [];
@@ -149,7 +152,7 @@ export function analyzeMit(g, data) {
     const reached = o.hits.length;
     const withMit = o.hits.filter(h => h.toks.size).length;
     const ms = o.hits.map(h => h.m).filter(x => typeof x === "number");
-    coverage.push({ key: occKey(o), label: label(o), ph: o.ph, t: Math.min(...o.hits.map(h => h.t)), reached, withMit, mit: ms.length ? 1 - ms.reduce((a, b) => a + b, 0) / ms.length : null });
+    coverage.push({ key: o.key, label: label(o), ph: o.ph, t: Math.min(...o.hits.map(h => h.t)), reached, withMit, mit: ms.length ? 1 - ms.reduce((a, b) => a + b, 0) / ms.length : null });
     if (reached < HABIT_MIN_REACHED) return;
     const cnt = new Map();
     o.hits.forEach(h => h.toks.forEach(k => cnt.set(k, (cnt.get(k) || 0) + 1)));
