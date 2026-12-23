@@ -1,5 +1,5 @@
 // 只發布本次選定的戰鬥紀錄與同步時間，不複製 private/main、草稿或 OAuth 資料。
-import { pullKey, historyRows } from "./review-evidence.js?v=3";
+import { pullKey, historyRows, rosterQuery } from "./review-evidence.js?v=4";
 
 export const historyKey = (data,p,d) => pullKey(data,p) + "/" + d.p + "/" + d.t;
 export function snapshot(pv) {
@@ -29,7 +29,9 @@ export async function histories(data, query, progress) {
   const total = groups.reduce((n,g) => n + g.list.length, 0);
   let done = 0, size = 0, part = {};
   const parts = [], index = {};
+  let unresolved = 0;
   for (const {rep,list} of groups) {
+    let fights;
     for (let i=0; i<list.length; i+=6) {
       progress(done, total);
       const batch = list.slice(i,i+6);
@@ -38,12 +40,16 @@ export async function histories(data, query, progress) {
         return 'h'+j+':events('+scope+',dataType:DamageTaken){data nextPageTimestamp} '+
           'r'+j+':events('+scope+',dataType:Healing){data nextPageTimestamp}';
       }).join(" ");
-      const q = 'query($code:String){reportData{report(code:$code){masterData(translate:false){abilities{gameID name} actors{id name type subType}} '+fields+'}}}';
+      // 只替缺少 ID 的舊紀錄補查，每份報告最多一次，沿用現有批次。
+      const needRoster = !fights && batch.some(w => w.ds.some(d => !Number.isInteger(d.i)));
+      const q = 'query($code:String){reportData{report(code:$code){masterData(translate:false){abilities{gameID name} actors{id name type subType}} '+(needRoster ? rosterQuery : '')+fields+'}}}';
       const r = (await query(q,{code:rep.c}))?.reportData?.report;
+      if (needRoster) fights = r?.fights || [];
       for (const [j,{p,ds}] of batch.entries()) {
-        const result = { masterData:r?.masterData, hits:r?.["h"+j], heals:r?.["r"+j] };
+        const result = { fights, masterData:r?.masterData, hits:r?.["h"+j], heals:r?.["r"+j] };
         for (const d of ds) {
           const k = historyKey(data,p,d), h = historyRows(data,p,d,result);
+          if (h.unresolved) unresolved++;
           const n = new TextEncoder().encode(JSON.stringify(h)).length + k.length + 8;
           if (n > 600000) throw new Error("單筆死亡明細過大，請拆分紀錄");
           if (size+n > 600000) { parts.push(JSON.stringify(part)); size=0; part={}; }
@@ -55,5 +61,5 @@ export async function histories(data, query, progress) {
   }
   if (size) parts.push(JSON.stringify(part));
   if (parts.length > 12) throw new Error("死亡明細過多，請拆成多筆復盤");
-  return { parts, index };
+  return { parts, index, unresolved };
 }

@@ -8,7 +8,9 @@
    5. 畫面用 analyze(資料) 即時算出各種統計：之後改統計方式，舊紀錄不用重抓
    6. 另外查每場最後 60 秒打在 Boss 身上的血量（hpQuery），和減傷資料（review-mit.js）
 */
-import * as MIT from "./review-mit.js?v=5";
+import { jobCode } from "./review-jobs.js?v=1";
+export { FFLOGS_JOB, jobCode } from "./review-jobs.js?v=1";
+import * as MIT from "./review-mit.js?v=6";
 
 // 這段時間內倒下這麼多人，就當成「開始團滅」
 export const CASCADE_MS = 10000, CASCADE_MIN = 3;
@@ -33,14 +35,6 @@ export function markerSetOf(fight) {
   for (const [k, m] of Object.entries(PHASE_MARKERS)) if (m.match(fight)) return k;
   return null;
 }
-
-// FFLogs 的職業名稱 → 網站的職業代碼（common.js 的 JOB）
-export const FFLOGS_JOB = {
-  Paladin: "PLD", Warrior: "WAR", DarkKnight: "DRK", Gunbreaker: "GNB", WhiteMage: "WHM", Scholar: "SCH", Astrologian: "AST", Sage: "SGE",
-  Monk: "MNK", Dragoon: "DRG", Ninja: "NIN", Samurai: "SAM", Reaper: "RPR", Viper: "VPR", Bard: "BRD", Machinist: "MCH", Dancer: "DNC",
-  BlackMage: "BLM", Summoner: "SMN", RedMage: "RDM", Pictomancer: "PCT"
-};
-export const jobCode = t => FFLOGS_JOB[String(t || "").replace(/\s/g, "")] || "";
 
 // FFLogs 紀錄裡沒有名稱的技能（unknown_26a7 這種）：常見的手動補上，其他顯示「未命名技能」
 export const ABILITY_FIX = { 9895: "雙塔自動攻擊" };
