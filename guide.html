@@ -489,6 +489,7 @@ function drillView(b) {
       </div>
       ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
     </div>
+    ${!error && !editing && b.src === "ucob-p3-quickmarch" ? '<p><a class="btn" href="sim.html?drill=ucob-p3-quickmarch" target="_blank" rel="noopener">3D 練習 · 進軍（Minto 三補） ↗</a></p>' : ""}
     ${error ? "" : `<div class="na-inline" tabindex="0" data-b="${esc(b.id)}"></div>`}
   </section>`;
 }

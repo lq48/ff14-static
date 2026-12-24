@@ -1,0 +1,89 @@
+// Only these local entries may load scripts. Never use a query parameter as a resource path.
+const practiceCatalog = new Map([
+  ['ucob-p3-quickmarch', {
+    title: '進軍的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 01', strategy: 'Minto 三補',
+    summary: '觀察三王起飛，練習八方俯衝、旋風迴轉、雙坦接線與白環分攤。',
+    art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/quickmarch.js',
+    roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
+    start: 33, end: 59.5, radius: 21
+  }]
+])
+const query = new URLSearchParams(location.search)
+const drillID = query.get('drill')
+const practice = practiceCatalog.get(drillID)
+const ui = id => document.getElementById(id)
+function showMenu(message) {
+  ui('player').hidden = true
+  ui('lobby').hidden = false
+  if(message) ui('status').textContent = message
+  for (const [id,item] of practiceCatalog) {
+    const card = document.createElement('div')
+    card.className = 'entry'
+    const img = new Image()
+    img.src = item.art
+    img.alt = ''
+    const panel = document.createElement('section')
+    const tag = document.createElement('small')
+    tag.className = 'tag'
+    tag.textContent = item.duty+'　/　'+item.phase+'　/　'+item.strategy
+    const title = document.createElement('h2')
+    title.textContent = item.title
+    const desc = document.createElement('p')
+    desc.textContent = item.summary
+    const link = document.createElement('a')
+    link.href = 'sim.html?drill='+encodeURIComponent(id)
+    link.textContent = '進入練習場 →'
+    panel.append(tag,title,desc,link)
+    card.append(img,panel)
+    ui('catalog').append(card)
+  }
+}
+function loadScript(path) {
+  return new Promise((resolve,reject)=>{
+    const script = document.createElement('script')
+    script.src = path+'?v=1'
+    script.onload = resolve
+    script.onerror = reject
+    document.head.append(script)
+  })
+}
+function selectRole(index){
+  const url = new URL(location.href)
+  url.searchParams.set('role',practice.roles[index])
+  history.replaceState(null,'',url)
+}
+async function enterPractice(){
+  ui('status').textContent = '正在載入場地與角色…'
+  ui('drillTitle').textContent = practice.duty+' '+practice.phase+'　'+practice.title
+  document.title = practice.title+' ｜ 飛地 3D 練習場'
+  ui('strategy').textContent = practice.strategy
+  ui('composition').textContent = practice.composition
+  ui('track').min = practice.start
+  ui('track').max = practice.end
+  ui('share').onclick = async ()=>{
+    const url = new URL('sim.html',location.href)
+    url.searchParams.set('drill',drillID)
+    url.searchParams.set('role',practice.roles[me])
+    try {
+      await navigator.clipboard.writeText(url.href)
+      ui('share').textContent = '已複製 '+practice.roles[me]+' 連結'
+      setTimeout(()=>ui('share').textContent='複製職位連結',1800)
+    } catch { window.prompt('複製職位連結',url.href) }
+  }
+  try {
+    await Promise.all(['sim/three.min.js','sim/effects.js'].map(loadScript))
+    if(!window.THREE) throw Error('3D')
+    ui('lobby').hidden = true
+    ui('player').hidden = false
+    await loadScript('sim/engine.js')
+    if(!document.querySelector('#view canvas:not(#hud)'))throw Error('WebGL')
+    await loadScript(practice.scene)
+    await loadScript(practice.script)
+    await loadScript('sim/controls.js')
+    startPractice()
+  } catch {
+    showMenu('無法載入練習。請確認網路及瀏覽器的 WebGL 支援，或回到攻略觀看原有動態演練。')
+  }
+}
+if(practice)enterPractice()
+else showMenu(drillID?'找不到這個機制，請從下方選擇。':'')
