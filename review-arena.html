@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; worker-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>絕巴哈站位復盤｜光之戰士．飛地</title>
+<link rel="stylesheet" href="./review-arena.css?v=1">
+<main>
+<header>
+<svg class="brand" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 2 30 16 16 30 2 16Z M16 7V2M2 16H7M25 16H30M16 25V30"/><path d="m13 11 8 5-8 5z" fill="currentColor"/></svg>
+<h1>飛地<span class="sep">/</span>團練復盤</h1><button id="mine">我的復盤</button><button id="watch">同步重播</button><button id="catalog">場次總覽</button><select id="pull" aria-label="選擇場次"></select><span class="grow"></span>
+<span class="online" id="source"></span>
+<button id="sync">影片對時</button><button class="flat" id="info">說明</button>
+
+</header>
+<section id="hub">
+ <div class="row intro"><div><small id="dateLine"></small><h2 id="meTitle"></h2></div><span class="grow"></span><div id="roles"></div></div>
+ <div class="row" id="inputs"><span id="sources"></span><span class="grow"></span><button id="openTwin">P1 自動檢查 →</button><button id="openNaelLab">P2 自動檢查 →</button><button id="openReview">減傷與團輔 →</button><button id="sync2" class="flat">影片對時 →</button></div>
+
+ <div id="fbEntry"><button id="quickFire">P1-3 火球復盤 →</button><span id="fbKPI"></span></div><div id="metrics"></div>
+ <div id="split">
+  <article class="box"><div class="hd"><h2 id="scope"></h2><small id="ncase"></small><span class="grow"></span><label><input type="checkbox" id="onlyFirst">只看首死</label></div><div id="cases"></div></article>
+  <article class="box" id="casefile"></article>
+ </div>
+ <div class="row endnote"><small>首死依當場第一筆倒地紀錄，包含重置。旋風歸屬依移動軌跡推估，波及次數不等於死亡次數。</small><span class="grow"></span><button id="notesOut">匯出筆記</button></div>
+</section>
+<section id="workspace" hidden>
+ <div class="row" id="cue"><button id="backHub">‹ 我的復盤</button><b id="cueName"></b><button id="clip">循環片段</button><button id="twHere">P1 復盤</button><button id="nlHere">P2 復盤</button><button id="auditHere">減傷分析</button><button id="chapterList">重點回看</button><span id="sideSwitch" hidden><button id="viewParty">小隊狀態</button><button id="viewRecords">事件紀錄</button></span><button id="castNow" hidden>讀條結束</button><button id="hitNow" hidden>觸發瞬間</button><button id="compareClip" hidden>同波對照</button><span class="grow"></span><small id="aligned"></small><button id="ffLink" hidden>FFLogs ↗</button><button id="ytLink" hidden>YouTube 同步</button><button id="showFilm" hidden>看影片</button><button id="bookmark">加筆記</button></div>
+<div class="grid"><section class="box" id="film" hidden><div class="hd"><h2 id="filmTitle">本機錄影</h2><small id="videoClock"></small><span class="grow"></span><button id="shutFilm">收起影片</button></div>
+<div id="ytPanel" hidden></div>
+<section id="ytCtl" hidden>
+ <div class="ytBar"><b id="ytState"></b><span class="grow"></span><button id="ytRetry" hidden>重新連線</button></div>
+ <p id="ytTip"></p>
+ <div id="ytControls" hidden>
+  <div id="ytGapMsg" hidden>這段時間沒有戰鬥紀錄。進入下一場時會自動接續。<button id="ytBack">回到目前站位</button></div>
+  <div class="ytBar"><span>微調影片</span><button id="ytMinus">−0.1 秒</button><button id="ytPlus">+0.1 秒</button><small id="ytDelta"></small></div>
+  <div class="ytBar"><button id="ytFree">獨立找畫面</button><button id="ytAnchor">用此畫面對時</button></div>
+ </div>
+</section>
+<video id="movie" playsinline muted controls preload="metadata"></video>
+<div class="row"><button id="free">獨立找畫面</button><button id="takeTime">用此畫面對時</button></div><p id="videoTip"></p><div id="videoTeam"></div></section>
+
+<aside class="players box" id="roster">
+<div class="hd"><h2>小隊狀態</h2><span class="grow"></span><small id="focus"></small><button id="squadPrefs" title="設定讀條、座標、面向" aria-label="小隊顯示設定" aria-expanded="false" aria-controls="squadOptions"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M2 5h5m4 0h7M2 15h9m4 0h3"/><circle cx="9" cy="5" r="2"/><circle cx="13" cy="15" r="2"/></svg>顯示</button></div>
+<div id="squadOptions" hidden><label><input id="pCast" type="checkbox" checked>讀條</label><label><input id="pPos" type="checkbox">座標</label><label><input id="pFacing" type="checkbox">面向</label></div>
+<div id="squadFilter" role="group" aria-label="狀態篩選">
+<button title="副本機制、衰弱與復活" data-level="0">機制</button>
+<button title="機制、減傷、護盾及主要治療效果" data-level="1">常用</button>
+<button title="團隊增傷、舞伴、單體卡與首領連環計" data-level="3">團輔</button>
+<button title="包含個人增益、輸出與常駐效果" data-level="2">全部</button>
+</div>
+<div id="raidRibbon" hidden><span id="raidBoss"></span><button id="raidOpen">施放時間軸</button></div><div id="team"><i id="capProbe"></i></div>
+<div class="chapters"><div class="row"><h3>重點回看</h3><span class="grow"></span><small id="progress"></small></div><div id="chap"></div></div>
+</aside>
+<section class="box stage">
+<div class="hd"><span class="zone">絕巴哈</span><h2 id="boss"></h2><span id="bhp"></span><span class="grow"></span><div class="markers" role="group" aria-label="角色標記"><button id="dotsMode" type="button" aria-pressed="false" title="職能色點，藍坦、綠補、紅輸出">色點</button><button id="iconsMode" type="button" aria-pressed="true" title="顯示每位隊員的職業圖示">圖示</button></div><button id="layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>圖層</button></div>
+<div class="bossbar"><i id="bossHp"></i></div>
+<div class="arena"><canvas id="field" aria-label="俯視場地，北方在上，點選隊員可切換追蹤"></canvas></div>
+<div class="legend"><span><i></i>攻擊範圍</span><span><i class="pre"></i>分攤</span><span><i class="kb"></i>拘束器</span><span><i class="trail"></i>動線</span></div></section>
+<aside class="side" id="squadSide">
+<section id="history" class="box" hidden><div class="hd"><h2>倒地前 10 秒</h2><span class="grow"></span><button id="toEvents">機制時間軸</button></div><div id="histBody"></div></section>
+<section class="box events" id="eventPane">
+<div class="hd"><button id="toHistory">死前 10s</button><small id="count"></small><span class="grow"></span><button id="follow" aria-pressed="true">自動跟隨</button></div>
+<div id="summary"><div class="row"><span id="current"></span><span class="grow"></span><span id="down"></span></div><div class="gauge"><i id="bar"></i></div><div id="detail"></div><div id="result"></div></div>
+<div id="filter"><select id="category" aria-label="篩選事件"><option value="">全部事件</option><option>台詞</option><option>死亡</option><option>火球</option><option>旋風</option><option>黑球</option><option>雷</option><option>俯衝</option><option>連線</option></select><small>點名稱預看 · 點時間定位</small></div><div id="list"></div>
+</section>
+</aside>
+</div>
+<section class="box transport">
+<div class="stat"><span id="clock" class="clock"></span><span class="total" id="total"></span><span class="grow"></span><span id="loopInfo"></span><small class="wide" id="stamp"></small></div>
+<div id="seek"><canvas id="ruler"></canvas><input id="range" type="range" min="0" step="1" aria-label="重播進度"></div>
+<div class="controls">
+<div class="tools">
+<button id="home" class="ico" title="回到開戰（Home）" aria-label="回到開戰"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h2v16H4zM20 4 8 12l12 8z"/></svg></button>
+<button id="prev" class="ico" title="上一個判定（[）" aria-label="上一個判定"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 2 12l10 7zm10 0-10 7 10 7z"/></svg></button>
+<button id="back" title="倒退 0.1 秒（←）">−0.1</button>
+<button id="play" class="primary" title="播放或暫停（空白鍵）" aria-label="播放"></button>
+<button id="forward" title="前進 0.1 秒（→）">+0.1</button>
+<button id="next" class="ico" title="下一個判定（]）" aria-label="下一個判定"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 5 12 12 2 19zm10 0 10 7-10 7z"/></svg></button>
+<select id="speed" aria-label="播放速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>1.5×</option><option>2×</option><option>4×</option></select>
+</div>
+<div class="tools"><button id="a" title="設為循環起點">設 A</button><button id="b" title="設為循環終點">設 B</button><button id="loop" aria-pressed="false" title="設定 A、B 後循環播放">循環</button><button class="flat" id="clear">清除</button></div>
+<div class="tools"><button id="save">匯出<span class="hide">站位</span> JSON</button></div>
+</div>
+</section>
+<footer><span id="foot"></span><span>空白鍵 播放 / 暫停　　← → 0.1 秒　　Shift + ← → 1 秒　　[ ] 切換判定</span></footer>
+</section></main><dialog id="setup"><div class="hd"><h2>資料與對時</h2><span class="grow"></span><button class="close">關閉</button></div>
+<section>
+<h3>01　站位重播時間基準</h3>
+<p id="anchor"></p>
+<input id="report" hidden>
+
+
+
+
+
+<h3>02　影片</h3>
+<label>選取本機錄影（會取代 YouTube 與其對時，請重新校正）<input id="movieIn" type="file" accept="video/*,.mkv"></label>
+<input id="yt" placeholder="YouTube 連結（選填，可直接同步播放）" aria-label="YouTube 連結">
+<p>在重播停到可辨認的時間點，填入影片中同一瞬間的時間。第二點可校正長片漂移，建議選接近尾場的事件。錄影若有剪接，請分段重新校正。</p>
+<div class="row"><button id="syncStart">用本場開戰</button><button id="syncNow">用重播游標</button><small id="chosenTime"></small></div>
+<div class="row"><input id="timecode" placeholder="影片時間  1:02:34.500" aria-label="影片時間"><button id="point1">設第一點</button><button id="point2">設第二點</button></div>
+<div id="points"></div>
+<div class="row"><button id="unlink">清除影片與對時</button><span class="grow"></span><button class="primary" id="doneSync">回到復盤</button></div>
+<p>這裡的影片調整只影響你自己。團隊對時由團長在逐場復盤統一設定。</p>
+</section></dialog>
+<dialog id="noteBox"><div class="hd"><h2 id="noteTitle"></h2><span class="grow"></span><button class="close">關閉</button></div><section><textarea id="memo" rows="4" maxlength="1200" placeholder="記下下次想試的走法…"></textarea><p>依場次、職業與時間收藏在此瀏覽器。可從「我的復盤」匯出備份。</p><div class="row"><button id="delNote">刪除</button><span class="grow"></span><button id="keep" class="primary">儲存書籤</button></div></section></dialog>
+
+<dialog id="panel"><div class="hd"><h2>顯示圖層</h2><span class="grow"></span><button class="close">完成</button></div><section id="prefs"></section></dialog>
+<dialog id="chapDialog"><div class="hd"><h2>重點回看</h2><span class="grow"></span><button class="close">關閉</button></div><section id="chapBody"></section></dialog><dialog id="cutDialog">
+<div class="hd"><h2>團滅分界</h2><span class="grow"></span><button id="cutReset">全部恢復自動</button><button class="primary" id="cutSave">套用</button></div>
+<p>八人重置場出現同時 4 人倒地，若在之前 8 秒內已倒 3 人且未救起，分界回推至第 3 人倒地。若之後恢復至至少 7 人存活並維持 8 秒，繼續找下一次。分界當下保留，只排除之後的判定。</p>
+<p>點右欄可輸入開戰後的分:秒或總秒數。調整只影響本次載入的 P1、P2 與減傷分析，不會刪除重播或倒地紀錄。按「全場」可單獨取消一場的排除。</p>
+<div id="cutHead"><b>場次</b><b>自動偵測</b><b>採用分界</b><b>設定</b></div><div id="cutTable"></div>
+</dialog>
+<dialog id="twinLab">
+ <div class="hd"><h2>雙塔尼亞　<span>P1 復盤</span></h2><small id="twSize"></small><span class="grow"></span><button class="close">關閉</button></div>
+ <div id="twTop"><nav id="twTabs"></nav><div class="nlBar"><select id="twPull" aria-label="場次"></select><select id="twWave" aria-label="輪次"></select><label id="twOnly"><input type="checkbox" id="twIssue"> 只看需確認</label><span class="wipeTools"><label><input type="checkbox" class="wipeToggle" checked>排除團滅後</label><button class="editCut">調整分界</button></span></div></div>
+ <div id="twScroll"><section id="twIntro"></section><div id="twRows"></div></div>
+</dialog>
+<dialog id="naelLab">
+ <div class="hd"><h2>奈爾　<span>P2 復盤</span></h2><small id="nlSize"></small><span class="grow"></span><button class="close">關閉</button></div>
+ <div id="nlTop"><nav id="nlTabs"></nav><div class="nlBar"><select id="nlPull" aria-label="場次"></select><select id="nlWave" aria-label="輪次"></select><label><input type="checkbox" id="nlIssue"> 只看需確認</label><span class="wipeTools"><label><input type="checkbox" class="wipeToggle" checked>排除團滅後</label><button class="editCut">調整分界</button></span></div></div>
+ <div id="nlScroll"><section id="nlIntro"></section><div id="nlRows"></div></div>
+</dialog>
+<dialog id="review">
+<div class="hd"><h2>減傷與團輔</h2><small id="auditCount"></small><span class="grow"></span><button class="close">關閉</button></div>
+<div id="auditTabs"><span class="wipeTools"><label><input type="checkbox" class="wipeToggle" checked>排除團滅後</label><button class="editCut">調整分界</button></span><button id="auKey" data-tab="key">本晚精選</button><button data-tab="tank">死刑</button><button data-tab="aoe">團傷與分攤</button><button data-tab="raid">團輔時間軸</button><button data-tab="align">二火對時</button></div>
+<div id="auditSummary"></div>
+<div id="audTools"><select id="auPull" aria-label="場次"></select><select id="auSkill" aria-label="技能"></select><select id="auFilter" aria-label="檢視範圍"></select><small id="auN"></small></div>
+<div id="auditBody"><div id="auditList"></div><article id="auDetail"></article></div>
+</dialog>
+<dialog id="fxDialog"><div class="hd"><h2 id="fxPerson"></h2><small id="fxTime"></small><span class="grow"></span><button class="close">關閉</button></div><section id="fxDetail"></section></dialog>
+<dialog id="help"><div class="hd"><h2>團練復盤說明</h2><span class="grow"></span><button class="close">關閉</button></div><section>
+<h3>絕巴哈 · 團練重播</h3>
+<p>在個人片段按「同步看」即可在同頁觀看。也可在重播時按「YouTube 同步」。拖曳下方時間軸可定位本場，拖曳 YouTube 可換場。網路緩衝時站位會等待。要校正時按「獨立找畫面」，將影片調到相同瞬間後按「用此畫面對時」。選職業，再選片段。回看後按「循環片段」可循環，按「死前 10s」可切換倒地隊員。橘色虛線圈只標記分析中的旋風位置。資料對時可載入本機影片。從「場次總覽」按進度或首死職業篩選，可直接回到首死前 5 秒。「首死前有旋風」指該隊員在倒地前 1 秒內列入旋風觸發（9899）目標，可能包含被波及者。首死採第一筆隊員死亡事件，含主動重置，無法直接判定責任。</p>
+<h3>減傷與團輔</h3><p>首頁可檢查全晚受擊、團體覆蓋與增傷時機。重播時按「減傷分析」回看同場判定。「團輔」只列有增傷或提升暴擊、直擊的隊伍效果及單體卡，連環計單獨列在首領欄。施放時間軸不包含開戰前施放的技能。瞬發技能也會列出。</p><p>時間採用紀錄事件。判定和實際扣血可能有延遲，不能單靠圖示推論減傷百分比、護盾餘量或判定責任。減傷分析針對本晚職業和機制。切入判定片段會暫時改用「常用」，團輔片段則切至「團輔」。</p><h3>小隊狀態</h3><p>同步影片時，可從上方切換右欄的「小隊狀態」和「事件紀錄」。點職業圖示或血條追蹤隊員。右側圖示下方是剩餘秒數，m 代表分鐘。按任一狀態或右側空白處，暫停並查看全部效果、層數與來源。</p>
+<p>「機制」顯示副本狀態、衰弱與復活。「常用」加上減傷、護盾和主要治療效果。「全部」包含輸出、職業和常駐增益。位置不足時，按 + 數字看完整清單。「顯示」可切換讀條、座標和面向。</p>
+<p>讀條顯示紀錄中的技能與預計剩餘時間，停止時收起。瞬發技能不顯示讀條。讀條結束不代表技能命中，圖示也不代表實際減傷量。圖示來自 XIVAPI，部分繁中名稱採團內簡稱。未收錄的狀態以編號顯示。</p>
+<h3>判讀場地</h3>
+<p>每格 5 m，北方在上，X 向東、Z 向南。用場地上方的「色點／圖示」手動選擇標記，會記住上次設定。圖示模式使用飛地職業圖示。色點模式以藍、綠、紅分別表示坦克、治療、輸出。標記中心是實際座標，重疊時維持原樣。白圈代表追蹤中的隊員，倒地時標記變淡並加斜線。點小隊或場上角色切換，重疊時可重複點選輪流追蹤。暫停時滑鼠移入可測距。</p>
+<p>火球與黑球依頭標標示。火線、雷圈、死宣、冰火狀態依實戰事件顯示。倒數參考狀態到期時間，解除時提前移除。黑球及俯衝頭標的結束時間為估計。地面物件依出生、狀態變更或消失時間顯示。旋風及白圈的圖記僅供定位。</p>
+<h3>時間軸</h3>
+<p>場次從雙塔尼亞進入戰鬥算到副本重置。以轉場擊退、五龍技能、台詞與俯衝讀條標示進度。清單時間採技能事件或頭標、死亡等紀錄時間。事件對象來自戰鬥紀錄，無法直接代表扣血或致死原因。瞬發技能範圍短暫保留 0.45 秒方便辨識。月環內半徑採模組估值，台詞預告依後續技能回推。</p>
+<h3>場次與資料</h3>
+<p>僅列出已配對的 FFLogs 首領戰。編號沿用團練總覽，沒有站位的場次會跳號。自動分析僅涵蓋絕巴哈 P1、P2。此處的片段筆記與個人偏好只留在此瀏覽器。</p>
+<p>按空白鍵播放，左右鍵微調，A、B 設定區間。匯出為研究用 JSON，隊員編號從 0 起算。畫面中的職業以紀錄為準。</p>
+<button id="all">匯出本場研究資料 JSON</button></section></dialog>
+<dialog id="catalogBox"><div class="hd"><h2>團練場次</h2><small id="catalogCount"></small><span class="grow"></span><button class="close">關閉</button></div>
+<div id="numbers"></div>
+<div class="filters"><select id="stageSelect" aria-label="進度篩選"><option value="0">所有進度</option><option value="tw">首死前有旋風</option><option value="1">轉場以後</option><option value="2">五龍以後</option><option value="4">台詞二以後</option><option value="5">台詞三以後</option><option value="6">俯衝台詞以後</option><option value="7">俯衝讀條</option></select><span id="deathGlyph"></span><select id="deathSelect" aria-label="首死職業"></select><span class="grow"></span><small id="found"></small></div>
+<div id="hint" hidden>首死者在倒地前 1 秒內列入旋風觸發目標，可能是被波及的隊員。</div><div id="table"></div></dialog>
+<div id="msg" role="status" hidden></div>
+<!-- brotli-dec-wasm 2.3.2
+MIT License
+
+Copyright (c) 2026 Yulong Ming <i@myl7.org>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Arena geometry reference: UCOB encounter. Job artwork: Feidi icons/jobs.
+-->
+<script type="module" src="./review-arena.js?v=1"></script></html>
