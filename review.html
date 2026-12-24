@@ -276,7 +276,7 @@ async function openArena(){
   document.body.append(dialog);dialog.showModal();document.body.classList.add('arenaOpen');
   try{
     const ready=new Promise((ok,fail)=>{frame.onload=ok;frame.onerror=fail});
-    frame.src='./review-arena.html?v=1';
+    frame.src='./review-arena.html?v=2';
     const [index]=await Promise.all([load(meta.start,meta.size-meta.start),ready]);
     check();
     const {pulls,pl,ab,reps}=pv.ana;
