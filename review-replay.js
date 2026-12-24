@@ -583,6 +583,7 @@ export function mount(root, c) {
   drawSel(c.start?.at); drawVideo(); if (video) open();
   return {
     jump,
+    pause() { if(ready)player?.pauseVideo?.(); },
     position() { return { no: sel.no, at: evs[selected]?.t, filters }; },
     destroy() {
       dead = true; clearInterval(timer); document.removeEventListener("keydown", onKey);

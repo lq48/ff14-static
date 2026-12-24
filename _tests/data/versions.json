@@ -172,12 +172,12 @@
   "sha": "374efa324b2f5859"
  },
  "review-replay.js": {
-  "v": 6,
-  "sha": "576d7daa8d515b92"
+  "v": 7,
+  "sha": "4f7dad61fc08612e"
  },
  "review.css": {
-  "v": 2,
-  "sha": "b8c2df1577a52594"
+  "v": 3,
+  "sha": "16e4f60be067ca70"
  },
  "review-evidence.js": {
   "v": 4,
@@ -190,5 +190,25 @@
  "review-jobs.js": {
   "v": 1,
   "sha": "f2496d18edec2aa4"
+ },
+ "review-position.js": {
+  "v": 1,
+  "sha": "d32b4ce3729891e3"
+ },
+ "review-arena.css": {
+  "v": 1,
+  "sha": "af3f33d3d1475ca6"
+ },
+ "review-arena.js": {
+  "v": 1,
+  "sha": "aed9908eb627282c"
+ },
+ "review-reader.js": {
+  "v": 1,
+  "sha": "b3f7c56a41941aac"
+ },
+ "review-status.js": {
+  "v": 1,
+  "sha": "edfb0f67547b9a4e"
  }
 }

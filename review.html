@@ -129,7 +129,7 @@ body.wide main{max-width:1280px}
 footer.cr{margin:30px 0 0;color:var(--muted);font-size:12px;text-align:center}
 </style>
 <link rel="stylesheet" href="cozy.css?v=27">
-<link rel="stylesheet" href="./review.css?v=2">
+<link rel="stylesheet" href="./review.css?v=3">
 </head>
 <body>
 <header class="sitebar" id="sitebar"></header>
@@ -141,8 +141,9 @@ import { esc, safeUrl, jobIcon, JOB } from "./common.js?v=5";
 import * as RC from "./review-core.js?v=8";
 import * as MIT from "./review-mit.js?v=6";
 import * as E from "./review-evidence.js?v=4";
+import * as Pos from "./review-position.js?v=1";
 import * as Team from "./review-team.js?v=2";
-import * as RP from "./review-replay.js?v=6";
+import * as RP from "./review-replay.js?v=7";
 import * as FL from "./fflogs.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -201,6 +202,147 @@ const publishNotices = new Map();
 const teamRef = (id,part) => doc(db,"statics",tid,"reviews",id,"team",part);
 const mineRef = (id,user) => doc(db,"statics",tid,"reviews",id,"personal",user);
 const sameTeam = r => full(r) && shared?.id === r.id && shared.rev === r.replay.rev && shared.user === me?.uid;
+// Keep large strings and the original file outside serializable edit/session state.
+const staged = new WeakMap();
+let arena = null;
+const partRef = (id,meta,i,team) => {
+  const key = Pos.partName(meta.id,i);
+  return team ? teamRef(id,key) : doc(db,"statics",tid,"reviews",id,"private",key);
+};
+async function readPart(id,meta,i,team,rev) {
+  const snap=await getDoc(partRef(id,meta,i,team)), row=snap.data();
+  if(snap.metadata.fromCache || row?.rev!==rev || typeof row.rows!=="string")
+    throw Error("站位版本已變更，請重新開啟復盤。");
+  return row.rows;
+}
+async function removeParts(id,meta,team) {
+  if(!meta?.size)return;
+  for(let i=0;i<meta.size;i+=100){
+    const b=writeBatch(db);
+    for(let j=i;j<Math.min(meta.size,i+100);j++)b.delete(partRef(id,meta,j,team));
+    await b.commit();
+  }
+}
+function cleanup(id,meta,team) {
+  removeParts(id,meta,team).catch(()=>toast("舊站位未清理完成，已停止分享舊版本。"));
+}
+async function writeParts(id,meta,team,rev,getRow,check,progress) {
+  try {
+    for(let start=0;start<meta.size;start+=5){
+      check();
+      const b=writeBatch(db);
+      await Pos.blocks(Math.min(5,meta.size-start),async j=>{
+        const i=start+j,rows=await getRow(i);
+        b.set(partRef(id,meta,i,team),{rev,rows});
+      });
+      check();await b.commit();
+      progress('儲存站位 '+Math.min(start+5,meta.size)+' / '+meta.size);
+    }
+    check();
+  } catch(e){cleanup(id,meta,team);throw e}
+}
+async function oldPosition(r) {
+  if(!full(r))return null;
+  const snap=await getDoc(teamRef(r.id,'main')), d=snap.data();
+  if(snap.metadata.fromCache||(d&&d.rev!==r.replay.rev))throw Error('團隊版本已變更，請重新整理。');
+  return d?.index?.position;
+}
+function closeArena(){
+  if(!arena)return;
+  arena.dialog.remove();arena=null;
+  document.body.classList.remove('arenaOpen');
+}
+async function openArena(){
+  const pv=contentOf(cur()),meta=pv?.position, team=!isOwner;
+  if(!meta||!canView()||!Pos.compatible(meta,pv.ana))return toast("請重新配對站位。");
+  const id=rid,rev=team?shared.rev:meta.id,user=me.uid;
+  const pos=rp?.position(), no=pos?.no||play;
+  if(no&&!meta.entries.some(x=>x.no===no))return toast('這場沒有配對的站位，仍可使用逐場復盤。');
+  rp?.pause?.();
+  closeArena();
+  const dialog=document.createElement('dialog');
+  dialog.className="rv-position";
+  dialog.innerHTML='<div><strong>站位復盤</strong><span role="status">載入分析…</span><button class="btn primary sm">返回復盤</button></div><iframe title="站位與影片同步復盤" allow="autoplay; fullscreen" hidden></iframe>';
+  const a=arena={dialog,id,user,rev,team};
+  const frame=dialog.querySelector('iframe'),msg=dialog.querySelector('span');
+  const check=()=>{if(arena!==a||!validArena())throw Error('復盤已切換或收回。')};
+  const load=async(start,n)=>{
+    check();
+    const rows=await Pos.blocks(n,i=>readPart(id,meta,start+i,team,rev));
+    check();return Pos.decode(rows);
+  };
+  dialog.querySelector('button').onclick=closeArena;
+  dialog.oncancel=closeArena;
+  document.body.append(dialog);dialog.showModal();document.body.classList.add('arenaOpen');
+  try{
+    const ready=new Promise((ok,fail)=>{frame.onload=ok;frame.onerror=fail});
+    frame.src='./review-arena.html?v=1';
+    const [index]=await Promise.all([load(meta.start,meta.size-meta.start),ready]);
+    check();
+    const {pulls,pl,ab,reps}=pv.ana;
+    const data={user,scope:[user,tid,id,meta.entries.map(x=>x.key).join('-')].join('.'),index,video:pv.video,
+      ana:{pulls,pl:pl.map(({j})=>({j})),ab,reps:reps.map(({c})=>({c}))},
+      no,at:playAt??pos?.at,fetchRun:i=>{const p=meta.entries[i];return load(p.start,p.count)}};
+    frame.hidden=false;
+    await frame.contentWindow.mountPosition(data);
+    msg.textContent=meta.entries.length+' 場 · FFLogs 順序';
+  } catch(e){frame.remove();msg.textContent='站位載入失敗，請關閉後重試。';console.error(e)}
+}
+function validArena(){
+  return arena && view==='list' && rid===arena.id && me?.uid===arena.user && canView() &&
+    (arena.team?sameTeam(cur())&&shared.rev===arena.rev:isOwner&&cur()&&priv[rid]?.position?.id===arena.rev);
+}
+function positionFields(d) {
+  const temp=staged.get(d), meta=temp?.meta||d.position;
+  const n=meta?.entries.length||0;
+  const skipped=temp?.skipped?'，已排除 '+temp.skipped+' 場未配對紀錄':'';
+  const missing=temp?.missing.length?'。沒有站位的首領戰 '+temp.missing.map(x=>'#'+x).join('、'):'';
+  const msg=n?'配對 '+n+' / '+d.ana.pulls.length+' 場'+skipped+missing:'分析 FFLogs 後，可直接拖入或選擇整晚的 .log。';
+  return `<section class="rv-import"><h3>絕巴哈站位與影片 <small>選填</small></h3>
+    <label class="rv-drop" id="rvDrop"><b>選擇站位紀錄</b>　${msg}
+    <input type="file" accept=".log,.bin" id="rvFile" ${busy||!d.ana?.pulls.length?'disabled':''}></label>
+    <p class="hint">只保留可唯一配對的 FFLogs 首領戰。原檔留在本機，儲存後上傳站位與事件。按「開放完整復盤」才會分享給團員。</p>
+    ${n?'<button class="go" data-a="removePosition">移除工作稿站位</button>':''}
+    <div class="row2"><div><label class="l" for="rvVideo">YouTube 影片網址</label>
+    <input id="rvVideo" class="f" data-f="videoURL" placeholder="可於逐場復盤補上" value="${esc(d.videoURL||'')}"></div>
+    <div><label class="l" for="rvAnchor">第一場首領戰開戰時間</label><input id="rvAnchor" class="f" data-f="videoStart" placeholder="分:秒 或 時:分:秒" value="${esc(d.videoStart||'')}"></div></div>
+    ${d.video?'<p class="hint">已沿用原影片與對時，以上留白可保留設定。</p>':''}</section>`;
+}
+function editVideo(d) {
+  const url=d.videoURL?.trim(),anchor=d.videoStart?.trim();
+  if(!url&&!anchor)return d.video||null;
+  const v=url?RP.parseVideo(url):d.video;
+  if(!d.ana?.pulls.length||!v)throw Error('請先分析 FFLogs 並確認影片網址。');
+  if(anchor){
+    if(!/^(?:\d+:)?\d+:[0-5]\d(?:\.\d{1,3})?$/.test(anchor))throw Error('請用分:秒或時:分:秒，例如 1:08。');
+    const ms=anchor.split(':').reduce((t,x)=>t*60+Number(x),0)*1000;
+    if(!Number.isFinite(ms)||ms>86400000)throw Error('請確認影片時間。');
+    return {v:v.v,t0:d.ana.pulls[0].s-Math.round(ms)};
+  }
+  return v.v===d.video?.v?d.video:v;
+}
+async function importPosition(file) {
+  const d=draft;
+  if(!file||!d||!isOwner||busy||view!=='edit')return;
+  if(!d.ana?.pulls.length)return toast('請先分析 FFLogs。');
+  const progress=t=>{if(d===draft){busy=t;const el=$('.prog[role=status]');if(el)el.textContent=t}};
+  busy='在本機解析站位…';err='';render();
+  try {
+    const records=await Pos.readLog(file,n=>progress('在本機解析站位 '+n+'%'));
+    progress('依 FFLogs 配對首領戰並壓縮…');
+    const pack=await Pos.prepare(d.ana,records);
+    if(d!==draft||!isOwner)return;
+    staged.set(d,pack);dirty=true;
+  } catch(e){if(d===draft)err=e.message||'站位解析失敗'}
+  finally {if(d===draft){busy='';render()}}
+}
+document.addEventListener('change',e=>{if(e.target.id==='rvFile')importPosition(e.target.files[0])});
+for(const name of ['dragover','drop'])document.addEventListener(name,e=>{
+  if(!e.target.closest?.('#rvDrop'))return;
+  e.preventDefault();
+  if(name==='drop')importPosition(e.dataTransfer.files[0]);
+});
+
 const contentOf = r => isOwner ? priv[r?.id] : sameTeam(r) ? shared.data : null;
 const playable = () => canView() && !!contentOf(cur())?.ana?.pulls?.length;
 async function loadTeam(r) {
@@ -211,7 +353,7 @@ async function loadTeam(r) {
     if (shared !== state) return;
     const a = main.data(), m = mine.data() || {};
     if (main.metadata.fromCache || mine.metadata.fromCache || a?.rev !== state.rev || !a.ana?.pulls) throw Error("版本已變更");
-    state.data = { ana:a.ana, video:a.video, codes:a.ana.reps.map(x=>x.c), index:a.index,
+    state.data = { ana:a.ana, video:a.video, codes:a.ana.reps.map(x=>x.c), index:a.index, position:a.index?.position||null,
       marks:E.reindexMarks(m.marks || [],a.ana,a.ana), favorites:m.favorites || [] };
   } catch (e) { state.failed = true; }
   if (shared === state) render();
@@ -239,7 +381,7 @@ async function savePersonal(state,patch) {
 const pubRef = id => doc(db, "statics", tid, "reviews", id), privRef = id => doc(db, "statics", tid, "reviews", id, "private", "main");
 const legacy = r => "ana" in r || "codes" in r || typeof r.shared !== "boolean";
 const pubOf = (r, patch) => { const x = { ...r, ...patch }; return { date: x.date, title: x.title || "", notes: x.notes || "", next: x.next || "", sum: x.sum || [], shared: x.shared === true, ...(full(x) ? {replay:x.replay} : {}), createdAt: x.createdAt || Date.now(), updatedAt: Date.now(), by: me.uid }; };
-async function persist(id, pub, pv) { const b = writeBatch(db); if (pub) b.set(pubRef(id), pub); if (pv) b.set(privRef(id), pv); if (pv) priv[id] = pv; await b.commit(); }
+async function persist(id, pub, pv) { const b = writeBatch(db); if (pub) b.set(pubRef(id), pub); if (pv) b.set(privRef(id), pv); await b.commit(); if (pv && isOwner) priv[id] = pv; }
 const loading = new Set();
 async function loadPriv(r) {
   if (!isOwner || priv[r.id] || loading.has(r.id)) return;
@@ -248,7 +390,7 @@ async function loadPriv(r) {
   try {
     const s = await getDoc(privRef(r.id)), d = s.exists() ? s.data() : {};
     if (session !== epoch) return;
-    const pv = { favorites:d.favorites || [], codes: d.codes || r.codes || [], ana: d.ana || r.ana || null, anaAt: d.anaAt || r.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
+    const pv = { position:d.position || null, favorites:d.favorites || [], codes: d.codes || r.codes || [], ana: d.ana || r.ana || null, anaAt: d.anaAt || r.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
     priv[r.id] = pv;
     if (legacy(r)) { try { await persist(r.id, pubOf(r, { sum: RP.publicSummary(pv.ana) }), pv); } catch (e) { console.error(e); toast("舊紀錄還沒搬成私人：請先發布新的 firestore.rules"); } }
   } catch (e) { if (session !== epoch) return; console.error(e); toast("讀取分析失敗：" + (e.code || e.message)); priv[r.id] = { codes: r.codes || [], ana: r.ana || null, anaAt: r.anaAt || 0, video: null, marks: [], failed: true }; }
@@ -259,6 +401,7 @@ const named = (d, ana) => RP.namesIn([d.title, d.notes, d.next].join("\n"), know
 
 /* ===== 畫面 ===== */
 function render() {
+  if(arena&&!validArena())closeArena();
   const app = $("#app");
   if (shared && (!canView() || !sameTeam(cur()))) { resume.delete(shared.id); shared = null; overview = null; }
   const wantRp = view === "list" && rid && play && playable();
@@ -292,7 +435,7 @@ function bestTag(r) {
 function tabs(r, active) {
   const pv = contentOf(r);
   return '<nav class="rv-tabs" aria-label="復盤分頁">' +
-    [["unplay","團練總覽"],["play","逐場復盤"],["notes","復盤結論"]].map(([k,t]) =>
+    [["unplay","團練總覽"],["play","逐場復盤"],...(pv?.position?[["position","站位復盤"]]:[]),["notes","復盤結論"]].map(([k,t]) =>
       '<button data-a="' + k + '"' + (active === k ? ' aria-current="page"' : '') +
       (k === "play" && (!pv?.ana?.pulls.length || pv.failed) ? ' disabled' : '') + '>' + t + '</button>').join("") +
     '<span class="lock">筆記與收藏僅自己可見</span></nav>';
@@ -358,6 +501,7 @@ function detailHTML(r) {
   if ((!own && !full(r)) || conclusion) return h + summary;
   if (!own && shared?.failed) return h + '<p class="err">團隊復盤讀取失敗。<button class="go" data-a="retry">重試</button></p>' + summary;
   if (!pv) return h + '<div class="empty">載入分析中…</div>';
+  if(pv.position) h+='<div class="panel rv-entry"><div><h2>我的復盤</h2><p class="hint">'+pv.position.entries.length+' / '+pv.ana.pulls.length+' 場有站位 · 選職業看倒地、旋風、火球與減傷</p></div><button class="btn primary" data-a="position">進入站位復盤</button></div>';
   return h + '<div class="panel">' + (pv.codes.length ? '<p class="hint" style="margin-bottom:10px">FFLogs：' + pv.codes.map(c => '<a href="' + esc(safeUrl(reportUrl(c))) + '" target="_blank" rel="noopener">' + esc(c) + '</a>').join("、") + '</p>' : '') +
     (pv.ana ? anaHTML(pv.ana) : '<p class="hint">這筆紀錄還沒有分析 FFLogs。</p>') + '</div>' + summary;
 }
@@ -446,6 +590,7 @@ function editHTML() {
     '<div class="btns" style="margin:10px 0 0">' + (FL.connected() ? '<button class="btn primary" data-a="analyze"' + (busy ? ' disabled' : '') + '>' + (d.ana ? '重新分析' : '分析 FFLogs') + '</button>' : FL.configured() ? '<button class="btn primary" data-a="ffin">連結 FFLogs 後分析</button>' : '<span class="hint">FFLogs 還沒設定，暫時不能分析</span>') + '</div>' +
     (busy ? '<p class="prog" role="status">' + esc(busy) + '…</p>' : '') + (err ? '<p class="err" role="alert">' + esc(err) + '</p>' : '') +
     (d.ana ? '<p class="prog">分析結果：' + (d.ana.pulls || []).length + ' 場（' + (d.anaAt ? dayOf(d.anaAt) + ' ' + hm(d.anaAt) : '') + ' 分析）。儲存後會一起存起來。</p>' : '') +
+    positionFields(d) +
     '<h2 style="margin:20px 0 0">給隊友看的結論</h2>' +
     (d.ana || d.marks.length ? '<div class="btns" style="margin:10px 0 0">' + (d.ana ? '<button class="btn" data-a="fill">帶入草稿（不含人名）</button>' : '') + (d.marks.length ? '<button class="btn" data-a="fillm">帶入我的筆記（' + d.marks.length + '）</button>' : '') + '</div>' : '') +
     '<label class="l" for="fNotes">結論</label><textarea class="f" id="fNotes" data-f="notes" maxlength="4000" style="min-height:110px">' + esc(d.notes) + '</textarea>' +
@@ -457,7 +602,7 @@ function editHTML() {
 }
 function openEdit(r) {
   const pv = r && priv[r.id];
-  draft = r ? { id: r.id, originalUpdated:r.updatedAt, replay:r.replay, favorites:pv.favorites || [], date: r.date || today(), title: r.title || "", notes: r.notes || "", next: r.next || "", shared: r.shared === true, codesText: pv.codes.map(c => reportUrl(c)).join("\n"), ana: pv.ana, anaAt: pv.anaAt, originalAt: pv.anaAt, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, createdAt: r.createdAt || 0 }
+  draft = r ? { id: r.id, originalUpdated:r.updatedAt, position:pv.position||null, replay:r.replay, favorites:pv.favorites || [], date: r.date || today(), title: r.title || "", notes: r.notes || "", next: r.next || "", shared: r.shared === true, codesText: pv.codes.map(c => reportUrl(c)).join("\n"), ana: pv.ana, anaAt: pv.anaAt, originalAt: pv.anaAt, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, createdAt: r.createdAt || 0 }
     : { id: uid(), date: today(), title: "", notes: "", next: "", shared: false, codesText: "", ana: null, anaAt: 0, video: null, marks: [], createdAt: 0 };
   view = "edit"; dirty = false; err = ""; busy = ""; render(); warnNames();
 }
@@ -465,6 +610,7 @@ function warnNames() { const el = $("#nameWarn"); if (!el || !draft) return; con
 function fill(txt) { draft.notes = (draft.notes.trim() ? draft.notes.trimEnd() + "\n\n" : "") + txt; draft.notes = draft.notes.slice(0, 4000); dirty = true; render(); warnNames(); }
 const STASH = "reviewDraft";
 async function connectFF() {
+  if(draft&&staged.has(draft))return toast("請先儲存站位，再重新連結 FFLogs。");
   if (view === "edit" && draft) sessionStorage.setItem(STASH, JSON.stringify(draft));
   const back = urlOf();
   try { await FL.connect(back); } catch (e) { toast(e.message); }
@@ -480,6 +626,11 @@ async function analyze() {
     const ana = RC.normalize(out);
     if (JSON.stringify(ana).length > 900000) throw new Error("資料太多了，請分成幾筆紀錄");
     draft.marks = E.reindexMarks(draft.marks, draft.ana, ana);
+    const meta=staged.get(draft)?.meta||draft.position;
+    if(meta&&!Pos.compatible(meta,ana)){
+      staged.delete(draft);draft.position=null;
+      err="分析後的場次改變，請重新選擇站位紀錄。";
+    }
     draft.ana = ana; draft.anaAt = Date.now(); dirty = true;
     if (!draft.date || draft.date === today()) { const s = (ana.reps[0] || {}).s; if (s) draft.date = dayOf(s); }
     busy = ""; render(); toast("分析完成");
@@ -500,10 +651,23 @@ async function save() {
   const pub = pubOf(d, { title: String(d.title || "").trim().slice(0, 60), notes: String(d.notes || "").slice(0, 4000), next: String(d.next || "").slice(0, 2000), sum: RP.publicSummary(d.ana) });
   // 工作稿重新分析後，團隊的進度仍對應上次分享的場次，直到手動更新。
   if (full(live)) pub.sum = live.sum || [];
-  const pv = { favorites:d.favorites || [], codes, ana: d.ana || null, anaAt: d.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
+  const pv = { position:d.position||null, favorites:d.favorites || [], codes, ana: d.ana || null, anaAt: d.anaAt || 0, video: d.video || null, marks: d.marks || [], verdicts: d.verdicts || {} };
+  const pack=staged.get(d), old=priv[d.id]?.position;
+  const check=()=>{if(draft!==d||!isOwner||view!=='edit'||(d.originalUpdated && reviews.find(r=>r.id===d.id)?.updatedAt!==d.originalUpdated))throw Error("編輯中的紀錄已變更，請重新開啟。")};
   busy = "儲存中"; render();
   try {
-    await persist(d.id, pub, pv);
+    pv.video=editVideo(d);
+    if(pack){
+      pv.position={...pack.meta,id:Pos.generation()};
+      await writeParts(d.id,pv.position,false,pv.position.id,i=>pack.rows[i],check,t=>{
+        const el=$('.prog[role=status]');if(el)el.textContent=t;
+      });
+    }
+    check();
+    try{await persist(d.id, pub, pv)}
+    catch(e){if(pack)cleanup(d.id,pv.position,false);throw e}
+    if(old&&old.id!==pv.position?.id)cleanup(d.id,old,false);
+    if(draft!==d||!isOwner)return;
     if (d.anaAt !== d.originalAt) resume.delete(d.id);
     busy = ""; dirty = false; view = "list"; draft = null; rid = d.id; play = 0;
     history.pushState(null, "", urlOf());
@@ -530,7 +694,7 @@ function publishHTML(r,pv) {
   return `<section class="rv-publish" aria-label="團隊分享">
     <div class="rp-head"><b>團隊分享 · ${status}</b><button class="go" data-a="copy">複製結論</button></div>
     <p class="hint">發布後可查看的對象為${audience}。</p>
-    <p class="hint">完整復盤包含角色名稱、逐場事件、死亡明細、FFLogs 連結和已對齊的影片。收回後，已取得的外部連結仍可能有效。筆記、收藏和主因判定僅自己可見。</p>
+    <p class="hint">完整復盤包含角色名稱、逐場事件、死亡明細、FFLogs 連結和已對齊的影片。${pv?.position?"另含 "+pv.position.entries.length+" 場站位、狀態及讀條。":""}收回後，已取得的外部連結仍可能有效。筆記、收藏和主因判定僅自己可見。</p>
     ${full(r) ? '<p class="hint">團員看到上次發布的分析和影片。重新分析或調整影片後，請更新團隊復盤。</p>' : ""}
     ${hint ? '<p class="hint">'+hint+(needsLogs ? ' <button class="go" data-a="ffin">連結 FFLogs</button>' : '')+'</p>' : ""}
     <div class="btns">
@@ -548,6 +712,7 @@ function removeTeam(b,r,keep=0,replace=false) {
 async function publish(mode) {
   if (publishing || !isOwner || !cur()) return;
   const r = cur(), pv = priv[r.id], b = writeBatch(db);
+  let pendingPosition=null;
   const job = publishing = { id:r.id, text:"正在更新分享設定…" };
   const check = () => {
     if (publishing !== job || !isOwner || rid !== r.id || view !== "list" || play ||
@@ -557,6 +722,7 @@ async function publish(mode) {
   const n = pubOf(r,{ shared:mode !== "private", replay:null });
   try {
     render();
+    const previous=await oldPosition(r); check();
     if (mode === "full") {
       const rev = uid(), snap = Team.snapshot(pv);
       const { index,parts,unresolved } = await Team.histories(snap.ana, FL.query, (done,total)=>{
@@ -567,16 +733,25 @@ async function publish(mode) {
       n.replay = { rev, parts:parts.length, anaAt:pv.anaAt || 0 };
       n.sum = RP.publicSummary(snap.ana);
       removeTeam(b,r,parts.length,true);
+      if(pv.position){
+        if(!Pos.compatible(pv.position,pv.ana))throw Error('場次已變更，請重新上傳站位。');
+        const meta={...pv.position,id:Pos.generation()};
+        await writeParts(r.id,meta,true,rev,i=>readPart(r.id,pv.position,i,false,pv.position.id),check,tell);
+        pendingPosition=index.position=meta;
+      }
       b.set(teamRef(r.id,"main"),{...snap,rev,index});
       parts.forEach((rows,i) => b.set(teamRef(r.id,"h"+i),{rev,rows}));
     } else removeTeam(b,r);
     tell("正在儲存…");
     b.set(pubRef(r.id),n);
     await b.commit();
+    pendingPosition=null;
+    if(previous)cleanup(r.id,previous,true);
     publishNotices.delete(r.replay?.rev);
     if (job.notice) publishNotices.set(n.replay.rev,job.notice);
     toast(job.notice || (mode === "full" ? "已發布完整復盤" : mode === "private" ? "已收回為私人" : "已發布結論"));
   } catch (e) {
+    if(pendingPosition)cleanup(r.id,pendingPosition,true);
     job.error = e.code === "permission-denied" ? "權限不足，請確認已發布新版 Firestore 規則" : e.message;
     toast("發布失敗：" + job.error);
   } finally {
@@ -600,6 +775,11 @@ async function onClick(e) {
   if (pb && playable()) { resume.delete(rid); goPlay(Number(pb.dataset.play), Number(pb.dataset.at)); return; }
   const b = e.target.closest("[data-a]"); if (!b) return;
   const a = b.dataset.a;
+  if(a==="position"&&playable()){await openArena();return}
+  if(a==="removePosition"&&draft&&isOwner&&!busy){
+    staged.delete(draft);draft.position=null;dirty=true;render();return;
+  }
+  if(busy && view==='edit')return;
   if (a === "list") { e.preventDefault(); go(""); }
   else if (a === "new" && canEdit()) openEdit(null);
   else if (a === "edit" && canEdit() && cur() && priv[rid]) { if (priv[rid].failed) toast("分析讀取失敗，請重新整理再編輯"); else openEdit(cur()); }
@@ -629,7 +809,11 @@ async function onClick(e) {
   else if (a === "save" && canEdit() && !busy) save();
   else if (a === "del" && canEdit() && cur()) {
     if (!armedTwice("del", b, "再按一次刪除")) return;
-    try { const w = writeBatch(db); removeTeam(w,cur()); w.delete(privRef(rid)); w.delete(pubRef(rid)); await w.commit(); delete priv[rid]; go(""); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code || er.message)); }
+    try { const current=cur(),id=rid,old=priv[id]?.position,previous=await oldPosition(current);
+      if(rid!==id||cur()?.updatedAt!==current.updatedAt||!isOwner)throw Error('請重新開啟');
+      const w = writeBatch(db); removeTeam(w,current); w.delete(privRef(id)); w.delete(pubRef(id)); await w.commit();
+      if(previous)cleanup(id,previous,true);if(old)cleanup(id,old,false);
+      delete priv[id]; if(rid===id)go(""); toast("已刪除"); } catch (er) { toast("刪除失敗：" + (er.code || er.message)); }
   }
 }
 function onInput(e) { const f = e.target.dataset && e.target.dataset.f; if (!f || !draft) return; draft[f] = e.target.value; dirty = true; warnNames(); }
@@ -682,7 +866,7 @@ async function boot() {
   sessionStorage.removeItem(STASH);
   onAuthStateChanged(auth, async u => {
     const session = ++epoch;
-    me = null; isOwner = false; shared = null; publishing = null;
+    me = null; isOwner = false; shared = null; publishing = null; busy="";
     subs.forEach(stop=>stop()); subs = []; rSub?.(); rSub = null;
     st = null; members = {}; reviews = []; ready = false; draft = null; view = "list";
     for (const id of Object.keys(priv)) delete priv[id];
