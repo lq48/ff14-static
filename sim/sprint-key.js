@@ -1,10 +1,9 @@
 // Keep the original single-key storage values valid in both rooms.
 const handleSprintKey=(()=>{
- const storageKey='feidi.practice.sprint.v1'
  const labels={Shift:'Shift',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',
   Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',CapsLock:'Caps',
   NumpadAdd:'Num+',NumpadSubtract:'Num-',NumpadMultiply:'Num*',NumpadDivide:'Num/',NumpadDecimal:'Num.'}
- const reserved=/^Key[WASDFRQ]$|^Space$/
+ const reserved=/^Key[WASDFR]$|^Space$/
  for(const k of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')if(!reserved.test('Key'+k))labels['Key'+k]=k
  for(let n=0;n<=9;n++){labels['Digit'+n]=String(n);labels['Numpad'+n]='Num'+n}
  labels.Mouse4='滑鼠 4';labels.Mouse5='滑鼠 5'
@@ -15,22 +14,50 @@ const handleSprintKey=(()=>{
  const valid=code=>Object.hasOwn(labels,code)
  const chord=(e,code)=>(e.ctrlKey?'Ctrl+':'')+(e.shiftKey?'Shift+':'')+code
  let shiftAlone=false
- let binding='Shift'
- try{const saved=localStorage.getItem(storageKey);if(valid(saved))binding=saved}catch{}
- const action=$('sprint'),legend=$('legend'),row=document.createElement('div')
- row.style.cssText='display:flex;gap:6px;align-items:stretch'
- action.before(row);row.append(action)
- action.style.cssText='flex:1;min-width:0;flex-wrap:wrap;padding-inline:8px;gap:3px'
- const edit=document.createElement('button')
- edit.type='button';edit.textContent='改鍵';edit.title='設定疾跑快捷鍵'
- edit.setAttribute('aria-label','設定疾跑快捷鍵')
- edit.style.cssText='padding:4px 9px;font-size:13px;white-space:nowrap'
- row.append(edit)
- const template=legend.innerHTML
+ let pending=null,editing
+ const legend=$('legend'),template=legend.innerHTML
+ const actions=[
+  {id:'sprint',name:'疾跑',fallback:'Shift',trigger:()=>sprint()},
+  {id:'swap',name:'換坦',fallback:'KeyQ',trigger:()=>swap()}
+ ]
+ function read(a){
+  try{
+   const value=localStorage.getItem(a.storage)
+   if(valid(value))return value
+  }catch{}
+  return a.fallback
+ }
+ for(const a of actions){
+  a.storage='feidi.practice.'+a.id+'.v1'
+  a.code=read(a)
+  const action=a.button=$(a.id)
+  if(!action)continue
+  const row=document.createElement('div')
+  row.id=a.id+'Row'
+  row.style.cssText='display:flex;gap:6px;align-items:stretch'
+  action.before(row);row.append(action)
+  action.style.cssText='flex:1;min-width:0;flex-wrap:wrap;padding-inline:8px;gap:3px'
+  const edit=a.edit=document.createElement('button')
+  edit.type='button';edit.textContent='改鍵';edit.title='設定'+a.name+'快捷鍵'
+  edit.setAttribute('aria-label',edit.title)
+  edit.style.cssText='padding:4px 9px;font-size:13px;white-space:nowrap'
+  row.append(edit)
+  edit.onclick=()=>openEditor(a)
+ }
+ const [runKey,swapKey]=actions
+ const active=()=>actions.filter(a=>a.button&&(a===runKey||me<2))
+ function trigger(code){
+  const action=active().find(a=>a.code===code)
+  if(!action)return false
+  pending=null
+  action.trigger()
+  return true
+ }
  const dialog=document.createElement('dialog')
  dialog.id='sprintKeys'
  dialog.setAttribute('aria-labelledby','keyHeading')
  dialog.innerHTML=`<style>
+ #swapRow[hidden]{display:none!important}
  #sprintKeys{width:min(355px,90vw);padding:22px;border:1px solid #425976;border-radius:14px;background:#101d30;color:#eaf3ff;box-shadow:0 12px 50px #0008}
  #sprintKeys::backdrop{background:#030a16aa}
  #sprintKeys h2{font-size:18px;color:#ffda91;margin:0 0 8px}
@@ -38,38 +65,60 @@ const handleSprintKey=(()=>{
  #sprintKeys output{display:block;border:1px dashed #61baa9;border-radius:8px;color:#94f9da;text-align:center;margin:16px 0;padding:12px;font-size:15px}
  #sprintKeys div{display:flex;justify-content:space-between;gap:8px}
  </style><h2 id="keyHeading">設定疾跑快捷鍵</h2>
- <p>直接按鍵盤或滑鼠側鍵，也可以先按住 Shift、Ctrl 或兩者再按。兩個練習場共用設定。</p>
+ <p>直接按鍵盤或滑鼠側鍵，也可以先按住 Shift、Ctrl 或兩者再按。</p>
  <p>單獨按下並放開 Shift，可設成 Shift。</p>
  <output aria-live="polite"></output>
  <div><button type="button">恢復 Shift</button><button type="button">取消（Esc）</button></div>`
  document.body.append(dialog)
  const status=dialog.querySelector('output'),[resetKey,cancel]=dialog.querySelectorAll('button')
  function render(){
-  const label=labels[binding]
-  action.querySelector('kbd').textContent=label
-  action.title='按 '+label+' 啟動，持續 10 秒，冷卻 60 秒'
-  legend.innerHTML=template.replace('Shift 疾跑',label+' 疾跑')
+  pending=null
+  const label=labels[runKey.code],tank=labels[swapKey.code]
+  runKey.button.querySelector('kbd').textContent=label
+  runKey.button.title='按 '+label+' 啟動，持續 10 秒，冷卻 60 秒'
+  if(swapKey.button){
+   swapKey.button.dataset.key=tank
+   swapKey.button.title='尖喙讀條中按 '+tank+' 換坦'
+  }
+  legend.innerHTML=template.replace('Shift 疾跑',label+' 疾跑').replace('Q 換坦',tank+' 換坦')
+  revision++
  }
  function save(code){
-  binding=code
-  try{localStorage.setItem(storageKey,code)}catch{}
+  const other=actions.find(a=>a!==editing)
+  if(code===other.code){
+   status.textContent=labels[code]+' 已用於'+other.name+'，請換一個鍵'
+   return
+  }
+  editing.code=code
+  try{localStorage.setItem(editing.storage,code)}catch{}
   render();dialog.close()
  }
- edit.onclick=()=>{
+ function openEditor(a){
   if(run)$('go').click()
   keys.clear()
-  shiftAlone=false
-  status.textContent='目前為 '+labels[binding]+'，請按新鍵'
+  pending=null;shiftAlone=false;editing=a
+  $('keyHeading').textContent=a.edit.title
+  resetKey.textContent='恢復 '+labels[a.fallback]
+  status.textContent='目前為 '+labels[a.code]+'，請按新鍵'
   dialog.showModal()
  }
- resetKey.onclick=()=>save('Shift')
+ resetKey.onclick=()=>save(editing.fallback)
  cancel.onclick=()=>dialog.close()
- dialog.onclose=()=>edit.blur()
+ dialog.onclose=()=>editing.edit.blur()
  window.addEventListener('storage',e=>{
-  if(e.key===storageKey){binding=valid(e.newValue)?e.newValue:'Shift';render()}
+  if(actions.some(a=>e.key===a.storage)){
+   for(const a of actions)a.code=read(a)
+   render()
+  }
  })
- window.addEventListener('blur',()=>{shiftAlone=false})
+ window.addEventListener('blur',()=>{shiftAlone=false;pending=null})
  window.addEventListener('keyup',e=>{
+  if(!dialog.open&&pending&&e.key==='Shift'){
+   const held=pending
+   pending=null
+   if(held.code==='Shift'&&active().includes(held))held.trigger()
+   return
+  }
   if(!dialog.open||!['Shift','Control'].includes(e.key))return
   if(e.key==='Shift'&&shiftAlone&&!e.ctrlKey)save('Shift')
   else if(!e.shiftKey&&!e.ctrlKey)status.textContent='請按新鍵或組合鍵'
@@ -86,7 +135,7 @@ const handleSprintKey=(()=>{
   window.addEventListener(type,e=>{
    if(!side(e))return
    const button='Mouse'+(e.button+1)
-   if(!dialog.open&&!/Mouse[45]$/.test(binding))return
+   if(!dialog.open&&!active().some(a=>/Mouse[45]$/.test(a.code)))return
    e.preventDefault()
    e.stopPropagation()
    if(type!=='mousedown')return
@@ -97,7 +146,7 @@ const handleSprintKey=(()=>{
    }
    const code=chord(e,button)
    if(dialog.open)save(code)
-   else if(code===binding)sprint()
+   else trigger(code)
   },true)
  }
  render()
@@ -119,9 +168,15 @@ const handleSprintKey=(()=>{
    else status.textContent='請換用字母、數字、符號或滑鼠側鍵'
    return true
   }
-  if(e.altKey||e.metaKey||e.isComposing||code!==binding)return false
+  if(e.altKey||e.metaKey||e.isComposing)return false
+  const action=active().find(a=>a.code===code)
+  if(!action)return false
   e.preventDefault()
-  if(!e.repeat)sprint()
+  if(!e.repeat){
+   // Distinguish a Shift tap from Shift used to start the other shortcut.
+   if(code==='Shift'&&active().some(a=>a.code.includes('Shift+')))pending=action
+   else trigger(code)
+  }
   return true
  }
 })()

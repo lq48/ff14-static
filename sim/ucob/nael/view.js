@@ -222,7 +222,7 @@ function coach(){
  if(party[me].doom&&doom[2]===0)return '回頭踩第一個小圈。找實際位置，別只看場標。'
  if(t<113)return '前往 '+third+' 號放第三圈。'
  if(party[me].doom)return doom[2]===1?'踩 '+second+' 的小圈。':'等第三圈爆炸，再踩 '+third+' 的小圈。'
- return '回 4 集合。'+(me<2&&!swapped?'尖喙讀條中按 Q 換坦。':'等待坦克交接。')
+ return '回 4 集合。'+(me<2&&!swapped?'尖喙讀條中按 '+$('swap').dataset.key+' 換坦。':'等待坦克交接。')
 }
 
 let partyStamp=''
@@ -250,10 +250,10 @@ function update(){
  const phase=t<59.2?0:t<92.7?1:2
  $('title').textContent=done?(auto?'示範完成':'練習成功'):t>=122.1?'尖喙　·　換坦':'台詞'+'一二三'[phase]+(show?'　·　'+['雙雷與月環','分攤與三火','凶鳥衝'][phase]:'')
  $('hint').textContent=death?'按 R 重試同一組，或重抽更換點名。':done?'已完成換坦，停在台詞四之前。':show?coach():ready?'按開始或空白鍵。觀察台詞、橙色火線與小隊倒數。開提示可看範圍和走位。':'看台詞與小隊狀態。雷依小隊順序分左右，死宣依初始秒數踩圈。'
- $('swap').hidden=me>1
+ $('swapRow').hidden=me>1
  $('swap').disabled=!casting||!run||auto||swapped
  $('swap').className=casting&&!swapped?'on':''
- $('swap').textContent=swapped?'已換坦　·　ST 接王':'Q　'+(me===0?'交仇':'挑釁')+'　·　尖喙讀條時'
+ $('swap').textContent=swapped?'已換坦　·　ST 接王':$('swap').dataset.key+'　'+(me===0?'交仇':'挑釁')+'　·　尖喙讀條時'
  $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → 02:11.3'
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':auto?'繼續示範':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'

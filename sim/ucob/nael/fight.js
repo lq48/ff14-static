@@ -226,7 +226,7 @@ function resolve(){
    ids.forEach(i=>hit(i,26))
   }
   if(a===126.1){
-   if(!swapped&&me<2&&!auto&&!quiet)lose('尖喙讀條期間未完成換坦。按 Q 交接仇恨。')
+   if(!swapped&&me<2&&!auto&&!quiet)lose('尖喙讀條期間未完成換坦。按 '+$('swap').dataset.key+' 交接仇恨。')
    swapped=true;hit(0,56);pulse(pos[0],2,'#ffaa76',3)
   }
  }
