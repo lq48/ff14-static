@@ -63,8 +63,10 @@ select.f{width:auto;max-width:100%}
 .toc h5{margin:12px 6px 4px;font-size:12px;color:var(--muted);font-weight:700}
 .toc a{display:block;padding:6px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.4}
 .toc a:hover{background:var(--surface2)}
-#app .g-toc-row a.g-toc-drill{flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:700;color:var(--accent)}
-#app .g-toc-row a.g-toc-drill:is(:hover,:focus-visible){color:var(--accent-ink);background:var(--accent)}
+#app .g-toc-row:has(.g-toc-sim) a.g-toc-group{flex-basis:100%}
+#app .g-toc-row a.g-toc-sim{flex:none;min-height:32px;border:1px solid var(--line);background:var(--wash);white-space:nowrap;display:inline-flex;align-items:center;font-size:12px;font-weight:700;color:var(--accent)}
+@media(max-width:860px){#app .g-toc-row a.g-toc-sim{min-height:44px}}
+#app .g-toc-row a.g-toc-sim:is(:hover,:focus-visible){color:var(--accent-ink);background:var(--accent)}
 .toc a.on{background:var(--surface2);font-weight:700}
 .toc a.top{font-weight:800;margin:2px 0}
 .toc a.top::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0;vertical-align:middle}
@@ -493,7 +495,7 @@ function practiceLink(b, compact = false) {
     url = "sim.html?drill=ucob-p2-nael" + (quote > 1 ? "&amp;quote=" + quote : "");
     label = "3D 練習 · 奈爾台詞一至三（從台詞" + "一二三"[quote-1] + "開始） ↗";
   } else if (b.src !== "ucob-p3-quickmarch") return "";
-  const link = `<a class="${compact ? "g-toc-drill" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
+  const link = `<a class="${compact ? "g-toc-sim" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
 }
 function drillView(b) {
@@ -508,8 +510,8 @@ function drillView(b) {
       </div>
       ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
     </div>
-    ${practiceLink(b)}
     ${error ? "" : `<div class="na-inline" tabindex="0" data-b="${esc(b.id)}"></div>`}
+    ${practiceLink(b)}
   </section>`;
 }
 
