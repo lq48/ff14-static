@@ -262,7 +262,7 @@ async function openArena(){
   closeArena();
   const dialog=document.createElement('dialog');
   dialog.className="rv-position";
-  dialog.innerHTML='<div><strong>站位復盤</strong><span role="status">載入分析…</span><button class="btn sm">返回復盤</button></div><iframe title="站位與影片同步復盤" allow="autoplay; fullscreen" hidden></iframe>';
+  dialog.innerHTML='<div><strong>站位復盤</strong><span role="status">載入分析…</span><button class="btn primary sm">返回復盤</button></div><iframe title="站位與影片同步復盤" allow="autoplay; fullscreen" hidden></iframe>';
   const a=arena={dialog,id,user,rev,team};
   const frame=dialog.querySelector('iframe'),msg=dialog.querySelector('span');
   const check=()=>{if(arena!==a||!validArena())throw Error('復盤已切換或收回。')};
@@ -282,7 +282,7 @@ async function openArena(){
     const {pulls,pl,ab,reps}=pv.ana;
     const data={user,scope:[user,tid,id,meta.entries.map(x=>x.key).join('-')].join('.'),index,video:pv.video,
       ana:{pulls,pl:pl.map(({j})=>({j})),ab,reps:reps.map(({c})=>({c}))},
-      no,at:pos?.at??playAt,fetchRun:i=>{const p=meta.entries[i];return load(p.start,p.count)}};
+      no,at:playAt??pos?.at,fetchRun:i=>{const p=meta.entries[i];return load(p.start,p.count)}};
     frame.hidden=false;
     await frame.contentWindow.mountPosition(data);
     msg.textContent=meta.entries.length+' 場 · FFLogs 順序';
