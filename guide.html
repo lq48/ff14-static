@@ -408,10 +408,10 @@ function sideOf(b) {
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
 const naelModule = (retry = "") => import("./arena-nael.js?v=17" + retry);
 // 只接受下方列出的固定路徑，文章匯入的自訂資料仍可覆寫範本。
-function drillTemplate(id, name) {
+function drillTemplate(id, name, version = 1) {
   return [id, {name, load:lazyAction("演練", async retry => {
     const {loadDrill,openNael,mountNael} = await naelModule(retry);
-    return {load:source => loadDrill({url:"./data/drills/"+id+".json?v=1", ...source}), open:openNael, mount:mountNael};
+    return {load:source => loadDrill({url:"./data/drills/"+id+".json?v="+version, ...source}), open:openNael, mount:mountNael};
   })}];
 }
 const drills = new Map([
@@ -423,9 +423,9 @@ const drills = new Map([
     })
   }],
   ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=3", ...source}), open:openNael, mount:mountNael}; })}],
-  drillTemplate("ucob-p1-fire","雙塔尼亞｜旋風與五人分攤"),
-  drillTemplate("ucob-p1-orb","雙塔尼亞｜誘導與單黑球"),
-  drillTemplate("ucob-p1-pair","雙塔尼亞｜雙黑球與隨機五連火"),
+  drillTemplate("ucob-p1-fire","雙塔尼亞｜旋風與五人火球",2),
+  drillTemplate("ucob-p1-orb","雙塔尼亞｜誘導液體地獄與單黑球",2),
+  drillTemplate("ucob-p1-pair","雙塔尼亞｜雙黑球與火球",2),
   drillTemplate("ucob-p3-quickmarch","至尊巴哈姆特｜進軍的三重奏"),
   drillTemplate("ucob-p3-blackfire","至尊巴哈姆特｜黑炎的三重奏"),
   drillTemplate("ucob-p3-fellruin","至尊巴哈姆特｜災厄的三重奏"),
