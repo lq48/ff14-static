@@ -196,7 +196,7 @@ export function createDesk(api){
         if(links){
           for(const link of links){
             if(!groups.has(link))groups.set(link,[]);
-            groups.get(link).push({name,open});
+            groups.get(link).push({name,open,block:b});
           }
           continue;
         }
@@ -219,7 +219,8 @@ export function createDesk(api){
       row.className="g-toc-row";
       link.before(row);
       row.append(link);
-      for(const [i,{name,open}] of drills.entries()){
+      const practice=new Set();
+      for(const [i,{name,open,block}] of drills.entries()){
         const btn=document.createElement("button");
         btn.type="button";
         btn.className="g-toc-drill";
@@ -228,7 +229,10 @@ export function createDesk(api){
         btn.setAttribute("aria-label",link.textContent+" "+btn.textContent.slice(2)+" · "+name);
         btn.onclick=open;
         row.append(btn);
+        const extra=api.practiceLink?.(block);
+        if(extra)practice.add(extra);
       }
+      for(const html of practice)row.insertAdjacentHTML("beforeend",html);
     }
     for(const link of all(".toc a.sub,.tocm a.sub")){
       if(marked.has(link.hash))link.insertAdjacentHTML("beforeend",'<span class="g-drill-tag">演練</span>');
