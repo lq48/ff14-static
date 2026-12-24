@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; worker-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>絕巴哈站位復盤｜光之戰士．飛地</title>
-<link rel="stylesheet" href="./review-arena.css?v=2">
+<link rel="stylesheet" href="./review-arena.css?v=3">
 <main>
 <header>
 <svg class="brand" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 2 30 16 16 30 2 16Z M16 7V2M2 16H7M25 16H30M16 25V30"/><path d="m13 11 8 5-8 5z" fill="currentColor"/></svg>
@@ -16,15 +16,29 @@
 </header>
 <section id="hub">
  <div class="row intro"><div><small id="dateLine"></small><h2 id="meTitle"></h2></div><span class="grow"></span><div id="roles"></div></div>
+ <p id="chooseJob">選擇上方職業，查看個人整晚的倒地分析、機制檢查與減傷紀錄。</p>
+ <section id="personal" hidden>
+  <div id="prStats"></div>
+  <div class="pr-tools"><span id="prCut"></span><span class="wipeTools"><label><input type="checkbox" class="wipeToggle" checked>排除團滅後</label><button class="editCut">調整分界</button></span></div>
+  <div class="pr-grid">
+   <article class="box">
+    <nav id="prTabs" aria-label="個人分析"></nav>
+    <div class="pr-tools"><small>展開查看場次</small><label><input id="prFilter" type="checkbox"><span id="prFilterLabel"></span></label><select id="prSort" aria-label="分析排序"><option>次數最多</option><option>首死優先</option></select></div>
+    <div id="prList"></div><p id="prNote"></p>
+   </article>
+   <aside class="box"><div class="hd"><h2>優先回看</h2><small>首死與機制優先</small></div><div id="prPicks"></div></aside>
+  </div>
+  <div class="pr-tools"><h2>更多復盤工具</h2><button id="prMore" aria-expanded="false" aria-controls="archive">展開旋風詳情與筆記</button></div>
+ </section>
  <div class="row" id="inputs"><span id="sources"></span><span class="grow"></span><button id="openTwin">P1 自動檢查 →</button><button id="openNaelLab">P2 自動檢查 →</button><button id="openReview">減傷與團輔 →</button><button id="sync2" class="flat">影片對時 →</button></div>
 
- <div id="fbEntry"><button id="quickFire">P1-3 火球復盤 →</button><span id="fbKPI"></span></div><div id="metrics"></div>
+ <div id="fbEntry"><button id="quickFire">P1-3 火球復盤 →</button><span id="fbKPI"></span></div><div id="archive"><div id="metrics"></div>
  <div id="split">
   <article class="box"><div class="hd"><h2 id="scope"></h2><small id="ncase"></small><span class="grow"></span><label><input type="checkbox" id="onlyFirst">只看首死</label></div><div id="cases"></div></article>
   <article class="box" id="casefile"></article>
  </div>
  <div class="row endnote"><small>首死依當場第一筆倒地紀錄，包含重置。旋風歸屬依移動軌跡推估，波及次數不等於死亡次數。</small><span class="grow"></span><button id="notesOut">匯出筆記</button></div>
-</section>
+</div></section>
 <section id="workspace" hidden>
  <div class="row" id="cue"><button id="backHub">‹ 我的復盤</button><b id="cueName"></b><button id="clip">循環片段</button><button id="twHere">P1 復盤</button><button id="nlHere">P2 復盤</button><button id="auditHere">減傷分析</button><button id="chapterList">重點回看</button><span id="sideSwitch" hidden><button id="viewParty">小隊狀態</button><button id="viewRecords">事件紀錄</button></span><button id="castNow" hidden>讀條結束</button><button id="hitNow" hidden>觸發瞬間</button><button id="compareClip" hidden>同波對照</button><span class="grow"></span><small id="aligned"></small><button id="ffLink" hidden>FFLogs ↗</button><button id="ytLink" hidden>YouTube 同步</button><button id="showFilm" hidden>看影片</button><button id="bookmark">加筆記</button></div>
 <div class="grid"><section class="box" id="film" hidden><div class="hd"><h2 id="filmTitle">本機錄影</h2><small id="videoClock"></small><span class="grow"></span><button id="shutFilm">收起影片</button></div>
@@ -115,7 +129,7 @@
 <dialog id="chapDialog"><div class="hd"><h2>重點回看</h2><span class="grow"></span><button class="close">關閉</button></div><section id="chapBody"></section></dialog><dialog id="cutDialog">
 <div class="hd"><h2>團滅分界</h2><span class="grow"></span><button id="cutReset">全部恢復自動</button><button class="primary" id="cutSave">套用</button></div>
 <p>八人重置場出現同時 4 人倒地，若在之前 8 秒內已倒 3 人且未救起，分界回推至第 3 人倒地。若之後恢復至至少 7 人存活並維持 8 秒，繼續找下一次。分界當下保留，只排除之後的判定。</p>
-<p>點右欄可輸入開戰後的分:秒或總秒數。調整只影響本次載入的 P1、P2 與減傷分析，不會刪除重播或倒地紀錄。按「全場」可單獨取消一場的排除。</p>
+<p>點右欄可輸入開戰後的分:秒或總秒數。調整只影響本次載入的個人分析、P1、P2 與減傷分析，不會刪除重播或倒地紀錄。按「全場」可單獨取消一場的排除。</p>
 <div id="cutHead"><b>場次</b><b>自動偵測</b><b>採用分界</b><b>設定</b></div><div id="cutTable"></div>
 </dialog>
 <dialog id="twinLab">
@@ -169,4 +183,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Arena geometry reference: UCOB encounter. Job artwork: Feidi icons/jobs.
 -->
-<script type="module" src="./review-arena.js?v=2"></script></html>
+<script type="module" src="./review-arena.js?v=3"></script></html>
