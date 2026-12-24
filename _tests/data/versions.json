@@ -196,12 +196,12 @@
   "sha": "d32b4ce3729891e3"
  },
  "review-arena.css": {
-  "v": 2,
-  "sha": "74cfe896045ba86a"
+  "v": 3,
+  "sha": "afbdfaa98436e8fc"
  },
  "review-arena.js": {
-  "v": 2,
-  "sha": "b1b39439ad52acb7"
+  "v": 3,
+  "sha": "f60e989b7be0f354"
  },
  "review-reader.js": {
   "v": 1,
@@ -210,5 +210,9 @@
  "review-status.js": {
   "v": 1,
   "sha": "edfb0f67547b9a4e"
+ },
+ "review-personal.js": {
+  "v": 1,
+  "sha": "18484618cfe197f2"
  }
 }

@@ -1,3 +1,4 @@
+import { createPersonal } from './review-personal.js?v=1'
 const $=id=>document.getElementById(id)
 const clamp=(a,min,max)=>Math.max(min,Math.min(a,max)),pad=n=>('0'+n).slice(-2)
 function fmt(t,d=0){t=Math.max(0,Math.floor(t));return (t>=3600000?Math.floor(t/3600000)+':':'')+pad(Math.floor(t/60000)%60)+':'+pad(Math.floor(t/1000)%60)+(d?'.'+String(t%1000).padStart(3,'0').slice(0,d):'')}
@@ -984,23 +985,41 @@ function viewer(){
  render();window.scrollTo(0,0)
 }
 sel('mine',openHub);sel('backHub',openHub);sel('watch',async()=>{
- if(!$('hub').hidden&&selected)return jumpCase(selected)
+ if(!$('hub').hidden&&!$('archive').hidden&&selected)return jumpCase(selected)
  if(!run){if(!await ensure(0))return;setRun(0)}
  viewer()
 })
-function setPerson(v){person=v;localStorage.setItem('position.job.'+session.user,v);selected=null;$('onlyFirst').checked=false;dashboard(true)}
+function setPerson(v){person=v;archiveOpen=false;localStorage.setItem('position.job.'+session.user,v);selected=null;$('onlyFirst').checked=false;dashboard(true)}
 $('onlyFirst').onchange=()=>{selected=null;dashboard(true)}
 const splashes=e=>e.w.splash.map(i=>e.o.jobs[i]),collateral=e=>e.w&&person!=='全隊'&&splashes(e).includes(person)
 function heading(e){
+ if(e.title&&!e.d&&!e.w)return e.job+' · '+e.title
  if(e.b)return e.job+' · '+(e.b.text.slice(0,28)||'已收藏')
- if(e.w)return collateral(e)?person+' 被波及 · '+e.job+' 觸發':e.job+' · '+(e.w.owner<0?'旋風歸屬待查':e.w.owner===e.w.who?'疑似踩到自己的旋風':'疑似踩到 '+e.o.jobs[e.w.owner]+' 的旋風')
+ if(e.w)return collateral(e)?person+' 被波及 · '+(e.o.jobs[e.w.who]||'未知')+' 觸發':e.job+' · '+(e.w.owner<0?'旋風歸屬待查':e.w.owner===e.w.who?'疑似踩到自己的旋風':'疑似踩到 '+e.o.jobs[e.w.owner]+' 的旋風')
  return e.job+' 倒地 · '+(ffName(e.o,e.d)||(skill[e.d.aid]?'曾命中'+skill[e.d.aid]:'檢視前 10 秒'))
 }
+let roleFor,archiveOpen=false
+const showPersonal=createPersonal($('personal'),{
+ btn,tag,fm,jumpCase,openAudit,alternative,
+ sync:e=>videoID()&&points.length&&!movieURL&&videoAt(e.o.offset+Math.max(0,e.w?e.w.ct-3000:e.t-(e.d?10000:5000)))>=0,
+ playVideo:async e=>{if(await jumpCase(e))ytOpen()}
+})
+function personalHome(){
+ $('chooseJob').hidden=person!=='全隊'
+ $('archive').hidden=person!=='全隊'&&!archiveOpen
+ $('prMore').setAttribute('aria-expanded',archiveOpen)
+ $('prMore').textContent=(archiveOpen?'收起':'展開')+'旋風詳情與筆記'
+ showPersonal(runs,person,{ana:session.ana,links,jobUnique,ffName,skill,limitFor,role:roleFor,p1Score,scoreNael,auGuard,auHas,sName,auditNames})
+}
+sel('prMore',()=>{archiveOpen=!archiveOpen;dashboard();if(archiveOpen)$('archive').scrollIntoView({block:'start'})})
+$('twinLab').addEventListener('close',()=>{if(!$('hub').hidden)personalHome()})
 function dashboard(top=false){
  let team=person==='全隊',first=$('onlyFirst').checked
  $('meTitle').innerHTML=team?'全隊復盤':glyph(person)+'我的復盤'
  $('roles').replaceChildren(...['全隊',...new Set(runs.flatMap(o=>o.jobs))].map(j=>{let b=btn(j,()=>setPerson(j));if(j!=='全隊')b.innerHTML=glyph(j,true);b.setAttribute('aria-pressed',person===j);return b}))
  sourceState()
+ personalHome()
+ if($('archive').hidden){selected=null;return}
  let src=allCases.filter(e=>!first||e.first),direct=src.filter(e=>e.w&&(team||e.job===person)),other=src.filter(e=>e.w&&(team?e.w.splash.length:collateral(e)))
  let groups={wind:src.filter(e=>e.w&&(team||e.job===person||collateral(e))),direct,other,loss:src.filter(e=>!e.w&&(team||e.job===person)),notes:book.map((b,k)=>({b,t:b.t,job:b.job,o:runs[b.i],key:'b'+k})).filter(e=>team||e.job===person)}
  $('metrics').replaceChildren(...Object.keys(tabs).map(k=>{
@@ -1081,7 +1100,7 @@ function showCase(e){
 }
 async function jumpCase(e,other=false){
  let ref=alternative(e),q=other&&ref?ref:e,{o,w,d}=q,job=collateral(e)?person:e.job
- if(!await ensure(o.i))return; viewer();setRun(o.i,w?w.ct-3000:q.t-(d?10000:4000))
+ if(!await ensure(o.i))return; viewer();setRun(o.i,w?w.ct-3000:q.t-(d?10000:q.title?5000:4000))
  focus=Math.max(0,o.jobs.indexOf(job));curClip=e;compare=other
  let end=w?(w.hit||w.ct+1400)+1800:q.t+1500;A=t;B=Math.min(run.duration,end)
  assign('cueName',tag(o.i)+'　'+(other?job+' 同波未觸發':heading(e)))
@@ -1531,7 +1550,7 @@ function scoreNael(r,cut=Infinity){
   const mark=marks[n-1][j];if(!mark)continue
   const pt=[a.x,a.z],z=blobs.find(z=>z.t>=t-80&&z.t-t<1600&&dist(z.path[0].slice(1,3),pt)<0.3)
   const delta=way[targets[mark]]?dist(pt,way[targets[mark]]):null
-  light.push({n,j,t,at:a.start,mark,pt,delta,born:z?.t,end:z?.end,h:a.hits})
+  light.push({n,j,t,target:a.target,at:a.start,mark,pt,delta,born:z?.t,end:z?.end,h:a.hits})
  }
  for(const s of r.status.filter(s=>s.sid===210&&s.t>d)){
   const n=round(s.t,[18,47.2,83.3]),i=s.who,t=s.end??r.duration,sec=Math.round((s.due-s.t)/1000)
@@ -1654,7 +1673,7 @@ function p1Score(o,cut,h2,d3){
  }
  for(const [j,[t,,,h]] of acts(9896).entries()){
   const others=h.filter(i=>r.roles[i]!=='T')
-  cleave.push({t,n:j+1,h,focus:h[0],ok:!others.length&&h.length===1,rank:others.length?5:1,title:others.length?'非坦受擊':h.length>1?'雙坦受擊':'單坦受擊'})
+  cleave.push({t,n:j+1,h,nonTank:others,focus:h[0],ok:!others.length&&h.length===1,rank:others.length?5:1,title:others.length?'非坦受擊':h.length>1?'雙坦受擊':'單坦受擊'})
  }
  return {wind,fire,orb,lava,tank,cleave}
 }
@@ -1670,6 +1689,7 @@ function updateToggles(){
 }
 function wipeChange(){
  trimRevision++;updateToggles();updateFireEntry()
+ if(!$('hub').hidden)personalHome()
  if($('naelLab').open)refreshNaelCut()
  if($('twinLab').open)drawTwin()
  if($('review').open)openAudit(auTab,null,$('auPull').value===''?null:+$('auPull').value)
@@ -1911,6 +1931,7 @@ let picked='important',rows={},memo,actions=[],saved,revision=-1,assignments={}
 const role=(o,type)=>{const list=o.jobs.filter((j,i)=>o.strip.roles[i]===type)
  let pref=assignments[type]??(type==='H'?'SCH':'SMN')
  return list.includes(pref)?o.jobs.indexOf(pref):-1}
+roleFor=role
 const badge=(o,i)=>i>=0?auJob(o,i):'待確認'
 const icons=(o,is)=>is.length?is.map(j=>badge(o,j)).join(''):'—'
 const line=(s,v)=>'<div class="nlLine"><em>'+s+'</em><div>'+v+'</div></div>'

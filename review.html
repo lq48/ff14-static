@@ -276,12 +276,12 @@ async function openArena(){
   document.body.append(dialog);dialog.showModal();document.body.classList.add('arenaOpen');
   try{
     const ready=new Promise((ok,fail)=>{frame.onload=ok;frame.onerror=fail});
-    frame.src='./review-arena.html?v=2';
+    frame.src='./review-arena.html?v=3';
     const [index]=await Promise.all([load(meta.start,meta.size-meta.start),ready]);
     check();
-    const {pulls,pl,ab,reps}=pv.ana;
+    const {pulls,pl,ab,reps,sid,st}=pv.ana;
     const data={user,scope:[user,tid,id,meta.entries.map(x=>x.key).join('-')].join('.'),index,video:pv.video,
-      ana:{pulls,pl:pl.map(({j})=>({j})),ab,reps:reps.map(({c})=>({c}))},
+      ana:{pulls,sid,st,pl:pl.map(({j})=>({j})),ab,reps:reps.map(({c})=>({c}))},
       no,at:playAt??pos?.at,fetchRun:i=>{const p=meta.entries[i];return load(p.start,p.count)}};
     frame.hidden=false;
     await frame.contentWindow.mountPosition(data);
@@ -501,7 +501,7 @@ function detailHTML(r) {
   if ((!own && !full(r)) || conclusion) return h + summary;
   if (!own && shared?.failed) return h + '<p class="err">團隊復盤讀取失敗。<button class="go" data-a="retry">重試</button></p>' + summary;
   if (!pv) return h + '<div class="empty">載入分析中…</div>';
-  if(pv.position) h+='<div class="panel rv-entry"><div><h2>我的復盤</h2><p class="hint">'+pv.position.entries.length+' / '+pv.ana.pulls.length+' 場有站位 · 選職業看倒地、旋風、火球與減傷</p></div><button class="btn primary" data-a="position">進入站位復盤</button></div>';
+  if(pv.position) h+='<div class="panel rv-entry"><div><h2>我的復盤</h2><p class="hint">'+pv.position.entries.length+' / '+pv.ana.pulls.length+' 場有站位 · 選職業看整晚死因、機制與減傷，點場次回看</p></div><button class="btn primary" data-a="position">進入站位復盤</button></div>';
   return h + '<div class="panel">' + (pv.codes.length ? '<p class="hint" style="margin-bottom:10px">FFLogs：' + pv.codes.map(c => '<a href="' + esc(safeUrl(reportUrl(c))) + '" target="_blank" rel="noopener">' + esc(c) + '</a>').join("、") + '</p>' : '') +
     (pv.ana ? anaHTML(pv.ana) : '<p class="hint">這筆紀錄還沒有分析 FFLogs。</p>') + '</div>' + summary;
 }
