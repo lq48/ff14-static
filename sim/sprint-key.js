@@ -80,7 +80,7 @@ const handleSprintKey=(()=>{
    swapKey.button.dataset.key=tank
    swapKey.button.title='尖喙讀條中按 '+tank+' 換坦'
   }
-  legend.innerHTML=template.replace('Shift 疾跑',label+' 疾跑').replace('Q 換坦',tank+' 換坦')
+  legend.innerHTML=template.replace('Shift 疾跑',label+' 疾跑')
   revision++
  }
  function save(code){

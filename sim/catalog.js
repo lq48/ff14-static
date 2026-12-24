@@ -50,7 +50,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    script.src = path+'?v=5'
+    script.src = path+'?v=6'
     script.onload = resolve
     script.onerror = reject
     document.head.append(script)

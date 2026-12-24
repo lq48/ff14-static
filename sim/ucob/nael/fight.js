@@ -169,9 +169,14 @@ function lose(msg,origin,metres){
  if(!death){fail(msg,origin,metres);party[me].hp=0}
 }
 function hit(i,amount){party[i].hp=Math.max(1,party[i].hp-amount)}
-function pulse(p,size,col,sfx=0){
+// The preview, impact and damage check share the same radii in metres.
+const naelAreas={
+ 9915:{inner:0,outer:8.55,color:'#ff9159'},
+ 9916:{inner:6,outer:22,color:'#b6a4ff'}
+}
+function pulse(p,size,col,sfx=0,area=null){
  if(quiet)return
- impact.push({p,size,col,at:t})
+ impact.push({p,size,col,at:t,area})
  if(sfx>=0)sound(sfx,1,.46)
 }
 function resolve(){
@@ -212,12 +217,15 @@ function resolve(){
    for(const i of ids)if(i!==victim&&dist(pos[i],boss)<=3*unit&&(i===me||victim===me))lose('凶鳥衝落點撞到 '+names[i]+'，八方需相隔超過 3 米。',i===me?boss:null)
   }
   const spell=e.aid
-  if(spell===9915||spell===9916){
+  const area=naelAreas[spell]
+  if(area){
    const d=dist(pos[me],boss)/unit
-   pulse(boss,spell===9915?8.55:6,'#ffad73',4)
-   // Approximate displacement 2.6 s after impact (median of 19 replay hits).
-   if(spell===9915&&d<=8.55)lose('鋼鐵命中，被擊飛。離奈爾 '+d.toFixed(2)+' 米，需要超過 8.55 米。',boss,20.6)
-   if(spell===9916&&d>=6&&d<=22)lose('月環命中。請進到奈爾 6 米內。')
+   pulse(boss,area.outer,area.color,4,area)
+   if(d>=area.inner&&d<=area.outer){
+    // Approximate displacement 2.6 s after impact (median of 19 replay hits).
+    if(spell===9915)lose('鋼鐵命中，被擊飛。離奈爾 '+d.toFixed(2)+' 米，需要超過 '+area.outer+' 米。',boss,20.6)
+    else lose('月環命中。離奈爾 '+d.toFixed(2)+' 米，請進到王心 '+area.inner+' 米內。')
+   }
   }
   if(spell===9917){
    const center=pos[stackTarget]
@@ -285,4 +293,3 @@ function tick(dt){
  }
  advance(dt,auto);stepSprint(dt)
 }
-

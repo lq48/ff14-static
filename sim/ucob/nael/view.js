@@ -87,6 +87,15 @@ function draw(){
  view.classList.toggle('overhead',overhead)
  let c=ink;c.clearRect(0,0,1024,1024);c.save();c.translate(512,512);c.scale(1024/660,-1024/660)
  function zone(p,r,col,alpha='40',w=2){ring(c,...p,r,col,w,col+alpha)}
+ function drawArea(p,{inner,outer,color},hit=false){
+  const alpha=hit?'7d':'44'
+  if(!inner){zone(p,outer*unit,color,alpha,hit?4:2);return}
+  // Stroke only the annulus. Neither the flash nor its fade crosses the safe centre.
+  ring(c,...p,(inner+outer)*unit/2,color+alpha,(outer-inner)*unit)
+  const edge=hit?'#f4efff':color,w=hit?3:2
+  ring(c,...p,inner*unit+w/2,edge,w)
+  ring(c,...p,outer*unit-w/2,edge,w)
+ }
  function line(a,b,col,w=3){c.beginPath();c.moveTo(...a);c.lineTo(...b);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
  c.save();c.beginPath();c.arc(0,0,300,0,tau);c.clip()
  zone(modelBoss,unit*2.55,'#fa7468','12',2)
@@ -106,8 +115,7 @@ function draw(){
   for(const {start,first,second} of quotes){
    if(t>=start&&t<second.t){
     const spell=t<first.t?first.aid:second.aid
-    if(spell===9915)zone(boss,8.55*unit,'#ff845e')
-    if(spell===9916){ring(c,...boss,14*unit,'#ff724e44',16*unit);ring(c,...boss,6*unit,'#ffc579',2)}
+    if(naelAreas[spell])drawArea(boss,naelAreas[spell])
     if(spell===9917)zone(pos[stackTarget],4*unit,'#85e3f5')
    }
   }
@@ -123,7 +131,10 @@ function draw(){
  }
  impact=impact.filter(h=>t-h.at<.65)
  for(const h of impact){
-  const v=clamp((t-h.at)/.65);c.globalAlpha=1-v;zone(h.p,unit*h.size*(.68+.32*v),h.col,'7d',4);c.globalAlpha=1
+  const v=clamp((t-h.at)/.65);c.globalAlpha=1-v
+  if(h.area)drawArea(h.p,h.area,true)
+  else zone(h.p,unit*h.size*(.68+.32*v),h.col,'7d',4)
+  c.globalAlpha=1
  }
  c.restore();zone(body(),12,gold,'19',2);c.restore()
  marks.needsUpdate=true;gl.render(scene,cam)
