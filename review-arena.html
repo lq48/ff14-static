@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; worker-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>絕巴哈站位復盤｜光之戰士．飛地</title>
-<link rel="stylesheet" href="./review-arena.css?v=1">
+<link rel="stylesheet" href="./review-arena.css?v=2">
 <main>
 <header>
 <svg class="brand" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 2 30 16 16 30 2 16Z M16 7V2M2 16H7M25 16H30M16 25V30"/><path d="m13 11 8 5-8 5z" fill="currentColor"/></svg>
@@ -71,20 +71,24 @@
 <div class="stat"><span id="clock" class="clock"></span><span class="total" id="total"></span><span class="grow"></span><span id="loopInfo"></span><small class="wide" id="stamp"></small></div>
 <div id="seek"><canvas id="ruler"></canvas><input id="range" type="range" min="0" step="1" aria-label="重播進度"></div>
 <div class="controls">
-<div class="tools">
+<div class="tools transportKeys">
 <button id="home" class="ico" title="回到開戰（Home）" aria-label="回到開戰"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h2v16H4zM20 4 8 12l12 8z"/></svg></button>
+<button id="back30" data-skip="-30" title="倒退 30 秒（Shift + ←）" aria-label="倒退 30 秒">−30 秒</button>
+<button id="back5" data-skip="-5" title="倒退 5 秒（←）" aria-label="倒退 5 秒">−5 秒</button>
 <button id="prev" class="ico" title="上一個判定（[）" aria-label="上一個判定"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5 2 12l10 7zm10 0-10 7 10 7z"/></svg></button>
-<button id="back" title="倒退 0.1 秒（←）">−0.1</button>
+<button id="back" title="倒退 0.1 秒（,）">−0.1</button>
 <button id="play" class="primary" title="播放或暫停（空白鍵）" aria-label="播放"></button>
-<button id="forward" title="前進 0.1 秒（→）">+0.1</button>
+<button id="forward" title="前進 0.1 秒（.）">+0.1</button>
 <button id="next" class="ico" title="下一個判定（]）" aria-label="下一個判定"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 5 12 12 2 19zm10 0 10 7-10 7z"/></svg></button>
+<button id="forward5" data-skip="5" title="前進 5 秒（→）" aria-label="前進 5 秒">+5 秒</button>
+<button id="forward30" data-skip="30" title="前進 30 秒（Shift + →）" aria-label="前進 30 秒">+30 秒</button>
 <select id="speed" aria-label="播放速度"><option>0.25×</option><option>0.5×</option><option selected>1×</option><option>1.5×</option><option>2×</option><option>4×</option></select>
 </div>
 <div class="tools"><button id="a" title="設為循環起點">設 A</button><button id="b" title="設為循環終點">設 B</button><button id="loop" aria-pressed="false" title="設定 A、B 後循環播放">循環</button><button class="flat" id="clear">清除</button></div>
 <div class="tools"><button id="save">匯出<span class="hide">站位</span> JSON</button></div>
 </div>
 </section>
-<footer><span id="foot"></span><span>空白鍵 播放 / 暫停　　← → 0.1 秒　　Shift + ← → 1 秒　　[ ] 切換判定</span></footer>
+<footer><span id="foot"></span><span>空白鍵 播放 / 暫停　　← → 5 秒　　Shift + ← → 30 秒　　, . 微調 0.1 秒　　[ ] 切換判定</span></footer>
 </section></main><dialog id="setup"><div class="hd"><h2>資料與對時</h2><span class="grow"></span><button class="close">關閉</button></div>
 <section>
 <h3>01　站位重播時間基準</h3>
@@ -145,7 +149,7 @@
 <p>場次從雙塔尼亞進入戰鬥算到副本重置。以轉場擊退、五龍技能、台詞與俯衝讀條標示進度。清單時間採技能事件或頭標、死亡等紀錄時間。事件對象來自戰鬥紀錄，無法直接代表扣血或致死原因。瞬發技能範圍短暫保留 0.45 秒方便辨識。月環內半徑採模組估值，台詞預告依後續技能回推。</p>
 <h3>場次與資料</h3>
 <p>僅列出已配對的 FFLogs 首領戰。編號沿用團練總覽，沒有站位的場次會跳號。自動分析僅涵蓋絕巴哈 P1、P2。此處的片段筆記與個人偏好只留在此瀏覽器。</p>
-<p>按空白鍵播放，左右鍵微調，A、B 設定區間。匯出為研究用 JSON，隊員編號從 0 起算。畫面中的職業以紀錄為準。</p>
+<p>空白鍵播放或暫停。左右鍵跳轉 5 秒，按住 Shift 跳轉 30 秒，播放中跳轉會繼續播放。逗號、句號暫停並微調 0.1 秒，[ 和 ] 切換判定，A、B 設定區間。匯出為研究用 JSON，隊員編號從 0 起算。畫面中的職業以紀錄為準。</p>
 <button id="all">匯出本場研究資料 JSON</button></section></dialog>
 <dialog id="catalogBox"><div class="hd"><h2>團練場次</h2><small id="catalogCount"></small><span class="grow"></span><button class="close">關閉</button></div>
 <div id="numbers"></div>
@@ -165,4 +169,4 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Arena geometry reference: UCOB encounter. Job artwork: Feidi icons/jobs.
 -->
-<script type="module" src="./review-arena.js?v=1"></script></html>
+<script type="module" src="./review-arena.js?v=2"></script></html>

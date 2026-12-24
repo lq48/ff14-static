@@ -428,8 +428,21 @@ function step(now){
  else if(t>=run.duration){t=run.duration;play(false)}
  render();if(playing)raf=requestAnimationFrame(step)
 }
-function go(v){play(false);t=clamp(Math.round(v),0,run.duration);if(loop&&(t<A||t>B))loop=false;render();ytSeek()}
-function jump(n){let e=n>0?events.find(a=>a.end>t+1):events.findLast(a=>a.end<t-1);setFollow(true);go(e?e.end:n>0?run.duration:0)}
+function go(v,keepPlaying=false){
+ const target=clamp(Math.round(v),0,run.duration)
+ if(!keepPlaying||target===run.duration)play(false)
+ t=target
+ if(loop&&(t<A||t>B))loop=false
+ render();ytSeek()
+}
+function skip(seconds){
+ setFollow(true)
+ go(t+seconds*1000,true)
+}
+function jump(n){
+ const e=n>0?events.find(a=>a.end>t+1):events.findLast(a=>a.end<t-1)
+ setFollow(true);go(e?e.end:n>0?run.duration:0)
+}
 $('field').onpointermove=e=>{if(e.pointerType==='mouse'&&!playing){mouse={x:e.offsetX,y:e.offsetY};draw(units.map(a=>position(a,t)))}}
 $('field').onpointerleave=()=>{mouse=null;if(!playing)render()}
 let lastMarkerTap=null
@@ -446,6 +459,7 @@ $('play').onclick=()=>play(!playing);$('range').oninput=e=>{setFollow(true);go(+
 $('range').onpointerdown=()=>play(false)
 $('home').onclick=()=>{setFollow(true);loop=false;go(0)}
 $('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1)
+for(const button of document.querySelectorAll('.transportKeys [data-skip]'))button.onclick=()=>skip(Number(button.dataset.skip))
 $('back').onclick=()=>go(t-100);$('forward').onclick=()=>go(t+100)
 $('a').onclick=()=>{A=Math.round(t);if(B!==null&&A>=B)B=null;loop=false;render()}
 $('b').onclick=()=>{if(Math.round(t)<=(A??0))return toast('B 要晚於 A。');A??=0;B=Math.round(t);loop=false;render()}
@@ -458,9 +472,11 @@ $('pull').onchange=async e=>{
 for(let [a,b] of [['info','help'],['layers','panel']])$(a).onclick=()=>{play(false);$(b).showModal()}
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 document.addEventListener('keydown',e=>{
- if(!$('hub').hidden||e.target.tagName==='VIDEO'||e.altKey||e.metaKey||e.ctrlKey||document.querySelector('dialog[open]')||e.target.tagName==='SELECT'&&e.code!=='Space')return
- const n=e.shiftKey?1000:100
- const actions={Space:()=>play(!playing),ArrowLeft:()=>go(t-n),ArrowRight:()=>go(t+n),BracketLeft:()=>jump(-1),BracketRight:()=>jump(1),Home:()=>$('home').click(),End:()=>go(run.duration),KeyA:()=>$('a').click(),KeyB:()=>$('b').click()}
+ if(!$('hub').hidden||e.isComposing||e.target.isContentEditable||e.target.matches('video,textarea,input:not(#range)')||e.altKey||e.metaKey||e.ctrlKey||document.querySelector('dialog[open]')||e.target.tagName==='SELECT'&&e.code!=='Space')return
+ const n=e.shiftKey?30:5
+ const actions={Space:()=>play(!playing),ArrowLeft:()=>skip(-n),ArrowRight:()=>skip(n),
+  Comma:()=>$('back').click(),Period:()=>$('forward').click(),
+  BracketLeft:()=>jump(-1),BracketRight:()=>jump(1),Home:()=>$('home').click(),End:()=>go(run.duration),KeyA:()=>$('a').click(),KeyB:()=>$('b').click()}
  if(actions[e.code]){e.preventDefault();if(!e.repeat||e.code!=='Space')actions[e.code]()}
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden)play(false)})
@@ -663,6 +679,9 @@ sel('point1',()=>addPoint(0));sel('point2',()=>addPoint(1));sel('unlink',()=>{tr
 let ytPlayer=null,ytOn=false,ytReady=false,ytId='',ytGen=0,ytPoll=0,ytWatch=0,ytDebounce=0,ytLoad=null
 let ytInternal=false,ytMoving=false,ytBase=0,ytTick=0,ytHold=null,ytIntent=null,ytSample=NaN,ytGap=false,ytLoose=false,ytLastStatus=''
 const ytNow=()=>performance.now()
+// Keep an exact paused replay cursor even when the video lands on a nearby frame.
+const ytTolerance=.38
+let ytPinned=null
 const toRecording=sec=>points[0].x+(sec*1000-points[0].y)/videoRate()
 const toMovie=()=>videoAt(run.offset+t)/1000
 const ytLinked=()=>ytReady&&ytOn&&!ytLoose&&points.length>0&&$('hub').hidden&&!$('film').hidden
@@ -684,6 +703,7 @@ function ytButtons(){
  for(let b of $('speed').options)b.disabled=false
 }
 function ytStop(){
+ ytPinned=null
  ytGen++;clearTimeout(ytWatch);clearTimeout(ytDebounce);clearInterval(ytPoll)
  let p=ytPlayer;ytPlayer=null;ytReady=ytOn=ytLoose=ytGap=ytMoving=false;ytHold=ytIntent=null;ytSample=NaN
  try{p?.destroy()}catch{}
@@ -768,6 +788,7 @@ function ytPause(){
 function ytCommand(b){
  if(ytInternal||!ytLinked())return
  if(!b){ytPause();return}
+ ytPinned=null
  let target=toMovie()
  if(!ytValid(target)){ytLocalPlay(false);ytStatus('超出影片範圍');return}
  if(ytGap||Math.abs(ytPlayer.getCurrentTime()-target)>.26||ytHold)ytSeek(true)
@@ -781,16 +802,20 @@ function ytSeek(immediate=false){
  ytMoving=ytGap=false;ytSample=NaN
  if(!ytValid(sec)){ytHold=null;ytPause();ytStatus('超出影片範圍');return}
  assign('videoClock',fmt(sec*1000,2));ytStatus('定位中')
- ytHold={sec,until:ytNow()+2400}
+ ytPinned=playing?null:sec
+ const hold=ytHold={sec,pending:true,until:ytNow()+2400}
  function send(){
-  if(!ytLinked()||!ytHold||ytHold.sec!==sec)return
+  if(!ytLinked()||ytHold!==hold)return
+  hold.pending=false
   let state=ytPlayer.getPlayerState()
   if(!playing&&(state===-1||state===5)&&ytPlayer.cueVideoById){
     ytPlayer.cueVideoById({videoId:ytId,startSeconds:sec})
     ytStatus('已定位 · 按播放');ytHold=ytIntent=null;return
   }
+  if(playing)ytIntent={play:true,until:ytNow()+2600}
   ytPlayer.seekTo(sec,true)
   if(!playing)ytPause()
+  else if(state!==1)ytPlayer.playVideo()
  }
  if(immediate)send();else ytDebounce=setTimeout(send,65)
 }
@@ -809,7 +834,8 @@ function ytRead(eventState){
  }
  if(state===3){ytMoving=false;ytStatus('緩衝中');return}
  if(ytHold){
-  if(Math.abs(sec-ytHold.sec)>.38&&now<ytHold.until)return
+  // Polling before send() must not cancel a small seek or a rapid sequence.
+  if(ytHold.pending||Math.abs(sec-ytHold.sec)>ytTolerance&&now<ytHold.until)return
   ytHold=null
  }
  if(ytIntent){
@@ -822,6 +848,12 @@ function ytRead(eventState){
  if(state===0){ytLocalPlay(false);ytMoving=false;ytStatus('影片結束');return}
  if(state!==1&&state!==2)return
  let running=state===1
+ if(ytPinned!==null){
+  if(!running&&!playing&&Math.abs(sec-ytPinned)<=ytTolerance){
+   ytSample=sec;ytMoving=false;ytStatus('同步暫停');return
+  }
+  ytPinned=null
+ }
  if(!running&&sec===ytSample&&!playing)return
  assign('videoClock',fmt(sec*1000,2))
  let absolute=toRecording(sec)

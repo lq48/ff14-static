@@ -38,7 +38,7 @@ button.person{font:13px var(--mono);border-radius:0;border:0;border-left:3px sol
 .clock{font:600 21px var(--mono);letter-spacing:.4px}.total{font:14px var(--mono);color:var(--mut)}#loopInfo{color:var(--gold);font:12px var(--mono)}
 #seek{position:relative;height:50px;margin:2px 5px 3px;touch-action:none;cursor:pointer}#ruler{position:absolute;width:100%;height:100%}
 #range{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}#seek:focus-within{outline:1px solid #6a7f92;border-radius:4px}
-.controls{justify-content:space-between;gap:8px}.tools{gap:6px}.tools button{padding:5px 10px}.tools button.ico{width:36px;padding:0}.tools #play{width:48px;height:36px}#speed{font:14px var(--mono);height:34px}
+.controls{justify-content:space-between;gap:8px;flex-wrap:wrap}.tools{gap:6px}.tools button{padding:5px 10px}.tools button.ico{width:36px;padding:0}.tools #play{width:48px;height:36px}#speed{font:14px var(--mono);height:34px}
 footer{display:flex;justify-content:space-between;gap:8px;padding:10px 1px;color:#8d9cad;font-size:12px}
 dialog{width:min(500px,94vw);padding:0;color:inherit;max-height:90dvh;overflow:auto}dialog::backdrop{background:#03080dc9}dialog section{padding:18px;line-height:1.8}dialog p{margin:5px 0 14px;color:#b9c6d2}dialog label{display:block;padding:7px 0;cursor:pointer}input{accent-color:#d7b277}input[type=checkbox]{width:16px;height:16px;margin:0 10px 0 0;vertical-align:middle}
 #msg{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);border:1px solid #948365;background:#282622;color:#ffe2b4;padding:12px 20px;border-radius:8px;z-index:10;width:max-content;max-width:92vw;box-shadow:0 7px 25px #0009}
@@ -587,3 +587,32 @@ header{border-bottom:1px solid #34425080;height:62px;flex-wrap:wrap}header butto
  .fbStats>div{font-size:12px;padding:3px 6px}
  #twIntro .fbSub,#fbKPI{font-size:12px}
 }
+
+.transportKeys button{touch-action:manipulation;font-variant-numeric:tabular-nums}
+.transportKeys [data-skip]{min-width:56px;padding-inline:6px}
+.transportKeys :is(#back5,#forward5){color:var(--ice);border-color:#376069}
+@media(min-width:1001px) and (max-width:1100px){
+ .controls .tools{gap:4px}
+ .controls button:not(.ico){padding-inline:7px}
+}
+@media(min-width:661px) and (max-width:1000px){
+ .controls{justify-content:center}
+ .transportKeys{flex-basis:100%;justify-content:center}
+}
+@media(max-width:660px){
+ .transportKeys{display:grid;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;
+  grid-template-areas:"back30 back5 play play forward5 forward30" "home prev back forward next speed"}
+ .transportKeys #home{grid-area:home}
+ .transportKeys #back30{grid-area:back30}
+ .transportKeys #back5{grid-area:back5}
+ .transportKeys #prev{grid-area:prev}
+ .transportKeys #back{grid-area:back}
+ .transportKeys #play{grid-area:play}
+ .transportKeys #forward{grid-area:forward}
+ .transportKeys #next{grid-area:next}
+ .transportKeys #forward5{grid-area:forward5}
+ .transportKeys #forward30{grid-area:forward30}
+ .transportKeys #speed{grid-area:speed;font-size:12px;padding:0}
+ .controls .transportKeys :is(button,#speed){min-width:0;width:100%;height:38px;padding-inline:0}
+}
+@media(max-width:380px){.transportKeys button{font-size:12px}}
