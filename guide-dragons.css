@@ -88,3 +88,8 @@
   .dg-time{grid-template-columns:44px minmax(0,1fr)}
   .dg-time .dg-status,.dg-time .dg-pool{display:none}
 }
+/* 小圈生成常和下一圈定位同時發生，分兩行保留兩個判定。 */
+.dg-time [data-dragon="3"] .dg-rail{height:24px}
+.dg-time [data-dragon="3"] .dg-rail i{top:2px;height:8px}
+.dg-time [data-dragon="3"] .dg-rail .dg-point{top:14px;width:8px}
+.dg-readout{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

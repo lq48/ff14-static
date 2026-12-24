@@ -39,7 +39,7 @@ async def check(b):
     assert await p.locator(".bul b").all_text_contents() == ["作者文字"]*5
     assert await p.locator(".bul .gi-r").count() == 5
     await p.wait_for_function("""()=>[...document.querySelectorAll(".dg-summary img")].filter(i=>i.naturalWidth).length===4""")
-    assert await p.locator(".dg-time .dg-rail i").count() == 30
+    assert [await plot.locator(".dg-rail i").count() for plot in await p.locator(".dg-time").all()] == [15, 13, 14]
     assert await p.locator(".dg-fire b").all_text_contents() == ["8 人","1 人","7 人","8 人"]
     assert await p.locator(".dg-pair").count() == 4
     assert not await p.locator(".dg-bolt").count()
@@ -60,11 +60,19 @@ async def check(b):
     await box.locator("summary").click()
     focus = box.get_by_role("button",name="雷翼")
     await box.get_by_role("button",name="火角").click()
-    assert "一火 00:37–00:43" in await box.locator(".dg-readout").inner_text()
+    assert "一火 00:36.8–00:41.9" in await box.locator(".dg-readout").inner_text()
     await focus.click()
     assert await box.locator("button[aria-pressed=true]").count() == 1
     assert await focus.get_attribute("aria-pressed") == "true"
-    assert "00:30–00:35、00:55–01:00" in await box.locator(".dg-readout").inner_text()
+    assert "00:29.9–00:36、00:55–01:01.1" in await box.locator(".dg-readout").inner_text()
+    for idx, times in enumerate([
+        ["00:39.9–00:42.9", "小圈 00:43.9", "00:44–00:47", "小圈 00:48"],
+        ["01:08.2–01:11.2", "小圈 01:12.2", "小圈 01:16.4", "小圈 01:20.5"],
+        ["01:44.7–01:47.7", "小圈 01:48.7", "小圈 01:52.9", "小圈 01:57.1"],
+    ]):
+        light = p.locator(".dg-box").nth(idx).get_by_role("button",name="光牙",include_hidden=True)
+        label = await light.get_attribute("aria-label")
+        assert all(t in label for t in times), label
     await box.screenshot(path=f"{OUT}/dragons-detail.png")
     await focus.press("Enter")
     assert not await box.locator(".dg-readout").inner_text()
