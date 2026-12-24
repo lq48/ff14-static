@@ -49,7 +49,7 @@ function doom() {
     <table><thead><tr><th>死宣</th><th>台詞一</th><th>台詞二、三</th></tr></thead>
     <tbody>${[6,10,16].map((t,i)=>`<tr><th>${sign(4)} ${t} 秒</th>
       <td>${["3 號","4 號","—"][i]}</td><td>${["4 號","A 點","2 號"][i]}</td></tr>`).join("")}</tbody></table>
-    <small>台詞一先在 4 號吃火，再回頭踩圈。</small></div>`;
+    <small>台詞一在 4 號吃一火，等第二個大白圈出現再分開。</small></div>`;
 }
 
 const diagrams = new Map([
@@ -69,33 +69,44 @@ function summary(grid) {
   });
 }
 
-// P2 起算的約略秒數。每段依序為火、冰、雷、光、暗、奈爾，單一時間表示瞬間判定。
+// 從天崩地裂起算。12/23 多場的代表時間，顯示到 0.1 秒以保留相鄰判定的順序。
+// 光牙每組依序為地面定位、爆炸、小白圈物件出現。用三個時間，避免將爆炸當成解咒。
+const wingsAt = (...sets) => sets.flatMap(([lock,hit,pool],i) => [
+  [lock,hit,"第"+(i+1)+"圈定位至爆炸"], [pool,null,"小圈"]
+]);
 const rounds = [
-  {start:20, end:60, events:[
-    [[37,43,"一火"],[52,57,"二火"]], [[33,39],[49,55]], [[30,35],[55,60]],
-    [[42],[46]], [[41,null,"點兩人"]], [[20,null,"加護"],[36,null,"月環"]]
+  {start:20, end:62, events:[
+    [[36.8,41.9,"一火"],[52,57.1,"二火"]], [[32.9,39],[48.2,54.3]], [[29.9,36],[55,61.1]],
+    wingsAt([39.9,42.9,43.9],[44,47,48]), [[40.9,null,"點兩人"]],
+    [[22.9,null,"加護命中"],[36.1,null,"月環"],[39.2,null,"分攤或鋼鐵"],[50.3,53.5,"五連擊"]]
   ]},
-  {start:60, end:92, events:[
-    [[79,84,"三火"]], [[77,83]], [[75,80]], [[72],[76],[80]], [[69,null,"點三人"]],
-    [[65,null,"分攤"],[67,null,"月環或鋼鐵"]]
+  {start:61, end:92, events:[
+    [[78.2,83.3,"三火"]], [[74.5,80.6]], [[74.2,80.3]],
+    wingsAt([68.2,71.2,72.2],[72.4,75.4,76.4],[76.5,79.5,80.5]), [[70.1,null,"點三人"]],
+    [[64.4,null,"分攤"],[67.5,null,"月環或鋼鐵"],[86.6,89.8,"五連擊"]]
   ]},
-  {start:92, end:122, events:[
-    [[99,104,"四火"]], [[96,102],[109,122]], [[102,107]], [[108],[112],[116]], [[105,null,"點三人"]],
-    [[98,null,"凶鳥衝"],[101,null,"月環或鋼鐵"]]
+  {start:92, end:126, events:[
+    [[99.3,104.4,"四火"]], [[95.8,101.9],[110.1,117.9]], [[101.3,107.4]],
+    wingsAt([104.7,107.7,108.7],[108.9,111.9,112.9],[113.1,116.1,117.1]), [[106.3,null,"點三人"]],
+    [[97.8,null,"凶鳥衝"],[101,null,"月環或鋼鐵"],[122,126,"凶鳥尖喙讀條"]]
   ]}
 ];
-const clock = sec => [Math.floor(sec/60),sec%60].map(n=>String(n).padStart(2,"0")).join(":");
+const clock = sec => {
+  const whole = Math.floor(sec);
+  const mmss = [Math.floor(whole/60),whole%60].map(n=>String(n).padStart(2,"0")).join(":");
+  return Number.isInteger(sec) ? mmss : mmss+"."+Math.round((sec-whole)*10);
+};
 
 function chart(phase) {
   const {start,end,events} = rounds[phase];
   const box = document.createElement("details");
   box.className = "dg-box";
   box.innerHTML = `<summary>查看台詞${"一二三"[phase]}的出招秒數</summary>
-    <small>從 P2 起算，時間為約值。色條表示持續區間，圓點表示單次判定。點龍名看秒數。</small>
+    <small>從 P2 擊退起算，點龍名看約略秒數。光牙上排從大圈定位到爆炸，下排圓點是小圈出現。</small>
     <div class="dg-time"><div class="dg-axis">${[0,1,2,3,4].map(n=>`<span>${clock(Math.round(start+(end-start)*n/4))}</span>`).join("")}</div></div>`;
   const plot = box.querySelector(".dg-time");
   const names = [...dragons,"奈爾"];
-  const labels = ["火線至命中","冰球連續命中","點名至爆炸","小白圈可踩","死宣出現","技能判定"];
+  const labels = ["火線至命中","冰球連續命中","點名至爆炸","救世之翼","死宣出現","技能判定"];
   const readout = document.createElement("div");
   readout.className = "dg-readout";
   readout.setAttribute("aria-live","polite");
