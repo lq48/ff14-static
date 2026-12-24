@@ -1,4 +1,4 @@
-// Both practice rooms share a single physical key on this browser.
+// Keep the original single-key storage values valid in both rooms.
 const handleSprintKey=(()=>{
  const storageKey='feidi.practice.sprint.v1'
  const labels={Shift:'Shift',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',
@@ -7,7 +7,14 @@ const handleSprintKey=(()=>{
  const reserved=/^Key[WASDFRQ]$|^Space$/
  for(const k of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')if(!reserved.test('Key'+k))labels['Key'+k]=k
  for(let n=0;n<=9;n++){labels['Digit'+n]=String(n);labels['Numpad'+n]='Num'+n}
+ labels.Mouse4='滑鼠 4';labels.Mouse5='滑鼠 5'
+ for(const [code,label] of Object.entries(labels)){
+  if(code==='Shift')continue
+  for(const prefix of ['Shift+','Ctrl+','Ctrl+Shift+'])labels[prefix+code]=prefix+label
+ }
  const valid=code=>Object.hasOwn(labels,code)
+ const chord=(e,code)=>(e.ctrlKey?'Ctrl+':'')+(e.shiftKey?'Shift+':'')+code
+ let shiftAlone=false
  let binding='Shift'
  try{const saved=localStorage.getItem(storageKey);if(valid(saved))binding=saved}catch{}
  const action=$('sprint'),legend=$('legend'),row=document.createElement('div')
@@ -31,8 +38,8 @@ const handleSprintKey=(()=>{
  #sprintKeys output{display:block;border:1px dashed #61baa9;border-radius:8px;color:#94f9da;text-align:center;margin:16px 0;padding:12px;font-size:15px}
  #sprintKeys div{display:flex;justify-content:space-between;gap:8px}
  </style><h2 id="keyHeading">設定疾跑快捷鍵</h2>
- <p>按下想用的單鍵，兩個練習場會共用設定。</p>
- <p>可用英文字母、數字、符號或 Shift。</p>
+ <p>直接按鍵盤或滑鼠側鍵，也可以先按住 Shift、Ctrl 或兩者再按。兩個練習場共用設定。</p>
+ <p>單獨按下並放開 Shift，可設成 Shift。</p>
  <output aria-live="polite"></output>
  <div><button type="button">恢復 Shift</button><button type="button">取消（Esc）</button></div>`
  document.body.append(dialog)
@@ -51,6 +58,7 @@ const handleSprintKey=(()=>{
  edit.onclick=()=>{
   if(run)$('go').click()
   keys.clear()
+  shiftAlone=false
   status.textContent='目前為 '+labels[binding]+'，請按新鍵'
   dialog.showModal()
  }
@@ -60,21 +68,58 @@ const handleSprintKey=(()=>{
  window.addEventListener('storage',e=>{
   if(e.key===storageKey){binding=valid(e.newValue)?e.newValue:'Shift';render()}
  })
+ window.addEventListener('blur',()=>{shiftAlone=false})
+ window.addEventListener('keyup',e=>{
+  if(!dialog.open||!['Shift','Control'].includes(e.key))return
+  if(e.key==='Shift'&&shiftAlone&&!e.ctrlKey)save('Shift')
+  else if(!e.shiftKey&&!e.ctrlKey)status.textContent='請按新鍵或組合鍵'
+  shiftAlone=false
+ })
+ // Mouse events still fire when a camera button is held. Let pointerdown
+ // produce mousedown, but keep the HUD from capturing side buttons.
+ const side=e=>e.button===3||e.button===4
+ window.addEventListener('pointerdown',e=>{
+  if(side(e))e.stopPropagation()
+  else shiftAlone=false
+ },true)
+ for(const type of ['mousedown','mouseup','auxclick']){
+  window.addEventListener(type,e=>{
+   if(!side(e))return
+   const button='Mouse'+(e.button+1)
+   if(!dialog.open&&!/Mouse[45]$/.test(binding))return
+   e.preventDefault()
+   e.stopPropagation()
+   if(type!=='mousedown')return
+   shiftAlone=false
+   if(e.altKey||e.metaKey){
+    if(dialog.open)status.textContent='修飾鍵請用 Shift 或 Ctrl'
+    return
+   }
+   const code=chord(e,button)
+   if(dialog.open)save(code)
+   else if(code===binding)sprint()
+  },true)
+ }
  render()
  return e=>{
-  const code=e.key==='Shift'?'Shift':e.code
+  const code=e.key==='Shift'&&!e.ctrlKey?'Shift':chord(e,e.code)
   if(dialog.open){
+   if(!e.repeat)shiftAlone=false
    if(e.key==='Tab'||e.key==='Enter')return true
    e.preventDefault()
    if(e.repeat)return true
    if(e.key==='Escape')dialog.close()
-   else if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)status.textContent='請直接按單鍵，不需組合鍵'
-   else if(reserved.test(code))status.textContent='這個鍵已有操作，請換一個鍵'
+   else if(e.altKey||e.metaKey||e.isComposing)status.textContent='修飾鍵請用 Shift 或 Ctrl'
+   else if(e.key==='Shift'||e.key==='Control'){
+    shiftAlone=e.key==='Shift'&&!e.ctrlKey
+    status.textContent=chord(e,'…')+'　請按鍵盤或滑鼠側鍵'
+   }
+   else if(reserved.test(e.code))status.textContent='這個鍵已有操作，請換一個鍵'
    else if(valid(code))save(code)
-   else status.textContent='請換用字母、數字、符號或 Shift'
+   else status.textContent='請換用字母、數字、符號或滑鼠側鍵'
    return true
   }
-  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||code!==binding)return false
+  if(e.altKey||e.metaKey||e.isComposing||code!==binding)return false
   e.preventDefault()
   if(!e.repeat)sprint()
   return true
