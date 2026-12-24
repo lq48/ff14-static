@@ -63,6 +63,8 @@ select.f{width:auto;max-width:100%}
 .toc h5{margin:12px 6px 4px;font-size:12px;color:var(--muted);font-weight:700}
 .toc a{display:block;padding:6px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.4}
 .toc a:hover{background:var(--surface2)}
+#app .g-toc-row a.g-toc-drill{flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:700;color:var(--accent)}
+#app .g-toc-row a.g-toc-drill:is(:hover,:focus-visible){color:var(--accent-ink);background:var(--accent)}
 .toc a.on{background:var(--surface2);font-weight:700}
 .toc a.top{font-weight:800;margin:2px 0}
 .toc a.top::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin:0 8px 2px 0;vertical-align:middle}
@@ -227,7 +229,7 @@ a.btn{text-decoration:none;color:inherit}
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
 import { enhanceDragons } from "./guide-dragons.js?v=3";
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=13";
+import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=14";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=15";
 import { safeUrl } from "./common.js?v=5";
@@ -477,6 +479,12 @@ async function inspectDrill(raw, stored = true) {
   return {data, errors: validateDrill(data)};
 }
 
+function practiceLink(b, compact = false) {
+  if (editing || b.src !== "ucob-p3-quickmarch" || drillError(b)) return "";
+  const label = "3D 練習 · 進軍（Minto 三補） ↗";
+  const link = `<a class="${compact ? "g-toc-drill" : "btn"}" href="sim.html?drill=ucob-p3-quickmarch" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
+  return compact ? link : `<p>${link}</p>`;
+}
 function drillView(b) {
   const entry = drills.get(b.src);
   const error = drillError(b) || (!entry && "找不到這個演練，請聯絡攻略作者。");
@@ -489,7 +497,7 @@ function drillView(b) {
       </div>
       ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
     </div>
-    ${!error && !editing && b.src === "ucob-p3-quickmarch" ? '<p><a class="btn" href="sim.html?drill=ucob-p3-quickmarch" target="_blank" rel="noopener">3D 練習 · 進軍（Minto 三補） ↗</a></p>' : ""}
+    ${practiceLink(b)}
     ${error ? "" : `<div class="na-inline" tabindex="0" data-b="${esc(b.id)}"></div>`}
   </section>`;
 }
@@ -681,6 +689,7 @@ const deskRoles=()=>st?.comp==="233"?[...SLOTS.slice(0,4),"H3","D1","D2","D3"]:S
 const desk = createDesk({
   esc, uid, rich, parseVideo, toast, render, touch, cleanBlocks, xpEntries, rowXp,
   drillName: b => drills.get(b.src)?.name || "動態演練",
+  practiceLink: b => practiceLink(b, true),
   ctx: () => ({ key: [me?.uid, tid, did, gid].join("/"), g: curGuide(), draft, editing,
     canWrite: canView() && canEdit(curGuide()) && !saving, user: me?.uid, lastB,
     roles: deskRoles(),

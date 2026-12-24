@@ -10,8 +10,23 @@ async def main():
         try:
             drill = "ucob-p3-quickmarch"
             for src in [SRC, drill]:
-                page, requests, errors = await article(browser, [dict(id="d0", t="drill", src=src)])
+                page, requests, errors = await article(browser, [
+                    dict(id="phase", t="h", phase=True, text="Phase"),
+                    dict(id="d0", t="drill", src=src)])
                 await page.locator(".na-inline .na-title").first.wait_for()
+                for toc, width in [(".toc", 1440), (".tocm", 390)]:
+                    await page.set_viewport_size({"width": width, "height": 900})
+                    if width == 390:
+                        await page.click(".tocm summary")
+                    row = page.locator(toc + ' .g-toc-row:has(a[href="#b-phase"])')
+                    assert await row.locator("button.g-toc-drill").is_visible()
+                    shortcut = row.locator('a[href^="sim.html?drill="]')
+                    assert await shortcut.count() == int(src == drill)
+                    if src == drill:
+                        assert await shortcut.is_visible()
+                        assert await shortcut.get_attribute("href") == "sim.html?drill=" + drill
+                        assert await shortcut.get_attribute("target") == "_blank"
+                        assert await row.evaluate("r => r.scrollWidth <= r.clientWidth + 1")
                 link = page.locator('.g-drill a[href^="sim.html?drill="]')
                 assert await link.count() == int(src == drill)
                 if src == drill:
