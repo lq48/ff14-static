@@ -1,5 +1,14 @@
 // Only these local entries may load scripts. Never use a query parameter as a resource path.
 const practiceCatalog = new Map([
+  ['ucob-p2-nael', {
+    title: '奈爾・台詞一至三', duty: '絕巴哈姆特', phase: 'P2', strategy: 'Minto 三補',
+    summary: '讀台詞、看小隊倒數，從雙雷一路練到尖喙換坦。可分段練習二火、死宣與雷點名。',
+    art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/nael/fight.js',
+    roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
+    start: 30.8, end: 131.3, radius: 21, template: 'naelTemplate',
+    setup: ['sim/ucob/nael/timeline.js','sim/ucob/nael/icons.js'],
+    controls: ['sim/ucob/nael/view.js','sim/ucob/nael/controls.js']
+  }],
   ['ucob-p3-quickmarch', {
     title: '進軍的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 01', strategy: 'Minto 三補',
     summary: '觀察三王起飛，練習八方俯衝、旋風迴轉、雙坦接線與白環分攤。',
@@ -41,7 +50,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    script.src = path+'?v=1'
+    script.src = path+'?v=2'
     script.onload = resolve
     script.onerror = reject
     document.head.append(script)
@@ -54,6 +63,11 @@ function selectRole(index){
 }
 async function enterPractice(){
   ui('status').textContent = '正在載入場地與角色…'
+  const skin=document.querySelector('link[rel="stylesheet"]')
+  if(practice.template){
+    ui('player').replaceWith(ui(practice.template).content.cloneNode(true))
+    skin.disabled=true
+  }
   ui('drillTitle').textContent = practice.duty+' '+practice.phase+'　'+practice.title
   document.title = practice.title+' ｜ 飛地 3D 練習場'
   ui('strategy').textContent = practice.strategy
@@ -75,13 +89,16 @@ async function enterPractice(){
     if(!window.THREE) throw Error('3D')
     ui('lobby').hidden = true
     ui('player').hidden = false
+    await Promise.all((practice.setup||[]).map(loadScript))
     await loadScript('sim/engine.js')
     if(!document.querySelector('#view canvas:not(#hud)'))throw Error('WebGL')
     await loadScript(practice.scene)
     await loadScript(practice.script)
-    await loadScript('sim/controls.js')
+    for(const path of practice.controls||['sim/controls.js']) await loadScript(path)
     startPractice()
   } catch {
+    ui('naelSkin')?.remove()
+    skin.disabled=false
     showMenu('無法載入練習。請確認網路及瀏覽器的 WebGL 支援，或回到攻略觀看原有動態演練。')
   }
 }

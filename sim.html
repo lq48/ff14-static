@@ -16,4 +16,74 @@
 <div id="actions"><div class="bar"><small>從此處開始</small><small id="timer"></small></div><input id="track" type="range" min="33" max="59.5" step=".05" value="33"><div id="steps"></div></div>
 <div class="bar"><button id="go">開始練習</button><button id="demo">示範</button><button id="reset">重抽</button></div></aside></article>
 <footer><span>一般跑速 6 米／秒　 ·　 F 對準巴哈方位　 ·　 切換職位或拖動時間軸會重置判定</span><span>接線與擊退動畫為模擬　 /　 <a href="https://www.youtube.com/watch?v=8GEvLbpiBI0" rel="noopener" target="_blank">Minto 攻略</a></span></footer></main>
-<script src="sim/catalog.js?v=1"></script></body></html>
+<template id="naelTemplate"><style id="naelSkin">[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:#080e19;color:#eaf3ff;font:15px/1.55 "Microsoft JhengHei",sans-serif;--gold:#ffda91;--line:#283649}main{max-width:1500px;margin:auto;padding:0 3vw}header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}header{padding:18px 0}h1{font:700 25px Georgia,"Microsoft JhengHei";margin:0;letter-spacing:2px}small,.tag{font:600 12px monospace;color:#9fb5ce;letter-spacing:1px}.tag{color:var(--gold)}button,select{background:#152235;color:#d6e5f6;border:1px solid #31435b;border-radius:7px;padding:9px 12px;font:600 14px inherit;font-family:inherit;cursor:pointer}button:hover,select:hover{border-color:#ffd790}button.on,#go{background:var(--gold);border-color:var(--gold);color:#201b16;font-weight:bold}article{display:grid;grid-template-columns:1fr 316px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#101a29}#view{position:relative;height:clamp(520px,74vh,930px);background:radial-gradient(ellipse at 50% 55%,#244069,#101d34 56%,#080e1a 85%);touch-action:none;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}#info,#angle,#legend{position:absolute;top:16px;left:18px;pointer-events:none}#angle{right:16px;left:auto;pointer-events:auto}#legend{bottom:12px;top:auto;font-size:12px;color:#b4c7dd}aside{padding:22px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:14px}#roles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#roles button{font:bold 16px monospace;padding:11px 0}hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}h2{font-size:22px;margin:0}p{margin:0;color:#bed0e6;min-height:68px}#log{font-size:14px;color:#ffac9b;overflow:auto;max-height:115px}#go{flex:1}#clock{font:bold 21px monospace}#track{width:100%;accent-color:var(--gold);margin:0}footer{padding:13px 0;color:#97abc6;font-size:13px}#actions{margin-top:auto}#legend b{color:var(--gold)}input{accent-color:var(--gold)}#cue{color:#92f6de}#steps{display:flex;gap:5px;flex-wrap:wrap}#steps button{font-size:12px;padding:5px 8px}a{color:#adc8e7}@media(max-width:850px){article{grid-template-columns:1fr}#view{height:min(100vw,60vh);min-height:350px}aside{padding:14px;gap:9px}p{min-height:0}#legend{font-size:10px}header{padding:10px 0}h1{font-size:20px}}
+#hud{cursor:grab;touch-action:none}#hud:active{cursor:grabbing}#view{user-select:none}#legend{background:#071121cc;border-radius:6px;padding:5px 9px;max-width:94%}#angle{display:flex;gap:5px}
+#cast{position:absolute;top:6%;left:50%;transform:translateX(-50%);width:32%;max-width:300px;pointer-events:none;text-align:center;font-size:14px;text-shadow:0 1px 3px #000;background:#07101fc9;border-radius:6px;padding:6px}#fill{height:5px;background:linear-gradient(90deg,#e99145,#fff2b1);margin-top:5px;border-radius:3px}#death{pointer-events:none;position:absolute;inset:0;box-shadow:inset 0 0 105px #8a142c9c;display:flex;justify-content:center;align-items:75%;padding-top:18%;text-align:center}#death[hidden]{display:none}#death strong{height:fit-content;color:#ffbba6;letter-spacing:3px;background:#2b1016e6;padding:10px 26px;border-block:1px solid #c66856}#log{font-weight:bold}#info{pointer-events:none}
+#warnings{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;white-space:nowrap;color:#ffda91;font:bold 16px/1.6 "Microsoft JhengHei",sans-serif;background:#08111ee6;border-radius:8px;padding:5px 14px;border:1px solid #ffc77670;font-variant-numeric:tabular-nums}#warnings small{display:block;color:#dcefff}#warnings:empty{display:none}
+@media(min-width:1050px){.overhead #cast{top:82px;left:12px;transform:none;width:134px;font-size:12px}.overhead #warnings{bottom:auto;top:70px;right:12px;left:auto;transform:none;font-size:13px;padding:5px 8px}}
+#mapToggle[aria-pressed="true"]{color:#ffda91;border-color:#957a4a}@media(max-width:1050px){#cast{top:72px;width:145px}#angle button{padding:7px 8px}}
+#sprint{display:flex;align-items:center;justify-content:space-between;font-size:14px;background:linear-gradient(to right,#1d635f var(--remaining,0%),#10262e var(--remaining,0%));color:#94f9da;border-color:#337369;font-variant-numeric:tabular-nums}
+#sprint kbd{border:1px solid #74cbb58c;border-radius:4px;padding:1px 4px;font:12px monospace}
+#sprintState{font-size:12px}#sprint:disabled{cursor:default}#sprint:enabled:hover{border-color:#94f9da}aside{gap:11px}#view{height:clamp(560px,78vh,930px)}
+@media(max-width:850px){#view{height:min(100vw,60vh);min-height:350px}aside{gap:8px}}
+#sprint.cooling{color:#b3c3d4;border-color:#394d64;background:#172438}
+body{background:radial-gradient(ellipse at top left,#1e2b3b,#090f19 64%);min-height:100vh}
+main{max-width:1680px;padding:0 2.2vw}header{padding:13px 0}h1{font-size:21px}aside{padding:16px;gap:9px}#view{height:100%;min-height:clamp(570px,79vh,990px)}
+#roles button{padding:7px 0}#roles{gap:5px}#roles button.on{box-shadow:0 0 14px #ffda9125}
+#training,.pair{display:flex;gap:6px}select{padding:7px 6px}#training select{width:100%}.pair select{flex:1;min-width:0}
+#party{position:absolute;left:12px;top:76px;pointer-events:none;filter:drop-shadow(0 2px 4px #01081288);width:198px;transform-origin:top left}
+#party small{font:700 11px Georgia;letter-spacing:1.5px;color:#e7ce9b}
+.row{display:flex;gap:3px;align-items:center;margin:2px 0;height:32px}
+.member{background:linear-gradient(90deg,#061323ef,#0a1a31bf);padding:2px 5px;width:87px;border-radius:4px;border:1px solid #8da4bc50}
+.member i{display:block;height:4px;background:#3b536a;margin-bottom:2px}.member i span{display:block;height:100%;background:linear-gradient(#dfffe9,#73d5a4)}
+.member b{font:700 14px monospace}.member em{font:11px monospace;float:right;color:white;line-height:20px}
+.mine .member{border-color:#ffda91;background:#483422dc}
+.fx{display:inline-grid;place-items:center;color:white;text-shadow:0 1px 2px #000;font:bold 14px/1 system-ui;border:1px solid #ffffff80;border-radius:5px 5px 9px 9px;width:27px;height:31px;background:linear-gradient(150deg,var(--tone),#111321 100%)}.fx strong{font:bold 14px/1 monospace}.hot strong{color:#ffe38d}
+#speech{position:absolute;left:50%;transform:translateX(-50%);top:13%;pointer-events:none;text-align:center;color:#241d28;background:linear-gradient(165deg,#fffdf1,#e4d9c7);box-shadow:0 3px 18px #0009;padding:9px 18px;border-radius:14px;font-size:15px;font-weight:bold;max-width:54%}
+#speech:after{content:"";position:absolute;top:100%;left:50%;border:8px solid transparent;border-top-color:#e4d9c7}
+#speech:empty{display:none}#warnings{bottom:9%}
+#hint{font-size:14px;min-height:65px}#title{font-size:19px}#log:empty{display:none}
+#swap{width:100%}#swap:disabled{opacity:.65;cursor:default}#swap.on{opacity:1}
+#death{align-items:center;padding:0;z-index:2}#death strong{max-width:75%;letter-spacing:1px}#angle button{padding:6px}
+#legend{font-size:11px}#steps button{flex:auto}#timer{color:#ffda91}#sprint{min-height:35px}footer{gap:6px;padding:10px 0}
+@media(max-width:1100px){#party{transform:scale(.8)}#speech{top:15%;font-size:13px;max-width:44%}#legend{max-width:65%}#angle{gap:3px}#angle button{font-size:11px}}
+@media(max-width:850px){#view{height:64vh;min-height:415px}#party{transform:scale(.68)}#legend{display:none}#own{bottom:16%}#warnings{bottom:4%;font-size:12px}header small{display:none}#speech{left:57%;font-size:12px;padding:6px 9px}}
+aside>.bar:last-child{display:grid;grid-template-columns:1.3fr 1fr 1.25fr .95fr;gap:5px}
+aside>.bar:last-child button{white-space:nowrap;padding:10px 2px;font-size:13px}
+#log{display:none}#log.fatal{display:block}
+#angle button{background:#101c2ad9}
+@media(min-width:851px) and (max-height:780px){header{padding:7px 0}aside{padding:12px;gap:7px}#view{min-height:calc(100vh - 97px)}#hint{min-height:60px}#roles button{padding:6px 0}}
+.row{height:36px;gap:2px}
+.fx{position:relative;flex:none;height:30px;width:23px}
+.fx.icon{background:var(--icon) center top/100% auto no-repeat;border:none;border-radius:0;filter:drop-shadow(0 1px 2px #020718);align-self:center}
+.fx strong{position:absolute;bottom:-3px;text-shadow:0 1px 2px #000,1px 0 #000,-1px 0 #000,0 -1px #000;font:900 14px/1 Arial,sans-serif;min-width:16px;text-align:center}
+.fx.hot strong{color:#ffdc79}
+.floating{position:absolute;top:0;left:0;bottom:auto!important;display:flex;align-items:center;gap:1px;pointer-events:none;will-change:transform}
+.floating[hidden]{display:none}
+.floating .fx{width:19px;height:25px;font-size:11px}.floating strong{font-size:13px}
+#own{z-index:1;gap:2px}#own .fx{width:29px;height:39px}#own strong{font-size:18px}
+#party{z-index:1;pointer-events:auto;cursor:grab;touch-action:none}
+#mapHandle{position:absolute;z-index:2;transform:translate(-50%,-50%);border-radius:50%;cursor:grab;touch-action:none;pointer-events:auto}
+#mapHandle:hover,#mapHandle:focus-visible{outline:1px solid #ffda91}
+#mapHandle:active{cursor:grabbing}
+#party small{display:inline-block;padding:3px 7px;background:#06102194;border-radius:5px}
+#party.moving{cursor:grabbing;outline:1px dashed #ffd78e;border-radius:5px;background:#06102177}
+#party:hover small{color:#ffde93}#credit{font:11px/1.5 system-ui;color:#98abc3}
+</style>
+<main id="player" hidden><header><div><a href="sim.html">← 所有機制</a><h1 id="drillTitle"><span class="tag">UCOB　/　P2</span>　奈爾　·　台詞一至三</h1></div><div class="bar"><small id="strategy"></small><button id="share">複製職位連結</button></div></header>
+<article><div id="view"><canvas id="hud"></canvas><div id="party" tabindex="0" title="拖曳到左側或右側，放開固定位置" aria-label="小隊列表，拖曳移動或使用左右鍵靠邊"><small>⠿　FULL PARTY　 /　 8</small><div id="partyRows"></div></div><div id="own"></div><div id="speech"></div><div id="cast"><span id="spell"></span><div id="fill"></div></div><div id="death" hidden><strong>死亡　·　R 重新練習</strong></div><div id="warnings"></div><div id="info"><span class="tag" id="who"></span><br><strong id="clock"></strong></div><div id="angle"><button id="mapToggle" aria-pressed="true">小地圖</button><button id="center">回正 F</button><button id="mode">切換俯視</button></div><div id="legend"><b>◆ 自己</b>　拖曳轉視角　滾輪縮放　WASD 移動　Shift 疾跑　空白鍵 暫停　R 重來　Q 換坦</div></div>
+<aside><div class="bar"><strong>選擇職位</strong><small id="composition">2 T　3 H　3 D</small></div><div id="roles"></div>
+<div id="training"><select id="preset" aria-label="練習清單"></select></div>
+<div class="pair"><select id="branch" aria-label="台詞三分支"><option value="random">台詞三 · 隨機</option><option value="6497">月環 · 往 4</option><option value="6496">鋼鐵 · 往 3</option></select><label><input type="checkbox" id="help" autocomplete="off"> 提示模式</label></div>
+<div class="bar" id="soundRow"><label><input type="checkbox" checked id="sfx"> 判定音效</label><input id="vol" type="range" aria-label="判定音量" min="0" max="100" value="55" style="width:42%"><small id="level">55%</small></div>
+<button id="sprint" title="按 Shift 啟動，持續 10 秒，冷卻 60 秒"><span>疾跑 <kbd>Shift</kbd></span><span id="sprintState">7.8 米／秒 · 10 秒</span></button>
+<button id="swap">Q　換坦</button>
+<hr><div class="bar"><span id="cue"></span><select id="speed" aria-label="播放速度"><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option selected value="1">1.0 ×</option></select></div>
+<h2 id="title"></h2><p id="hint"></p><div id="log"></div>
+<div id="actions"><div class="bar"><small>練習起點</small><small id="timer"></small></div><input id="track" type="range" min="30.8" max="131.3" step=".1" value="30.8"><div id="steps"></div></div>
+<div class="bar"><button id="go">開始練習</button><button id="demo">示範</button><button id="retry">同局重來</button><button id="reset">重抽</button></div></aside></article>
+<footer><span>WASD 移動　·　滑鼠拖曳轉視角　·　滾輪縮放　·　F 朝北　·　空白鍵暫停　·　R 從起點重來</span><span>血量與部分倒數為示意　 /　 <a href="https://www.youtube.com/watch?v=ovihrkgwGiA&t=436s" target="_blank" rel="noopener">影片 ↗</a></span></footer>
+<div id="credit" style="padding:0 2.2vw 10px">狀態圖示　FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.</div>
+</main></template>
+<script src="sim/catalog.js?v=2"></script></body></html>

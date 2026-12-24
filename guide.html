@@ -480,9 +480,20 @@ async function inspectDrill(raw, stored = true) {
 }
 
 function practiceLink(b, compact = false) {
-  if (editing || b.src !== "ucob-p3-quickmarch" || drillError(b)) return "";
-  const label = "3D 練習 · 進軍（Minto 三補） ↗";
-  const link = `<a class="${compact ? "g-toc-drill" : "btn"}" href="sim.html?drill=ucob-p3-quickmarch" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
+  if (editing || drillError(b)) return "";
+  let url = "sim.html?drill=ucob-p3-quickmarch", label = "3D 練習 · 進軍（Minto 三補） ↗";
+  if (b.src === "ucob-p2-nael1") {
+    // The later dives and transition use the same 2D player.
+    const blocks = curGuide()?.blocks || [];
+    const index = blocks.findIndex(item => item.id === b.id);
+    if (index < 0) return "";
+    const heading = blocks.slice(0,index).reverse().find(item => item.t === "h" && !item.sub);
+    const quote = ["台詞一","台詞二","台詞三"].indexOf(heading?.text?.trim()) + 1;
+    if (!quote) return "";
+    url = "sim.html?drill=ucob-p2-nael" + (quote > 1 ? "&amp;quote=" + quote : "");
+    label = "3D 練習 · 奈爾台詞一至三（從台詞" + "一二三"[quote-1] + "開始） ↗";
+  } else if (b.src !== "ucob-p3-quickmarch") return "";
+  const link = `<a class="${compact ? "g-toc-drill" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
 }
 function drillView(b) {

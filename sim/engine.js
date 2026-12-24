@@ -136,13 +136,13 @@ function stepSprint(dt){
  sprintLeft=Math.max(0,sprintLeft-dt)
  if(sprintLeft<1e-8)sprintLeft=0
 }
-function fail(msg,origin){
+function fail(msg,origin,metres=50){
  if(death)return
  sprintLeft=0;death=msg;errors.push(msg);run=ready=false;keys.clear()
  flight=[0,0]
  if(origin){
   let p=pos[me],v=p.map((n,j)=>n-origin[j]);if(dist(v)<.01)v=dist(p)?p:[0,1]
-  flight=v.map(n=>n/dist(v)*50*unit)
+  flight=v.map(n=>n/dist(v)*metres*unit)
  }
  $('log').textContent=msg
 }
@@ -161,8 +161,10 @@ function screen(p,height=0){
 function label(p,s,c,dy=0,size=14,height=0){let [x,y]=screen(p,height);ctx.font='bold '+size+'px "Microsoft JhengHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#07101e';ctx.strokeText(s,x,y+dy);ctx.fillStyle=c;ctx.fillText(s,x,y+dy)}
 let mapOn=true
 function drawMap(){
- const c=ctx,r=Math.min(73,Math.max(39,W*.087),H*.13),k=r/300
- c.save();c.translate(W-r-25,H-r-(W<550?64:55))
+ const fallback=Math.min(73,Math.max(39,W*.087),H*.13)
+ const {x,y,r}=practice.mapLayout?.()||{x:W-fallback-25,y:H-fallback-(W<550?64:55),r:fallback}
+ const c=ctx,k=r/300
+ c.save();c.translate(x,y)
  ring(c,0,0,r+16,'#8fa7c2',1,'#071222ed')
  ring(c,0,0,r,'#ae9165',1.5,'#1b2f47')
  ring(c,0,0,r*.5,'#44617c',1)
@@ -189,6 +191,7 @@ function drawMap(){
   c.font='bold '+(r<55?9:11)+'px Arial';c.fillStyle=color;c.fillText(name,0,.7);c.restore()
  }
  if(dist(body())<310){
+  practice.drawMarkers?.(c,k)
   c.translate(px*k,-py*k);c.rotate(overhead?0:yaw)
   c.fillStyle=gold;c.strokeStyle='#1b1722';c.lineWidth=1.2;c.beginPath();c.moveTo(0,-9);c.lineTo(5.5,6);c.lineTo(0,3);c.lineTo(-5.5,6);c.closePath();c.fill();c.stroke()
  }
@@ -202,3 +205,4 @@ function updateSprint(){
  $('sprintState').textContent=auto?'示範中':sprintLeft?'疾跑 '+(Math.ceil(sprintLeft*10)/10).toFixed(1)+' 秒 · 冷卻 '+Math.ceil(cd)+' 秒':sprintCD?'冷卻 '+cd.toFixed(1)+' 秒':!canSprint?'未啟用':'7.8 米／秒 · 10 秒'
  $('sprint').classList.toggle('cooling',sprintCD>0&&!sprintLeft)
 }
+
