@@ -50,7 +50,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    script.src = path+'?v=2'
+    script.src = path+'?v=3'
     script.onload = resolve
     script.onerror = reject
     document.head.append(script)
@@ -90,7 +90,7 @@ async function enterPractice(){
     ui('lobby').hidden = true
     ui('player').hidden = false
     await Promise.all((practice.setup||[]).map(loadScript))
-    await loadScript('sim/engine.js')
+    await loadScript('sim/engine.js'); await loadScript('sim/sprint-key.js')
     if(!document.querySelector('#view canvas:not(#hud)'))throw Error('WebGL')
     await loadScript(practice.scene)
     await loadScript(practice.script)

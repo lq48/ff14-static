@@ -7,7 +7,7 @@ $('mapToggle').onclick=()=>{mapOn=!mapOn;$('mapToggle').setAttribute('aria-press
 $('reset').onclick=randomize;$('track').oninput=e=>reset(+e.target.value,false)
 $('go').onclick=()=>{if(death){reset(practice.start);return}if(t>=practice.end)randomize();ready=false;run=!run;if(run)unlockSound();else stopEffects();update()}
 $('demo').onclick=()=>{let start=!auto;reset(practice.start);auto=run=start;ready=!start;if(run)unlockSound();update()}
-onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey)return;let key=e.key.toLowerCase();if(key==='shift'&&!e.repeat)sprint();if(!death&&['a','s','d','w'].includes(key)){keys.add(key)}if(key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();if(!death&&!e.repeat)$('go').click()}if(key==='r')reset(practice.start);if(key==='f')recenter()}
+onkeydown=e=>{if(handleSprintKey(e)||e.altKey||e.ctrlKey||e.metaKey)return;let key=e.key.toLowerCase();if(!death&&['a','s','d','w'].includes(key)){keys.add(key)}if(key===' '&&e.target.tagName!=='SELECT'){e.preventDefault();if(!death&&!e.repeat)$('go').click()}if(key==='r')reset(practice.start);if(key==='f')recenter()}
 onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{keys.clear();run=false;stopEffects()}
 
 hud.oncontextmenu=e=>e.preventDefault()
