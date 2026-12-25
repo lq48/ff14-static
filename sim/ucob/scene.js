@@ -1,11 +1,13 @@
-const arenaTexture=practice.art
+const arenaTexture=practice.terrain || practice.art
 // Map the supplied circular floor to the full 21 m radius.
 mesh(new THREE.CylinderGeometry(300,296,14,192),0x292628,0,-7.3,0)
 const floorMap=new THREE.TextureLoader().load(arenaTexture,()=>{revision++})
 floorMap.colorSpace=THREE.SRGBColorSpace
 floorMap.anisotropy=Math.min(8,gl.capabilities.getMaxAnisotropy())
-floorMap.repeat.set(596/643,596/647)
-floorMap.offset.set(31/643,18/647)
+if(!practice.terrain){
+  floorMap.repeat.set(596/643,596/647)
+  floorMap.offset.set(31/643,18/647)
+}
 const floor=new THREE.Mesh(new THREE.CircleGeometry(300,256),new THREE.MeshStandardMaterial({
  map:floorMap,color:0xc3cbd6,bumpMap:floorMap,bumpScale:.9,roughness:.78,metalness:.08,
  emissiveMap:floorMap,emissive:0x484244
@@ -16,12 +18,21 @@ function rim(r1,r2,color,opacity,h){
  color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}))
  hoop.rotation.x=-pi/2;hoop.position.y=h;scene.add(hoop)
 }
-rim(298.5,300.7,0xffce96,.97,.12)
-rim(300.7,302.5,0xff6436,.8,.09)
-for(let j=1;j<=14;j++){
- const opacity=.22*Math.exp(-j/4)
- rim(298.5-j,299.5-j,0xff7231,opacity,.08)
- rim(302.5+(j-1)*2,302.5+j*2,0xff5726,opacity,.05)
+if(practice.terrain){
+ // Pale boundary at 21 m with a violet halo outside the playable circle.
+ rim(298.7,301.3,0xecf6ff,1,.12)
+ for(let j=0;j<30;j++){
+  rim(301.3+j,302.3+j,0x7884ff,.82*Math.exp(-j/10),.07)
+  if(j<12)rim(297.7-j,298.7-j,0x938aff,.29*Math.exp(-j/4),.08)
+ }
+}else{
+ rim(298.5,300.7,0xffce96,.97,.12)
+ rim(300.7,302.5,0xff6436,.8,.09)
+ for(let j=1;j<=14;j++){
+  const opacity=.22*Math.exp(-j/4)
+  rim(298.5-j,299.5-j,0xff7231,opacity,.08)
+  rim(302.5+(j-1)*2,302.5+j*2,0xff5726,opacity,.05)
+ }
 }
 // World-space waymarks stay fixed when the encounter rotates.
 const markerLabels=[]

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1536" viewBox="-300 -300 600 600">
+  <!-- P2 站位演練的岩地，光圈與五龍由 3D 場景繪製。 -->
+    <defs>
+      <radialGradient id="na-basalt">
+        <stop stop-color="#241f21"/><stop offset=".7" stop-color="#30282b"/>
+        <stop offset=".96" stop-color="#352739"/><stop offset="1" stop-color="#544568"/>
+      </radialGradient>
+
+      <filter id="na-stone" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".062 .084" numOctaves="4" seed="18"/>
+        <feColorMatrix values=".46 .35 .26 0 0  .43 .34 .25 0 0  .45 .34 .31 0 0  0 0 0 0 1"/>
+        <feComposite in2="SourceGraphic" operator="in"/>
+      </filter>
+    </defs>
+    <circle r="301" fill="url(#na-basalt)"/>
+    <circle r="301" fill="white" filter="url(#na-stone)" opacity=".31" style="mix-blend-mode:overlay"/>
+</svg>

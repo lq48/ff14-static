@@ -3,7 +3,7 @@ const practiceCatalog = new Map([
   ['ucob-p2-nael', {
     title: '奈爾・台詞一至三', duty: '絕巴哈姆特', phase: 'P2', strategy: 'Minto 三補',
     summary: '讀台詞、看小隊倒數，從雙雷一路練到尖喙換坦。可分段練習二火、死宣與雷點名。',
-    art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/nael/fight.js',
+    art: 'sim/ucob/nael/arena.svg', terrain: 'sim/ucob/nael/basalt.svg', scene: 'sim/ucob/scene.js', script: 'sim/ucob/nael/fight.js',
     roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
     start: 30.8, end: 131.3, radius: 21, template: 'naelTemplate',
     setup: ['sim/ucob/nael/timeline.js','sim/ucob/nael/icons.js'],
@@ -58,7 +58,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    script.src = path+'?v=6'
+    script.src = path+(path===practice.scene?'?v=8':'?v=6')
     script.onload = resolve
     script.onerror = reject
     document.head.append(script)
