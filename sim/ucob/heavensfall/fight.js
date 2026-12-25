@@ -12,8 +12,8 @@ const fanDir=i=>turn*(-15+i*22.5)
 const inLane=(p,i)=>Math.abs(rot(p,-angles[i]*degree)[0])<=(i?6:4)*unit
 const inPillar=p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))<=unit*5
 const order=['逆時針第 2','逆時針第 3','順時針第 1','逆時針第 1','順時針第 2','順時針第 3','順時針第 4','逆時針第 4']
-let checkpoint,nael,under,turn,angles,towers,windIds,poolIds,whirls,pools,fields,bursts,push,ball
-for(const k of ['nael','tower','turn','origin','wind'])$(k).onchange=()=>{randomize();$(k).blur()}
+let novaTargets,checkpoint,nael,under,turn,angles,towers,windIds,poolIds,whirls,pools,fields,bursts,push,ball
+for(const k of ['nael','tower','turn','origin','wind','nova'])$(k).onchange=()=>{randomize();$(k).blur()}
 function randomize(){
  ang=($('origin').value===''?one(ids):+$('origin').value)*pi/4
  nael=$('nael').value||one(['左邊','中間','右邊'])
@@ -24,25 +24,97 @@ function randomize(){
  const others=ids.filter(i=>i!==me)
  windIds=$('wind').value==='me'?[me,...pick(others,3)]:$('wind').value==='off'?pick(others,4):pick(ids,4)
  poolIds=pick(ids,4);ball=one(ids)
- const offset=one([0,90,180,270])
- fields=[[224,145],[-210,-164],[-219,153]].map((p,i)=>({p:rot(p,offset*degree),at:[25.7,27.3,28.9][i],active:[27.1,28.7,30.3][i]}))
- route=ids.map(buildRoute);reset(0);recenter()
+ const forced=$('nova').value
+ novaTargets=forced?pick(others,3):pick(ids,3)
+ if(forced&&forced!=='off')novaTargets[Number(forced)-1]=me
+ reset(0);recenter()
 }
 function buildRoute(i){
  const edge=spread[i],bait=atRadius(edge,220),tower=towers[i],a=angle(tower)
  const prep=polar(a,9*unit)
  const r=[[0,O],[8.5,O],[12.12,edge],[13,edge],[13.74,bait],[15.5,bait],
- [18.45,polar(a,114)],[19.5,prep],[20.1,prep],[20.65,polar(a,20*unit)],[21.33,tower],[22.55,tower],[24.1,polar(a,175)]]
- // Work relative to the nearest first sector, with positive angles following the rotation.
- const h=gap(a*turn,-15),point=(x,d)=>polar(a+(x-h)*turn,d)
- if(h>57){
-  r.push([27.16,point(Math.max(h,81),126)],[29.6,point(122,119)],[31.8,point(177,114)])
- }else if(h>0){
-  r.push([27.16,point(Math.max(19,Math.min(36,h)),124)],[28.97,point(-18,117)],[31.8,point(-2,114)])
- }else{
-  r.push([27.16,point(Math.min(-19,h),125)],[29.45,point((Math.min(-19,h)-2)/2,124)],[31.8,point(-2,114)])
+ [18.45,polar(a,114)],[19.5,prep],[20.1,prep],[20.65,polar(a,20*unit)],[21.33,tower],[22.55,tower],[25.7,grid[node(tower)]]]
+ return r
+}
+// A shared, time-indexed route map. Rebuild only when a new impact is observed.
+// Points are 0.4 s apart. Each edge respects the unsprinted 6 m/s speed cap.
+const novaTimes=[25.7,27.3,28.9]
+const frameTime=k=>(257+4*k)/10
+const grid=Array.from({length:11*72},(_,i)=>polar(i%72*5,26*Math.floor(i/72)))
+const node=p=>Math.round(dist(p)/26)*72+(Math.round(angle(p)/5)+72)%72
+const edges=grid.map((p,i)=>{
+ const row=Math.floor(i/72),list=[]
+ for(let j=Math.max(0,row-1);j<=Math.min(10,row+1);j++){
+  for(let d=-3;d<=3;d++){
+   const n=j*72+(i%72+d+72)%72,q=grid[n],length=dist(p,q)
+   if(length>6*unit*.4)continue
+   list.push({n,length,mid:mix(p,q,.5)})
+  }
  }
- return [...r,[32.14,r.at(-1)[1]],[33.85,O],[40.4,O]]
+ return list
+})
+const fanSteps=new Map(fanTimes.map((at,j)=>{
+ const k=Math.ceil((Math.round(at*10)-257)/4)-1
+ return [k,{j,fraction:Math.round((at-frameTime(k))*10)/4}]
+}))
+const fanEdges=new Map()
+function legalEdges(k){
+ const fan=fanSteps.get(k)
+ if(!fan)return edges
+ const key=turn*k
+ if(!fanEdges.has(key)){
+  const a=fanDir(fan.j)
+  fanEdges.set(key,edges.map((list,i)=>list.filter(e=>
+   Math.abs(gap(angle(mix(grid[i],grid[e.n],fan.fraction)),a))>11.65)))
+ }
+ return fanEdges.get(key)
+}
+function planAfterNova(index){
+ const start=index*4,choices=[]
+ // At 34.9 all eight should be in the centre. Keep bait positions near
+ // the rim until the third drop, except where dodging requires movement.
+ let cost=new Float64Array(grid.length).fill(Infinity)
+ cost.fill(0,0,72)
+ const newest=fields.at(-1)
+ const blocked=grid.map(p=>fields.some(f=>f!==newest&&dist(p,f.p)<74))
+ const fresh=grid.map(p=>dist(p,newest.p)<74)
+ for(let k=22;k>=start;k--){
+  const step=legalEdges(k),nextCost=new Float64Array(grid.length).fill(Infinity)
+  const moves=choices[k]=new Int16Array(grid.length).fill(-1)
+  const desired=k<=8?264:k<=16?Math.max(120,264-(k-8)*20):Math.max(0,120-(k-16)*24)
+  const minRow=k<=16?4:0
+  for(let i=minRow*72;i<grid.length;i++){
+   if(blocked[i]||k>start+3&&fresh[i])continue
+   const radius=Math.floor(i/72)*26
+   if(radius>(23-k)*26)continue
+   for(const e of step[i]){
+    if(!Number.isFinite(cost[e.n]))continue
+    // First active instant is halfway through this step. All later segments
+    // have 74-unit endpoint clearance, enough for a chord of length <=34.3.
+    if(k===start+3&&inside(e.mid,newest.p,5.18))continue
+    const value=cost[e.n]+e.length*.042
+    if(value<nextCost[i]){nextCost[i]=value;moves[i]=e.n}
+   }
+   nextCost[i]+=Math.abs(radius-desired)*.08
+  }
+  cost=nextCost
+ }
+ for(const i of ids){
+  const r=route[i].filter(([at])=>at<=newest.at)
+  let n=node(r.at(-1)[1])
+  for(let k=start;k<23;k++){
+   const dest=choices[k][n]
+   if(dest<0)break
+   n=dest;r.push([frameTime(k+1),grid[n]])
+  }
+  // Keep the last viable route if an off-pattern player drop blocks every escape.
+  if(r.at(-1)[0]===34.9)route[i]=[...r,[40.4,O]]
+ }
+}
+function dropNova(index,positions){
+ const target=novaTargets[index],at=novaTimes[index]
+ fields.push({target,at,active:[27.1,28.7,30.3][index],p:positions[target].slice()})
+ planAfterNova(index)
 }
 function path(i,s){
  const r=route[i],j=r.findIndex(f=>f[0]>s)
@@ -53,7 +125,8 @@ function path(i,s){
 function reset(s,newAttempt=true){
  stopEffects();keys.clear();death=null;fall=0;flight=[0,0];errors=[];ready=true;auto=run=false
  if(newAttempt)sprintCD=sprintLeft=0
- t=checkpoint=s;bursts=[]
+ t=checkpoint=s;bursts=[];fields=[];route=ids.map(buildRoute)
+ novaTimes.forEach((at,j)=>{if(s>=at)dropNova(j,ids.map(i=>path(i,at)))})
  whirls=s>=13?windIds.map(i=>path(i,13)):[];pools=s>=15.5?poolIds.map(i=>path(i,15.5)):[]
  push=s>=20.1&&s<20.65?path(me,20.1):null
  actors.forEach(g=>{g.rotation.z=0;g.userData.prev=null})
@@ -88,6 +161,8 @@ function resolve(at){
   sound(2,.96,.6);towers.forEach(q=>flash(q,3,'#76ffda'))
   if(!inside(p,towers[me],3))return fail('沒有踩到自己的塔。從奈爾'+order[me]+'座，需在塔心 3 米內。')
  }
+ const star=novaTimes.indexOf(at)
+ if(star>=0){dropNova(star,pos);sound(4,.74,.42)}
  const j=fanTimes.indexOf(at)
  if(j>=0){
   sound(4,1.25,.33)

@@ -6,6 +6,7 @@ steps.forEach(([s,n])=>btn('steps',n,()=>{
  else yaw=0
 }))
 function setMode(value){overhead=value;$('mode').textContent=value?'第三人稱':'切換俯視'}
+$('bait').onclick=()=>{reset(24.1,false);recenter()}
 $('mode').onclick=()=>setMode(!overhead)
 $('center').onclick=recenter
 $('mapToggle').onclick=()=>{mapOn=!mapOn;$('mapToggle').setAttribute('aria-pressed',String(mapOn));revision++}

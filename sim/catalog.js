@@ -76,7 +76,8 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    script.src = path+(path===practice.scene?'?v=8':'?v=6')
+    const version = path.startsWith('sim/ucob/heavensfall/') ? 11 : path===practice.scene ? 8 : 6
+    script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject
     document.head.append(script)
