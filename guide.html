@@ -494,6 +494,9 @@ function practiceLink(b, compact = false) {
     if (!quote) return "";
     url = "sim.html?drill=ucob-p2-nael" + (quote > 1 ? "&amp;quote=" + quote : "");
     label = "3D 練習 · 奈爾台詞一至三（從台詞" + "一二三"[quote-1] + "開始） ↗";
+  } else if (b.src === "ucob-p3-blackfire") {
+    url = "sim.html?drill=ucob-p3-blackfire";
+    label = "3D 練習 · 黑炎（Minto 三補） ↗";
   } else if (b.src === "ucob-p3-fellruin") {
     url = "sim.html?drill=ucob-p3-fellruin";
     label = "3D 練習 · 災厄（Minto 三補） ↗";
@@ -866,6 +869,10 @@ function blockView(b) {
   if (b.t === "p") return prose(b.text, rich, esc);
   if (b.t === "ul") {
     const items = b.items.map(x => '<li>' + rich(x) + '</li>');
+    if (!editing && b.items.some(x => x.includes("sim.html?drill=ucob-p3-quickmarch")) &&
+        !b.items.some(x => x.includes("sim.html?drill=ucob-p3-blackfire"))) {
+      items.push('<li><a href="sim.html?drill=ucob-p3-blackfire" target="_blank" rel="noopener">黑炎的三重奏 3D 練習場（Minto 三補）</a></li>');
+    }
     if (!editing && b.items.some(x => x.includes("sim.html?drill=ucob-p3-quickmarch")) &&
         !b.items.some(x => x.includes("sim.html?drill=ucob-p3-fellruin"))) {
       items.push('<li><a href="sim.html?drill=ucob-p3-fellruin" target="_blank" rel="noopener">災厄的三重奏 3D 練習場（Minto 三補）</a></li>');

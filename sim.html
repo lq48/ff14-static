@@ -86,6 +86,32 @@ aside>.bar:last-child button{white-space:nowrap;padding:10px 2px;font-size:13px}
 <footer><span>WASD 移動　·　滑鼠拖曳轉視角　·　滾輪縮放　·　F 朝北　·　空白鍵暫停　·　R 從起點重來</span><span>血量與部分倒數為示意　 /　 <a href="https://www.youtube.com/watch?v=ovihrkgwGiA&t=436s" target="_blank" rel="noopener">影片 ↗</a></span></footer>
 <div id="credit" style="padding:0 2.2vw 10px">狀態圖示　FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.</div>
 </main></template>
+<template id="blackfireTemplate"><style>
+#player{max-width:1660px;padding:0 2vw}#player header{padding:12px 0}#player article{grid-template-columns:minmax(0,1fr) 320px}
+#view{min-height:625px;height:100%}#player aside{padding:15px;gap:10px}#player h1{font-size:21px}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}#choices select{min-width:0;width:100%;padding:7px;font-size:13px}
+#mapHandle{position:absolute;z-index:2;transform:translate(-50%,-50%);border-radius:50%;cursor:grab;touch-action:none;pointer-events:auto}
+#mapHandle:hover{outline:1px solid #ffda91}
+#speech{position:absolute;top:16%;left:50%;transform:translateX(-50%);border-radius:22px;padding:9px 22px;background:#fff6e5;color:#1c2134;box-shadow:0 5px 25px #06090c88;font-weight:bold;pointer-events:none;white-space:pre;text-align:center}
+#speech:empty{display:none}#speech:after{content:"";position:absolute;top:100%;left:47%;border:8px solid transparent;border-top-color:#fff6e5}
+#steps{display:grid;grid-template-columns:repeat(3,1fr)}#hint{min-height:50px}
+#player footer{font-size:12px}#player header small{color:#e4c07c;letter-spacing:2px}
+@media(max-width:850px){#player article{grid-template-columns:1fr}#view{height:60vh;min-height:400px}#legend{display:none}#player header small{display:none}}
+</style><main id="player" hidden><header><div><a href="sim.html">← 所有機制</a><h1 id="drillTitle"></h1></div><div class="bar"><small id="strategy"></small><button id="share">複製職位連結</button></div></header><article><div id="view"><canvas id="hud"></canvas><div id="speech"></div><div id="cast"><span id="spell"></span><div id="fill"></div></div><div id="death" hidden><strong>死亡　·　R 重新練習</strong></div><div id="warnings"></div><div id="info"><span class="tag" id="who"></span><br><strong id="clock"></strong></div><div id="angle"><button id="mapToggle" aria-pressed="true">小地圖</button><button id="center">回正 F</button><button id="mode">切換俯視</button></div><div id="legend"><b>◆ 自己</b>　拖曳轉視角　滾輪縮放　WASD 移動　Shift 疾跑　空白鍵 暫停　R 重來</div></div>
+<aside><div class="bar"><strong>選擇職位</strong><small id="composition">2 T　3 H　3 D</small></div><div id="roles"></div>
+<div id="choices">
+<select id="tank" aria-label="白環坦"><option value="">白環坦 · 隨機</option></select>
+<select id="heal" aria-label="白環補"><option value="">白環補 · 隨機</option></select>
+<select id="dd" aria-label="踩塔 DD"><option value="">踩塔 DD · 隨機</option></select>
+<select id="origin" aria-label="奈爾方位"><option value="">奈爾 · 隨機</option><option value="0">奈爾 · 北</option><option value="1">奈爾 · 東北</option><option value="2">奈爾 · 東</option><option value="3">奈爾 · 東南</option><option value="4">奈爾 · 南</option><option value="5">奈爾 · 西南</option><option value="6">奈爾 · 西</option><option value="7">奈爾 · 西北</option></select></div>
+<div class="bar"><select id="nova" aria-label="第一顆超新星"><option value="">首顆黑圈 · 隨機</option><option value="0">首顆 · 左上塔外</option><option value="1">首顆 · 左下塔外</option><option value="2">首顆 · 右上塔外</option><option value="3">首顆 · 右下塔外</option></select><label><input type="checkbox" id="help" autocomplete="off"> 提示模式</label></div>
+<div class="bar" id="soundRow"><label><input type="checkbox" checked id="sfx"> 判定音效</label><input id="vol" type="range" aria-label="判定音量" min="0" max="100" value="55" style="width:42%"><small id="level">55%</small></div>
+<button id="sprint" title="按 Shift 啟動，持續 10 秒，冷卻 60 秒"><span>疾跑 <kbd>Shift</kbd></span><span id="sprintState">7.8 米／秒 · 10 秒</span></button>
+<hr><div class="bar"><span id="cue"></span><select id="speed" aria-label="播放速度"><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option selected value="1">1.0 ×</option></select></div>
+<h2 id="title"></h2><p id="hint"></p><div id="log"></div>
+<div id="actions"><div class="bar"><small>從此處開始</small><small id="timer"></small></div><input id="track" type="range" min="0" max="29.6" step=".05" value="0"><div id="steps"></div></div>
+<div class="bar"><button id="go">開始練習</button><button id="demo">示範</button><button id="retry">重試</button><button id="reset">重抽</button></div></aside></article>
+<footer><span>WASD 移動　·　拖曳轉視角　·　滾輪縮放　·　F 面向場中　·　空白鍵暫停　·　R 重試</span><span>超新星採練習組合，團減僅檢查集合位置</span></footer></main></template>
 <template id="fellruinTemplate"><style>
 #player{max-width:1660px;padding:0 2vw}#player header{padding:12px 0}#player article{grid-template-columns:minmax(0,1fr) 320px}
 #view{min-height:625px;height:100%}#player aside{padding:15px;gap:10px}#player h1{font-size:21px}
@@ -111,4 +137,4 @@ aside>.bar:last-child button{white-space:nowrap;padding:10px 2px;font-size:13px}
 <div id="actions"><div class="bar"><small>從此處開始</small><small id="timer"></small></div><input id="track" type="range" min="0" max="29.4" step=".05" value="0"><div id="steps"></div></div>
 <div class="bar"><button id="go">開始練習</button><button id="demo">示範</button><button id="retry">重試</button><button id="reset">重抽</button></div></aside></article>
 <footer><span>WASD 移動　·　拖曳轉視角　·　滾輪縮放　·　F 面向場中　·　空白鍵暫停　·　R 重試</span><span>接線採簡化判定，團減僅檢查集合位置</span></footer></main></template>
-<script src="sim/catalog.js?v=8"></script></body></html>
+<script src="sim/catalog.js?v=9"></script></body></html>

@@ -16,6 +16,14 @@ const practiceCatalog = new Map([
     roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
     start: 33, end: 59.5, radius: 21
   }],
+  ['ucob-p3-blackfire', {
+    title: '黑炎的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 02', strategy: 'Minto 三補',
+    summary: '面向奈爾排五連火，練習白環分攤、四塔分工與超新星。可指定白環坦、白環補和踩塔 DD。',
+    art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/blackfire/fight.js',
+    roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
+    start: 0, end: 29.6, radius: 21, template: 'blackfireTemplate',
+    controls: ['sim/ucob/blackfire/view.js','sim/ucob/blackfire/controls.js']
+  }],
   ['ucob-p3-fellruin', {
     title: '災厄的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 03', strategy: 'Minto 三補',
     summary: '讀奈爾的繁中台詞判斷走位，練習雙坦接線、拘束器分配與隕石流分散。',
