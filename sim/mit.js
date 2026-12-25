@@ -48,6 +48,7 @@ const mitigation=(()=>{
   let panel,button,note,skip,role,marks,sorted=[],enabled=false,stamp='',version=0,remote
   function assign(list){
     sorted=list.filter(x=>x.at>=practice.start&&x.at<=practice.end).sort((a,b)=>a.at-b.at)
+    if(typeof skillIcons!=='undefined')skillIcons.preload(sorted)
     stamp=''
     skip.hidden=!sorted.length
     note.textContent=role+' · '+(sorted.length?sorted.length+' 招':'此段無對應安排')
@@ -66,13 +67,8 @@ const mitigation=(()=>{
   }
   function icon(x){
     const frame=node('span','mi-art')
-    frame.innerHTML=art(x.name)
-    if(/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(x.img||'')){
-      const img=new Image()
-      img.alt=x.name
-      img.onload=()=>frame.replaceChildren(img)
-      img.src=x.img
-    }
+    if(typeof skillIcons!=='undefined')skillIcons.render(frame,x,art)
+    else frame.innerHTML=art(x.name)
     return frame
   }
   function show(){
@@ -163,3 +159,4 @@ const mitigation=(()=>{
   return {mount,connect,fromPlan}
   function art(name){return typeof mitigationArt==="function"?mitigationArt(name):""}
 })()
+
