@@ -1,6 +1,18 @@
 const unit=300/practice.radius,$=id=>document.getElementById(id),names=practice.roles,pi=Math.PI,tau=2*pi,rad=300
 const colors=['#81b6ff','#81b6ff','#66edbd','#66edbd','#66edbd','#ff9288','#ff9288','#ff9288'],gold='#ffda91'
-const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(52,1,.6,4000),gl=new THREE.WebGLRenderer({alpha:true,antialias:true})
+const cameraLimit=20*unit,defaultPitch=.67,thirdPersonFov=44.7
+function setMode(value){
+ overhead=value
+ cam.fov=overhead?52:thirdPersonFov
+ cam.updateProjectionMatrix()
+ $('mode').textContent=value?'第三人稱':'切換俯視'
+}
+function resetCamera(){
+ pitch=defaultPitch
+ wanted=cameraLimit
+ setMode(false)
+}
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(thirdPersonFov,1,.6,4000),gl=new THREE.WebGLRenderer({alpha:true,antialias:true})
 const view=$('view'),hud=$('hud'),ctx=hud.getContext('2d')
 view.prepend(gl.domElement)
 function mesh(g,c,x,y,z,parent=scene,flat=false){
@@ -62,7 +74,7 @@ let actors=names.map((n,i)=>{
  g.userData={limbs,step:0};return g
 })
 let W,H,ang=0,t=practice.start,me=Math.max(0,names.indexOf(query.get('role'))),run=false,auto=false,pos,tw,po,spread,links,owners,old={},errors=[],keys=new Set()
-let yaw=0,pitch=.48,zoom=235,wanted=235,overhead=false,drag=null,ready=true
+let yaw=0,pitch=defaultPitch,zoom=cameraLimit,wanted=cameraLimit,overhead=false,drag=null,ready=true
 function resize(){W=view.clientWidth;H=view.clientHeight;let d=Math.min(devicePixelRatio,2);gl.setPixelRatio(d);gl.setSize(W,H,false);hud.width=W*d;hud.height=H*d;ctx.setTransform(d,0,0,d,0,0);cam.aspect=W/H;cam.updateProjectionMatrix()}
 function body(){
  const f=Math.min(1,fall/1.15)

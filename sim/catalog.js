@@ -39,6 +39,14 @@ const practiceCatalog = new Map([
     roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
     start: 0, end: 40.4, radius: 21, template: 'heavensfallTemplate',
     controls: ['sim/ucob/heavensfall/view.js','sim/ucob/heavensfall/controls.js']
+  }],
+  ['ucob-p3-tenstrike', {
+    title: '連擊的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 05', strategy: 'Minto 三補',
+    summary: '面向 A 排 V 字，判斷紫標、換人接球與隕石流分散，再練兩輪大地搖動。',
+    art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/tenstrike/fight.js',
+    roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
+    start: 0, end: 39.2, radius: 21, template: 'tenstrikeTemplate',
+    controls: ['sim/ucob/tenstrike/view.js','sim/ucob/tenstrike/controls.js']
   }]
 ])
 const query = new URLSearchParams(location.search)
@@ -78,7 +86,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = path.startsWith('sim/ucob/heavensfall/') ? 11 : path===practice.scene ? 8 : 6
+    const version = 14
     script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject

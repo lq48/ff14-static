@@ -67,7 +67,7 @@ function reset(s,newAttempt=true){
  actors.forEach(g=>{g.rotation.z=0;g.userData.prev=null})
  pos=ids.map(i=>path(i,s));$('log').textContent='';revision++;update()
 }
-function recenter(){yaw=t>=6.1?ang:0;pitch=.62;wanted=295;setMode(false)}
+function recenter(){yaw=t>=6.1?ang:0;resetCamera()}
 function contact(p,a,b){
  const v=[b[0]-a[0],b[1]-a[1]]
  const k=((p[0]-a[0])*v[0]+(p[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1)

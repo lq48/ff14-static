@@ -6,7 +6,6 @@ steps.forEach(([s,n])=>btn('steps',n,()=>{
  else if(s>=15.3)yaw=ang+pi
  else yaw=0
 }))
-function setMode(value){overhead=value;$('mode').textContent=value?'第三人稱':'切換俯視'}
 $('mode').onclick=()=>setMode(!overhead)
 $('center').onclick=recenter
 $('mapToggle').onclick=()=>{mapOn=!mapOn;$('mapToggle').setAttribute('aria-pressed',String(mapOn));revision++}
@@ -25,13 +24,13 @@ hud.onpointermove=e=>{
  // Positive yaw looks right. Pitch measures the downward angle from the horizon.
  const dx=e.clientX-drag[0],dy=e.clientY-drag[1]
  yaw+=dx*.006
- pitch=THREE.MathUtils.clamp(pitch+dy*.005,-Math.asin(15/zoom),1.52)
+ pitch=THREE.MathUtils.clamp(pitch+dy*.005,-Math.asin(15/zoom),65*pi/180)
  drag=[e.clientX,e.clientY,e.pointerId]
 }
 hud.onlostpointercapture=()=>drag=null
 hud.addEventListener('wheel',e=>{
  if(e.ctrlKey||overhead)return;e.preventDefault()
- wanted=THREE.MathUtils.clamp(wanted*Math.exp(e.deltaY*(e.deltaMode?.04:.0016)),70,700)
+ wanted=THREE.MathUtils.clamp(wanted*Math.exp(e.deltaY*(e.deltaMode?.04:.0016)),70,cameraLimit)
 },{passive:false})
 let last=performance.now(),stamp=''
 function loop(now){

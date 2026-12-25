@@ -57,7 +57,7 @@ function reset(s,newAttempt=true){
 function recenter(){
  const p=rot(pos[me])
  yaw=dist(p)>unit?Math.atan2(-p[0],-p[1]):0
- pitch=.65;wanted=335;setMode(false)
+ resetCamera()
 }
 function flash(p,r,col){bursts.push({p,r,col,at:t})}
 function resolveBlackfire(at){

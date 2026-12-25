@@ -254,4 +254,4 @@ function update(){
 }
 ;['北','東北','東','東南','南','西南','西','西北'].forEach((n,i)=>$('north').add(new Option('巴哈 · '+n,i)))
 $('north').onchange=randomize
-function recenter(){yaw=t<40.3?(me===0?pi:0):ang;pitch=.48;wanted=235;setMode(false)}
+function recenter(){yaw=t<40.3?(me===0?pi:0):ang;resetCamera()}

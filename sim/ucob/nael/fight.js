@@ -160,7 +160,7 @@ function reset(s,newAttempt=true){
  while(t<checkpoint-1e-7&&!death)advance(Math.min(.05,checkpoint-t),true)
  quiet=false;impact=[];$('log').textContent=death||'';revision++;update()
 }
-function recenter(){yaw=0;pitch=.6;wanted=280;setMode(false)}
+function recenter(){yaw=0;resetCamera()}
 function swap(){
  if(!run||death||auto||me>1||t<122.1||t>=126.1)return
  swapped=true;revision++
