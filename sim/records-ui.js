@@ -60,13 +60,12 @@ export function report(catalog,rows,names) {
   wrap.append(table)
   return wrap
 }
-export function dashboard(box,teams,catalog,fetchRows) {
+export function dashboard(box,catalog,fetchRows) {
   const open=el('button','練習紀錄'), modal=el('dialog')
   modal.className='pr-dialog'
-  const team=select('查看團隊',teams)
   const range=select('統計期間',[['week','本週'],['seven','近七天'],['','全部時間']])
   const close=el('button','關閉'),refresh=el('button','更新'),header=el('div'),content=el('div')
-  header.append(el('h2','團隊練習紀錄'),team,range,refresh,close)
+  header.append(el('h2','絕巴哈姆特通關團 F · 練習紀錄'),range,refresh,close)
   modal.append(header,content,el('p','各欄上方為次數，下方為全程成功次數／全程開始次數與成功率。分段練習只計次數與時間。時間以台灣為準，資料由玩家端回報。'))
   box.append(open,modal)
   let version=0
@@ -74,7 +73,7 @@ export function dashboard(box,teams,catalog,fetchRows) {
     const seq=++version
     content.textContent='讀取中…'
     try {
-      const {rows,names}=await fetchRows(team.value,periodStart(range.value))
+      const {rows,names}=await fetchRows(periodStart(range.value))
       if(seq===version && modal.open) content.replaceChildren(report(catalog,rows,names))
     } catch {
       if(seq===version)content.textContent='讀取失敗，請確認團長權限或稍後再試。'
@@ -83,6 +82,6 @@ export function dashboard(box,teams,catalog,fetchRows) {
   modal.onclose=()=>{version++;content.replaceChildren()}
   open.onclick=()=>{modal.showModal();render()}
   close.onclick=()=>modal.close()
-  team.onchange=range.onchange=refresh.onclick=render
+  range.onchange=refresh.onclick=render
 }
 
