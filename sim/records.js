@@ -62,7 +62,7 @@ const practiceRecords = (() => {
       info.textContent='本機練習不會上傳紀錄'
       return
     }
-    import('./records-db.js?v=3').then(m=>m.start({box,info,connect,practiceCatalog,drillID,practice}))
+    import('./records-db.js?v=4').then(m=>m.start({box,info,connect,practiceCatalog,drillID,practice}))
       .catch(()=>{connect(null);info.textContent='練習紀錄未連線，可繼續練習'})
   }
   return {mount,install,init}

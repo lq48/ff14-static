@@ -23,6 +23,8 @@ export function start({box,info,connect,practiceCatalog,drillID,practice}) {
   }
   let generation=0
   onAuthStateChanged(auth,async user=>{
+    const reminders=practice && typeof mitigation!=='undefined'
+    if(reminders)mitigation.connect(null)
     const seq=++generation
     const active=()=>generation===seq && auth.currentUser?.uid===user?.uid
     box.replaceChildren(info)
@@ -43,6 +45,27 @@ export function start({box,info,connect,practiceCatalog,drillID,practice}) {
       if(!active())return
       const data=team.data()
       const eligible=data && !('archivedAt' in data) && member.data()?.status==='active'
+      if(reminders && (eligible || owner || Object.hasOwn(data?.leaders||{},uid))){
+        const read=async (...path)=>(await getDocFromServer(doc(db,...path))).data()
+        const base=['statics',id,'mit','ucob']
+        mitigation.connect(async (role,phase)=>{
+          const shared = Promise.all([read('mitDuties','ucob'),read('mitSkills','lib'),read(...base)])
+          const [[duty,lib,plan],slot]=await Promise.all([shared,read(...base,'slots',role)])
+          const stage=duty.stages.find(s=>s.name?.trim().startsWith(phase))
+          if(!stage || !active())throw Error('No current phase')
+          let job=plan?.comp?.[role]
+          const player=data?.roles?.[role]
+          if(!job && player){
+            job=(await read('statics',id,'members',player))?.job || (await read('users',player))?.job
+          }
+          const lv=Number(duty.level)||70
+          const skills=(lib.jobs?.[job]?.skills||[]).filter(sk=>
+            !(+sk.until>0 && lv>=+sk.until) &&
+            (!sk.tiers?.length || sk.tiers.some(tier=>+tier.lv<=lv)))
+          if(!active())throw Error('Account changed')
+          return {rows:stage.rows,slot:slot||{},skills}
+        })
+      }
       if(!practice && data && (eligible || owner || Object.hasOwn(data.leaders||{},uid))) {
         dashboard(box,practiceCatalog,fetchRows)
       }

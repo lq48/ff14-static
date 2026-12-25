@@ -127,6 +127,7 @@ async function enterPractice(){
     practiceRecords.install()
     for(const path of practice.controls||['sim/controls.js']) await loadScript(path)
     startPractice()
+    if(typeof mitigation!=='undefined')mitigation.mount()
   } catch {
     ui('naelSkin')?.remove()
     skin.disabled=false
