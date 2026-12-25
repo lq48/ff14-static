@@ -62,6 +62,11 @@ for (const options of cases) {
     meteors.push(team[0]);
   }
   assert.deepEqual(meteors.sort(),roles.slice().sort());
+  // 第二輪頭標略早於第一輪傷害，逐步停在判定當下時只應看到新一輪。
+  assert.deepEqual(marked(261.4),marked(265.7));
+  assert.equal(marked(266.6).length,8);
+  assert.deepEqual(marked(266.7),marked(270.7));
+  assert.deepEqual(marked(271.7),[]);
   const shaken=[];
   for(const t of [266.7,271.7]){
     const cones=hits(t);
