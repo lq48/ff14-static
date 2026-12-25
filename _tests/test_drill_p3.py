@@ -1,4 +1,4 @@
-"""以 BMR UCOB bcd3087 的相對事件間隔及三補分工，檢查四段演練。"""
+"""依絕巴哈的相對事件間隔及三補分工，檢查四段演練。"""
 import subprocess
 from pathlib import Path
 
