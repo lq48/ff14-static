@@ -500,6 +500,9 @@ function practiceLink(b, compact = false) {
   } else if (b.src === "ucob-p3-fellruin") {
     url = "sim.html?drill=ucob-p3-fellruin";
     label = "3D 練習 · 災厄（Minto 三補） ↗";
+  } else if (b.src === "ucob-p3-heavensfall") {
+    url = "sim.html?drill=ucob-p3-heavensfall";
+    label = "3D 練習 · 天地（Minto 三補） ↗";
   } else if (b.src !== "ucob-p3-quickmarch") return "";
   const link = `<a class="${compact ? "g-toc-sim" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
@@ -869,14 +872,6 @@ function blockView(b) {
   if (b.t === "p") return prose(b.text, rich, esc);
   if (b.t === "ul") {
     const items = b.items.map(x => '<li>' + rich(x) + '</li>');
-    if (!editing && b.items.some(x => x.includes("sim.html?drill=ucob-p3-quickmarch")) &&
-        !b.items.some(x => x.includes("sim.html?drill=ucob-p3-blackfire"))) {
-      items.push('<li><a href="sim.html?drill=ucob-p3-blackfire" target="_blank" rel="noopener">黑炎的三重奏 3D 練習場（Minto 三補）</a></li>');
-    }
-    if (!editing && b.items.some(x => x.includes("sim.html?drill=ucob-p3-quickmarch")) &&
-        !b.items.some(x => x.includes("sim.html?drill=ucob-p3-fellruin"))) {
-      items.push('<li><a href="sim.html?drill=ucob-p3-fellruin" target="_blank" rel="noopener">災厄的三重奏 3D 練習場（Minto 三補）</a></li>');
-    }
     return '<ul class="bul blk">' + items.join("") + '</ul>';
   }
   if (b.t === "img") {

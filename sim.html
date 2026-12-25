@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>3D 機制練習場 ｜ 光之戰士．飛地</title>
-<link rel="stylesheet" href="sim/practice.css?v=1">
+<link rel="stylesheet" href="sim/practice.css?v=2">
 <body>
 <main id="lobby">
 <header><a href="index.html#tools">← 飛地．冒險工具箱</a><small>FFXIV　/　3D PRACTICE</small></header>
-<section id="menu"><h1>3D 機制練習場</h1><p id="status" role="status">選擇機制，再選擇你要扮演的職位。建議使用鍵盤與滑鼠。</p><div id="catalog"></div></section>
+<section id="menu"><h1>3D 機制練習場</h1><p id="status" role="status">選擇機制與職位，用鍵盤和滑鼠練習。第一次可以先看示範。</p><div id="catalog"></div></section>
 <noscript>請啟用 JavaScript 以開啟練習場。</noscript></main>
 <main id="player" hidden><header><div><a href="sim.html">← 所有機制</a><h1 id="drillTitle"></h1></div><div class="bar"><small id="strategy"></small><button id="share">複製職位連結</button></div></header>
 <article><div id="view"><canvas id="hud"></canvas><div id="cast"><span id="spell"></span><div id="fill"></div></div><div id="death" hidden><strong>死亡　·　R 重新練習</strong></div><div id="warnings"></div><div id="info"><span class="tag" id="who"></span><br><strong id="clock"></strong></div><div id="angle"><button id="mapToggle" aria-pressed="true">小地圖</button><button id="center">回正 F</button><button id="mode">切換俯視</button></div><div id="legend"><b>◆ 自己</b>　拖曳轉視角　滾輪縮放　WASD 移動　Shift 疾跑　空白鍵 暫停　R 重來</div></div>
@@ -137,4 +137,30 @@ aside>.bar:last-child button{white-space:nowrap;padding:10px 2px;font-size:13px}
 <div id="actions"><div class="bar"><small>從此處開始</small><small id="timer"></small></div><input id="track" type="range" min="0" max="29.4" step=".05" value="0"><div id="steps"></div></div>
 <div class="bar"><button id="go">開始練習</button><button id="demo">示範</button><button id="retry">重試</button><button id="reset">重抽</button></div></aside></article>
 <footer><span>WASD 移動　·　拖曳轉視角　·　滾輪縮放　·　F 面向場中　·　空白鍵暫停　·　R 重試</span><span>接線採簡化判定，團減僅檢查集合位置</span></footer></main></template>
-<script src="sim/catalog.js?v=9"></script></body></html>
+<template id="heavensfallTemplate"><style>
+#player{max-width:1660px;padding:0 2vw}#player header{padding:12px 0}#player article{grid-template-columns:minmax(0,1fr) 320px}
+#view{min-height:625px;height:100%}#player aside{padding:15px;gap:10px}#player h1{font-size:21px}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}#choices select{min-width:0;width:100%;padding:7px;font-size:13px}
+#mapHandle{position:absolute;z-index:2;transform:translate(-50%,-50%);border-radius:50%;cursor:grab;touch-action:none;pointer-events:auto}
+#mapHandle:hover{outline:1px solid #ffda91}
+#speech{position:absolute;top:16%;left:50%;transform:translateX(-50%);border-radius:22px;padding:9px 22px;background:#fff6e5;color:#1c2134;box-shadow:0 5px 25px #06090c88;font-weight:bold;pointer-events:none;white-space:pre;text-align:center}
+#speech:empty{display:none}#speech:after{content:"";position:absolute;top:100%;left:47%;border:8px solid transparent;border-top-color:#fff6e5}
+#steps{display:grid;grid-template-columns:repeat(3,1fr)}#hint{min-height:50px}
+#player footer{font-size:12px}#player header small{color:#e4c07c;letter-spacing:2px}
+@media(max-width:850px){#player article{grid-template-columns:1fr}#view{height:60vh;min-height:400px}#legend{display:none}#player header small{display:none}}
+</style><main id="player" hidden><header><div><a href="sim.html">← 所有機制</a><h1 id="drillTitle"></h1></div><div class="bar"><small id="strategy"></small><button id="share">複製職位連結</button></div></header><article><div id="view"><canvas id="hud"></canvas><div id="speech"></div><div id="cast"><span id="spell"></span><div id="fill"></div></div><div id="death" hidden><strong>死亡　·　R 重新練習</strong></div><div id="warnings"></div><div id="info"><span class="tag" id="who"></span><br><strong id="clock"></strong></div><div id="angle"><button id="mapToggle" aria-pressed="true">小地圖</button><button id="center">回正 F</button><button id="mode">切換俯視</button></div><div id="legend"><b>◆ 自己</b>　拖曳轉視角　滾輪縮放　WASD 移動　Shift 疾跑　空白鍵 暫停　R 重來</div></div>
+<aside><div class="bar"><strong>選擇職位</strong><small id="composition">2 T　3 H　3 D</small></div><div id="roles"></div>
+<div id="choices">
+<select id="nael" aria-label="奈爾位置"><option value="">奈爾 · 隨機</option><option value="左邊">奈爾 · 左邊</option><option value="中間">奈爾 · 中間</option><option value="右邊">奈爾 · 右邊</option></select>
+<select id="tower" aria-label="奈爾腳下"><option value="">塔位 · 隨機</option><option value="有塔">奈爾腳下有塔</option><option value="沒塔">奈爾腳下沒塔</option></select>
+<select id="turn" aria-label="黃扇轉向"><option value="">黃扇 · 隨機</option><option value="1">順時針</option><option value="-1">逆時針</option></select>
+<select id="origin" aria-label="三王中間方位"><option value="">三王中間 · 隨機</option><option value="0">三王中間 · 北</option><option value="1">三王中間 · 東北</option><option value="2">三王中間 · 東</option><option value="3">三王中間 · 東南</option><option value="4">三王中間 · 南</option><option value="5">三王中間 · 西南</option><option value="6">三王中間 · 西</option><option value="7">三王中間 · 西北</option></select></div>
+<div class="bar"><select id="wind" aria-label="旋風"><option value="">旋風 · 隨機</option><option value="me">旋風 · 點我</option><option value="off">旋風 · 不點我</option></select><label><input type="checkbox" id="help" autocomplete="off"> 提示模式</label></div>
+<div class="bar" id="soundRow"><label><input type="checkbox" checked id="sfx"> 判定音效</label><input id="vol" type="range" aria-label="判定音量" min="0" max="100" value="55" style="width:42%"><small id="level">55%</small></div>
+<button id="sprint" title="按 Shift 啟動，持續 10 秒，冷卻 60 秒"><span>疾跑 <kbd>Shift</kbd></span><span id="sprintState">7.8 米／秒 · 10 秒</span></button>
+<hr><div class="bar"><span id="cue"></span><select id="speed" aria-label="播放速度"><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option selected value="1">1.0 ×</option></select></div>
+<h2 id="title"></h2><p id="hint"></p><div id="log"></div>
+<div id="actions"><div class="bar"><small>從此處開始</small><small id="timer"></small></div><input id="track" type="range" min="0" max="40.4" step=".05" value="0"><div id="steps"></div></div>
+<div class="bar"><button id="go">開始練習</button><button id="demo">示範</button><button id="retry">重試</button><button id="reset">重抽</button></div></aside></article>
+<footer><span>WASD 移動　·　拖曳轉視角　·　滾輪縮放　·　F 面向場中　·　空白鍵暫停　·　R 重試</span><span>塔位依團版演練，超新星採示範落點，不計團減</span></footer></main></template>
+<script src="sim/catalog.js?v=10"></script></body></html>

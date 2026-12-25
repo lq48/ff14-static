@@ -31,6 +31,14 @@ const practiceCatalog = new Map([
     roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
     start: 0, end: 29.4, radius: 21, template: 'fellruinTemplate',
     controls: ['sim/ucob/fellruin/view.js','sim/ucob/fellruin/controls.js']
+  }],
+  ['ucob-p3-heavensfall', {
+    title: '天地的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 04', strategy: 'Minto 三補',
+    summary: '躲旋風、從奈爾數塔，對準擊退方向，穿過黃扇後回中分攤。',
+    art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/heavensfall/fight.js',
+    roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
+    start: 0, end: 40.4, radius: 21, template: 'heavensfallTemplate',
+    controls: ['sim/ucob/heavensfall/view.js','sim/ucob/heavensfall/controls.js']
   }]
 ])
 const query = new URLSearchParams(location.search)
@@ -42,7 +50,7 @@ function showMenu(message) {
   ui('lobby').hidden = false
   if(message) ui('status').textContent = message
   for (const [id,item] of practiceCatalog) {
-    const card = document.createElement('div')
+    const card = document.createElement('a')
     card.className = 'entry'
     const img = new Image()
     img.src = item.art
@@ -55,11 +63,13 @@ function showMenu(message) {
     title.textContent = item.title
     const desc = document.createElement('p')
     desc.textContent = item.summary
-    const link = document.createElement('a')
-    link.href = 'sim.html?drill='+encodeURIComponent(id)
-    link.textContent = '進入練習場 →'
-    panel.append(tag,title,desc,link)
-    card.append(img,panel)
+    card.href = 'sim.html?drill='+encodeURIComponent(id)
+    const arrow = document.createElement('span')
+    arrow.className = 'enter'
+    arrow.setAttribute('aria-hidden','true')
+    arrow.textContent = '→'
+    panel.append(tag,title,desc)
+    card.append(img,panel,arrow)
     ui('catalog').append(card)
   }
 }

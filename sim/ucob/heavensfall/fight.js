@@ -1,0 +1,119 @@
+// Role order MT ST H1 H2 H3 D1 D2 D3. Coordinates from the team's P3-4 positioning drill.
+const layouts={"中間有塔":[[-240,112],[-249,-91],[0,265],[-124,234],[187,187],[256,69],[229,-132],[152,-217]],"中間沒塔":[[-242,108],[-246,-99],[112,240],[-112,240],[242,108],[246,-99],[104,-244],[-104,-244]],"左邊有塔":[[-249,-91],[-112,-240],[-187,187],[-253,77],[0,265],[132,229],[256,69],[261,-46]],"左邊沒塔":[[-247,-95],[-104,-244],[-91,249],[-249,91],[95,247],[244,104],[246,-99],[99,-246]],"右邊有塔":[[-91,249],[-240,112],[187,187],[77,253],[265,0],[229,-132],[69,-256],[-46,-261]],"右邊沒塔":[[-95,247],[-244,104],[249,91],[91,249],[247,-95],[104,-244],[-99,-246],[-246,-99]]}
+const spreads={"中間":[[-264,61],[-264,-61],[56,265],[-56,265],[264,61],[264,-61],[56,-265],[-56,-265]],"左邊":[[-264,61],[-264,-61],[-148,227],[-227,148],[264,61],[264,-61],[227,-148],[148,-227]],"右邊":[[-264,61],[-264,-61],[227,148],[148,227],[264,61],[264,-61],[-148,-227],[-227,-148]]}
+const ids=names.map((_,i)=>i),O=[0,0],degree=pi/180
+const steps=[[0,'讀條'],[7.3,'找王'],[12.5,'旋風'],[14.5,'數塔'],[18.6,'擊退'],[22.55,'黃扇']]
+const fanTimes=[27.1,29.1,29.6,30.1,30.6,31.1,31.6,32.1]
+const events=[[8.5,'俯衝鎖定'],[12.5,'雙俯衝'],[13,'旋風鎖定'],[13.8,'旋風生效'],[14.5,'八塔出現'],[15.5,'大圈鎖定'],[18.5,'百萬火光'],[20.1,'天崩地裂'],[20.65,'落地'],[22.5,'八塔判定'],[25.7,'超新星 ①'],[27.3,'超新星 ②'],[28.9,'超新星 ③'],[35,'火球分攤'],[39.8,'十億火光'],...fanTimes.map((x,i)=>[x,'黃扇 '+(i+1)])].sort((a,b)=>a[0]-b[0])
+const one=a=>pick(a,1)[0],fmt=x=>x.toFixed(1)+' s',inside=(p,q,m)=>dist(p,q)<=unit*m
+const angle=p=>Math.atan2(p[0],p[1])/degree,polar=(a,r)=>rot([0,r],a*degree)
+const atRadius=(p,r)=>polar(angle(p),r),gap=(a,b)=>((a-b+990)%180)-90
+const fanDir=i=>turn*(-15+i*22.5)
+const inLane=(p,i)=>Math.abs(rot(p,-angles[i]*degree)[0])<=(i?6:4)*unit
+const inPillar=p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))<=unit*5
+const order=['逆時針第 2','逆時針第 3','順時針第 1','逆時針第 1','順時針第 2','順時針第 3','順時針第 4','逆時針第 4']
+let checkpoint,nael,under,turn,angles,towers,windIds,poolIds,whirls,pools,fields,bursts,push,ball
+for(const k of ['nael','tower','turn','origin','wind'])$(k).onchange=()=>{randomize();$(k).blur()}
+function randomize(){
+ ang=($('origin').value===''?one(ids):+$('origin').value)*pi/4
+ nael=$('nael').value||one(['左邊','中間','右邊'])
+ under=$('tower').value||one(['有塔','沒塔'])
+ turn=+$('turn').value||one([-1,1])
+ angles=nael==='中間'?[45,-45,0]:nael==='左邊'?[45,0,-45]:[0,-45,45]
+ spread=spreads[nael];towers=layouts[nael+under]
+ const others=ids.filter(i=>i!==me)
+ windIds=$('wind').value==='me'?[me,...pick(others,3)]:$('wind').value==='off'?pick(others,4):pick(ids,4)
+ poolIds=pick(ids,4);ball=one(ids)
+ const offset=one([0,90,180,270])
+ fields=[[224,145],[-210,-164],[-219,153]].map((p,i)=>({p:rot(p,offset*degree),at:[25.7,27.3,28.9][i],active:[27.1,28.7,30.3][i]}))
+ route=ids.map(buildRoute);reset(0);recenter()
+}
+function buildRoute(i){
+ const edge=spread[i],bait=atRadius(edge,220),tower=towers[i],a=angle(tower)
+ const prep=polar(a,9*unit)
+ const r=[[0,O],[8.5,O],[12.12,edge],[13,edge],[13.74,bait],[15.5,bait],
+ [18.45,polar(a,114)],[19.5,prep],[20.1,prep],[20.65,polar(a,20*unit)],[21.33,tower],[22.55,tower],[24.1,polar(a,175)]]
+ // Work relative to the nearest first sector, with positive angles following the rotation.
+ const h=gap(a*turn,-15),point=(x,d)=>polar(a+(x-h)*turn,d)
+ if(h>57){
+  r.push([27.16,point(Math.max(h,81),126)],[29.6,point(122,119)],[31.8,point(177,114)])
+ }else if(h>0){
+  r.push([27.16,point(Math.max(19,Math.min(36,h)),124)],[28.97,point(-18,117)],[31.8,point(-2,114)])
+ }else{
+  r.push([27.16,point(Math.min(-19,h),125)],[29.45,point((Math.min(-19,h)-2)/2,124)],[31.8,point(-2,114)])
+ }
+ return [...r,[32.14,r.at(-1)[1]],[33.85,O],[40.4,O]]
+}
+function path(i,s){
+ const r=route[i],j=r.findIndex(f=>f[0]>s)
+ if(j<1)return r[j===0?0:r.length-1][1]
+ const [a,p]=r[j-1],[b,q]=r[j]
+ return mix(p,q,(s-a)/(b-a))
+}
+function reset(s,newAttempt=true){
+ stopEffects();keys.clear();death=null;fall=0;flight=[0,0];errors=[];ready=true;auto=run=false
+ if(newAttempt)sprintCD=sprintLeft=0
+ t=checkpoint=s;bursts=[]
+ whirls=s>=13?windIds.map(i=>path(i,13)):[];pools=s>=15.5?poolIds.map(i=>path(i,15.5)):[]
+ push=s>=20.1&&s<20.65?path(me,20.1):null
+ actors.forEach(g=>{g.rotation.z=0;g.userData.prev=null})
+ pos=ids.map(i=>path(i,s));$('log').textContent='';revision++;update()
+}
+function recenter(){
+ const p=rot(pos[me]);yaw=dist(p)>unit?Math.atan2(-p[0],-p[1]):0
+ pitch=.67;wanted=350;setMode(false)
+}
+function flash(p,r,col){bursts.push({p,r,col,at:t})}
+function resolve(at){
+ const p=pos[me]
+ if(at===8.5&&dist(p)>unit)return fail('俯衝誘導偏離場中。先在 4 號集合，看到紅綠頭標再走。')
+ if(at===12.5){
+  sound(1,1,.58)
+  for(const i of [1,0])if(inLane(p,i))return fail('撞上'+(i?'巴哈':'雙塔尼亞')+'俯衝。奈爾不會衝。',polar(angles[i],300))
+ }
+ if(at===13)whirls=windIds.map(i=>pos[i].slice())
+ if(at===15.5)pools=poolIds.map(i=>pos[i].slice())
+ if(at===18.5){
+  sound(4,1,.6)
+  for(const q of pools)flash(q,6,'#ff8149')
+  if(pools.some(q=>inside(p,q,6)))return fail('百萬火光命中。看到大圈再往內走，離開半徑 6 米。')
+ }
+ if(at===20.1){
+  sound(1,.7,.85);flash(O,21,'#96dfff')
+  if(inPillar(p))return fail('被中央巨柱壓中。擊退前站到離中心約 9 米。')
+  push=p.slice()
+ }
+ if(at===20.65)push=null
+ if(at===22.5){
+  sound(2,.96,.6);towers.forEach(q=>flash(q,3,'#76ffda'))
+  if(!inside(p,towers[me],3))return fail('沒有踩到自己的塔。從奈爾'+order[me]+'座，需在塔心 3 米內。')
+ }
+ const j=fanTimes.indexOf(at)
+ if(j>=0){
+  sound(4,1.25,.33)
+  if(Math.abs(gap(angle(p),fanDir(j)))<=11.25)return fail('被第 '+(j+1)+' 對黃扇擊中。看第一片爆炸再跨，或沿轉向移動。')
+ }
+ if(at===35){
+  flash(pos[ball],4,'#ff793c');sound(1,1,.7)
+  if(pos.some(q=>!inside(q,pos[ball],4)))return fail('火球分攤少人。等中央藍色方形消失後，回到 4 號集合。')
+ }
+ if(at===39.8){flash(O,21,'#ffc482');sound(1,.8,.6)}
+}
+function tick(dt){
+ const next=events.find(([a])=>a>t+1e-7),prev=t
+ t=Math.min(practice.end,Math.round((t+dt)*1e7)/1e7,next?.[0]??Infinity)
+ const elapsed=t-prev
+ pos=ids.map(i=>auto||i!==me?path(i,t):push?atRadius(push,dist(push)+11*unit*clamp((t-20.1)/.55)):walk(pos[i],elapsed))
+ stepSprint(elapsed)
+ const p=pos[me]
+ if(dist(p)>=299.999)return fail(push?'被推出場外。擊退距離 11 米，起點要離中心不到 10 米。':'碰到場地邊界。')
+ if(t>=13.8&&t<19.6){
+  const q=whirls.find(q=>inside(p,q,1.25))
+  if(q){sound(0,1.42,.46);return fail('踩到旋風。王浮起時往內走一步，別走回落點。',q)}
+ }
+ if(t>=20.1&&t<31.2&&inPillar(p))return fail('踏入中央巨柱。等藍色方形消失再回中。')
+ if(fields.some(f=>t>=f.active&&inside(p,f.p,5)))return fail('踏入超新星。沿黑洞內側繞開。')
+ if(next&&t===next[0])resolve(t)
+ if(t>=practice.end){run=ready=false;keys.clear()}
+ else if(!death&&dt-elapsed>1e-6)tick(dt-elapsed)
+}

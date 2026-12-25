@@ -12,16 +12,30 @@
 
 [hidden]{display:none!important}
 body{margin:0}
-#menu{max-width:900px;margin:6vh auto}
-#menu h1{font-size:clamp(28px,4vw,42px);margin:18px 0}
-#menu p{min-height:0;margin-bottom:28px}
-#catalog{display:grid;gap:22px}
-.entry{display:grid;grid-template-columns:minmax(0,40%) 1fr;border:1px solid #35435b;border-radius:18px;background:linear-gradient(135deg,#182942,#0f1828);overflow:hidden}
-.entry img{width:100%;height:100%;object-fit:cover;max-height:370px}
-.entry section{align-self:center;padding:clamp(20px,4vw,44px)}
-.entry h2{font-size:27px;margin:12px 0}
-.entry a{display:inline-block;background:var(--gold);color:#141b28;padding:10px 18px;border-radius:8px;font-weight:bold;text-decoration:none}
+#menu{max-width:950px;margin:1vh auto 28px}
+#menu h1{font-size:clamp(24px,3vw,34px);margin:0 0 6px}
+#menu p{min-height:0;margin:0}
+#menu #status{margin-bottom:18px;color:#acbed3}
+#catalog{display:grid;gap:8px}
+.entry{display:grid;grid-template-columns:68px minmax(0,1fr) 38px;align-items:center;gap:18px;padding:12px 18px;border:1px solid #30415b;border-radius:12px;background:linear-gradient(110deg,#17273e,#101a2b);text-decoration:none;color:#edf4ff}
+.entry:hover,.entry:focus-visible{border-color:#e2b975;background:#1b2c43}
+.entry img{width:68px;height:68px;border-radius:50%;object-fit:cover;border:1px solid #627086}
+.entry section{display:flex;align-items:center;gap:3px 16px;flex-wrap:wrap}
+.entry h2{font:700 20px/1.4 "Microsoft JhengHei",sans-serif;margin:0;order:-1}
+.entry .tag{font-size:12px;letter-spacing:.5px}
+#catalog p{width:100%;font-size:14px;line-height:1.55;color:#bdcde2}
+.entry .enter{display:grid;place-items:center;width:36px;height:36px;border:1px solid #896f48;border-radius:50%;color:var(--gold);font:22px Arial}
+.entry:hover .enter,.entry:focus-visible .enter{background:var(--gold);color:#101a29}
+@media(max-width:650px){
+ #lobby header small{display:none}
+ .entry{grid-template-columns:44px minmax(0,1fr) 22px;padding:10px;gap:10px}
+ .entry img{width:44px;height:44px}
+ .entry h2{font-size:17px;width:100%}
+ .entry .tag{font-size:11px;letter-spacing:0}
+ .entry .enter{width:22px;border:0}
+ #catalog p{font-size:13px}
+}
 #player header a{font-size:13px;text-decoration:none}
 #player header h1{margin-top:6px}
 button:focus-visible,a:focus-visible{outline:2px solid #ffd991;outline-offset:3px}
-@media(max-width:650px){.entry{grid-template-columns:1fr}.entry img{height:180px}#player h1{font-size:18px}#angle button{padding:5px}#legend{font-size:10px}}
+@media(max-width:650px){#player h1{font-size:18px}#angle button{padding:5px}#legend{font-size:10px}}
