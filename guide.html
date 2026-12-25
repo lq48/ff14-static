@@ -494,6 +494,9 @@ function practiceLink(b, compact = false) {
     if (!quote) return "";
     url = "sim.html?drill=ucob-p2-nael" + (quote > 1 ? "&amp;quote=" + quote : "");
     label = "3D 練習 · 奈爾台詞一至三（從台詞" + "一二三"[quote-1] + "開始） ↗";
+  } else if (b.src === "ucob-p3-fellruin") {
+    url = "sim.html?drill=ucob-p3-fellruin";
+    label = "3D 練習 · 災厄（Minto 三補） ↗";
   } else if (b.src !== "ucob-p3-quickmarch") return "";
   const link = `<a class="${compact ? "g-toc-sim" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
@@ -861,7 +864,14 @@ function blockView(b) {
   const cap = b.cap ? '<figcaption>' + esc(b.cap) + '</figcaption>' : "";
   if (b.t === "h") { const tg = b.sub ? "h4" : "h3"; return '<' + tg + ' class="bh' + (b.sub ? " sub" : "") + '" id="b-' + esc(b.id) + '">' + esc(b.text) + '<a class="anc" href="#b-' + esc(b.id) + '" aria-label="這一段的連結" data-a="copylink" data-b="' + esc(b.id) + '">#</a></' + tg + '>'; }
   if (b.t === "p") return prose(b.text, rich, esc);
-  if (b.t === "ul") return '<ul class="bul blk">' + b.items.map(x => '<li>' + rich(x) + '</li>').join("") + '</ul>';
+  if (b.t === "ul") {
+    const items = b.items.map(x => '<li>' + rich(x) + '</li>');
+    if (!editing && b.items.some(x => x.includes("sim.html?drill=ucob-p3-quickmarch")) &&
+        !b.items.some(x => x.includes("sim.html?drill=ucob-p3-fellruin"))) {
+      items.push('<li><a href="sim.html?drill=ucob-p3-fellruin" target="_blank" rel="noopener">災厄的三重奏 3D 練習場（Minto 三補）</a></li>');
+    }
+    return '<ul class="bul blk">' + items.join("") + '</ul>';
+  }
   if (b.t === "img") {
     if (!imgAll && !imgOpen.has(b.id)) return '<figure class="bimg cl"><button type="button" class="imgtg" data-a="imgopen" data-b="' + esc(b.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>顯示圖片' + (b.cap ? "：" + esc(b.cap) : "") + '</button></figure>';
     return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + (imgAll ? "" : '<button type="button" class="imgclose" data-a="imgclose" data-b="' + esc(b.id) + '">收起圖片</button>') + '</figure>';
