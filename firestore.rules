@@ -6,7 +6,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Shared simulator. The participant can submit but cannot read attempts.
+    // Shared simulator. Active teammates can read attempts.
     match /statics/{tid}/practiceRuns/{runId} {
       function participant() {
         return isActiveMember(tid)
@@ -17,7 +17,7 @@ service cloud.firestore {
         return d.seconds is int && d.seconds >= 0 && d.seconds <= 86400
           && d.result in ['started','failed','passed','stopped'];
       }
-      allow read: if isOwner() || (signedIn()
+      allow read: if participant() || isOwner() || (signedIn()
         && request.auth.uid in get(/databases/$(database)/documents/statics/$(tid)).data.get('leaders', {}));
       allow create: if participant()
         && request.resource.data.keys().hasOnly(['uid','drill','started','seconds','result','partial'])

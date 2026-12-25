@@ -28,10 +28,10 @@ export function start({box,info,connect,practiceCatalog,drillID,practice}) {
     if(seq>1)connect(null)
     if(!user) {
       connect(null)
-      info.textContent='訪客練習不記錄。登入飛地後，紀錄僅供所屬團長查看。'
+      info.textContent='訪客練習不記錄。'
       return
     }
-    info.textContent='正在確認固定團… 紀錄僅供團長查看'
+    info.textContent='正在確認固定團…'
     try {
       const uid=user.uid, token=await user.getIdTokenResult()
       const owner=token.claims.dc===OWNER_DISCORD_ID || (user.emailVerified && user.email===OWNER_EMAIL)
@@ -45,7 +45,8 @@ export function start({box,info,connect,practiceCatalog,drillID,practice}) {
       }
       const choices=(await Promise.all(memberships)).filter(Boolean)
       if(!active())return
-      if(leaders.length && !practice) dashboard(box,leaders,practiceCatalog,fetchRows)
+      const reports=[...new Map([...choices,...leaders])]
+      if(reports.length && !practice) dashboard(box,reports,practiceCatalog,fetchRows)
       if(!choices.length) {
         info.textContent='未加入進行中的固定團，本次不記錄。'
         connect(null)
@@ -73,8 +74,8 @@ export function start({box,info,connect,practiceCatalog,drillID,practice}) {
           connect(null)
           return
         }
-        const [id,label]=team
-        info.textContent='練習紀錄僅供「'+label+'」團長與總團長查看'
+        const [id]=team
+        info.textContent=''
         connect(partial=>{
           const ref=doc(runs(id))
           const error=()=>{if(active()) info.textContent='紀錄未同步，仍可繼續練習。'}

@@ -3,7 +3,7 @@ const practiceRecords = (() => {
   const box = document.createElement('div')
   box.className = 'practice-records'
   const info = document.createElement('span')
-  info.textContent = '確認登入中… 練習紀錄僅供所屬團長查看'
+  info.textContent = '確認登入中…'
   box.append(info)
   let sink, current, pending = []
   function mount(target) { target.append(box) }
@@ -62,7 +62,7 @@ const practiceRecords = (() => {
       info.textContent='本機練習不會上傳紀錄'
       return
     }
-    import('./records-db.js?v=1').then(m=>m.start({box,info,connect,practiceCatalog,drillID,practice}))
+    import('./records-db.js?v=2').then(m=>m.start({box,info,connect,practiceCatalog,drillID,practice}))
       .catch(()=>{connect(null);info.textContent='練習紀錄未連線，可繼續練習'})
   }
   return {mount,install,init}
