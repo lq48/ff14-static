@@ -1,0 +1,17 @@
+.practice-records,.pr-dialog>div:first-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.practice-records{color:#aebfd4;font:13px/1.5 "Microsoft JhengHei",sans-serif;letter-spacing:normal}
+#menu .practice-records{margin:10px 0 18px}
+.practice-records button,.practice-records select{font:inherit;background:#16263d;color:#ffdb99;border:1px solid #52627c;padding:6px 12px;border-radius:8px;cursor:pointer;max-width:100%}
+.practice-records button:hover{background:#263d5c}
+.pr-dialog{background:#101c2e;color:#eef5ff;border:1px solid #405675;border-radius:16px;width:min(1180px,95vw);padding:22px;text-align:left}
+.pr-dialog::backdrop{background:#030914c9}
+.pr-dialog h2{margin:0 auto 0 0;font-size:20px}
+.pr-dialog p{font:13px/1.7 "Microsoft JhengHei",sans-serif;color:#b5c8de;margin:14px 0 0}
+.pr-scroll{overflow:auto;max-height:62vh;margin-top:18px}
+.pr-dialog table{width:100%;border-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pr-dialog th,.pr-dialog td{text-align:center;padding:12px 10px;border-bottom:1px solid #31425a;font-size:15px}
+.pr-dialog th{background:#172740;position:sticky;left:0;text-align:left}
+.pr-dialog thead th{top:0;left:auto;text-align:center;color:#ffdb99;font-size:13px;z-index:1}
+.pr-dialog thead th:first-child{left:0;z-index:2}
+.pr-dialog td small{display:block;font-size:11px;color:#aac3dc}
+@media(max-width:650px){.pr-dialog{padding:12px}.practice-records{font-size:12px}}

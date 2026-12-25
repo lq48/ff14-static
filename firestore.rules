@@ -6,6 +6,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Shared simulator. The participant can submit but cannot read attempts.
+    match /statics/{tid}/practiceRuns/{runId} {
+      function participant() {
+        return isActiveMember(tid)
+          && !('archivedAt' in get(/databases/$(database)/documents/statics/$(tid)).data);
+      }
+      function validResult() {
+        let d = request.resource.data;
+        return d.seconds is int && d.seconds >= 0 && d.seconds <= 86400
+          && d.result in ['started','failed','passed','stopped'];
+      }
+      allow read: if isOwner() || (signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/statics/$(tid)).data.get('leaders', {}));
+      allow create: if participant()
+        && request.resource.data.keys().hasOnly(['uid','drill','started','seconds','result','partial'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.started == request.time
+        && request.resource.data.drill is string
+        && request.resource.data.drill.matches('[a-z0-9-]{1,80}')
+        && request.resource.data.partial is bool
+        && request.resource.data.result == 'started'
+        && request.resource.data.seconds == 0;
+      allow update: if participant() && resource.data.uid == request.auth.uid
+        && resource.data.result == 'started'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seconds','result'])
+        && validResult() && request.resource.data.seconds >= resource.data.seconds;
+    }
 
     // ★ 團長：Discord ID（主要）或 Google 帳號（備用），要和 config.js 一致
     function isOwner() {

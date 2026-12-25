@@ -46,6 +46,8 @@ const drillID = query.get('drill')
 const practice = practiceCatalog.get(drillID)
 const ui = id => document.getElementById(id)
 function showMenu(message) {
+  practiceRecords.mount(ui('status').parentElement)
+  ui('catalog').before(document.querySelector('.practice-records'))
   ui('player').hidden = true
   ui('lobby').hidden = false
   if(message) ui('status').textContent = message
@@ -98,6 +100,7 @@ async function enterPractice(){
   ui('drillTitle').textContent = practice.duty+' '+practice.phase+'　'+practice.title
   document.title = practice.title+' ｜ 飛地 3D 練習場'
   ui('strategy').textContent = practice.strategy
+  practiceRecords.mount(ui('drillTitle').parentElement)
   ui('composition').textContent = practice.composition
   ui('track').min = practice.start
   ui('track').max = practice.end
@@ -121,6 +124,7 @@ async function enterPractice(){
     if(!document.querySelector('#view canvas:not(#hud)'))throw Error('WebGL')
     await loadScript(practice.scene)
     await loadScript(practice.script)
+    practiceRecords.install()
     for(const path of practice.controls||['sim/controls.js']) await loadScript(path)
     startPractice()
   } catch {
@@ -129,5 +133,6 @@ async function enterPractice(){
     showMenu('無法載入練習。請確認網路及瀏覽器的 WebGL 支援，或回到攻略觀看原有動態演練。')
   }
 }
+practiceRecords.init()
 if(practice)enterPractice()
 else showMenu(drillID?'找不到這個機制，請從下方選擇。':'')
