@@ -210,7 +210,7 @@ function status(i){
 }
 function coach(){
  const role=names[me],light=r.pair.map(p=>p.indexOf(role)),doom=r.doom.map(ds=>ds.indexOf(role)),f=r.fires[1]===role
- const first=r.marker===3?'3':'4',second=r.marker===3?'4':'A',third=r.marker===3?'A':'2'
+ const [a,b,c]=r.orders[1],[first,second,third]=r.orders[2]
  const side=k=>light[k]===0?'左':'右'
  if(t<36)return light[0]<0?'站在 4 號，讓兩雷在王上方分開。':'你的雷在王'+side(0)+'上，留在月環內，離人群和另一雷超過 5 米。'
  if(t<39.8)return '全員往 3 號疊緊，第一個大白圈出現就回 4。'
@@ -219,17 +219,26 @@ function coach(){
  if(t<51.8)return '五連擊期間留意下一條火線。'
  if(t<thunderTimes[1])return f?'你帶二火，去 A 單吃。'+(party[me].thunder?'你也有雷，等雷炸再回。':'記住三火留在外面。'):party[me].thunder?'往'+side(1)+'側放雷，不要靠近 A 或人群。':'留 4，避開 A 的二火和兩雷。'
  if(t<64.3)return '八人回 4 疊緊分攤，包含二火單吃者。'
- if(t<quotes[1].second.t)return phase2===9915?'往 3 退到鋼鐵外，判定後馬上回 4。':'月環貼王，留在 4。'
- if(t<72.3)return t<68.1?'回 4 誘導第一圈。':'一起去 A 放第二圈，6 秒死宣也先跟。'
- if(t<76.5)return doom[1]===0&&party[me].doom?'先踩 4 的小圈，再追去 2。':'去 2 號放第三圈，看兩個倒數。'
- if(t<81.7&&party[me].doom&&doom[1]===1)return '先回 A 解死宣，再避開人群。'
- if(t<thunderTimes[2]&&party[me].thunder)return '先往外放雷，留出 A 和 2 的通道。'+(doom[1]===2?'雷炸後立刻踩 2。':'')
- if(t<fireTimes[2])return party[me].doom?'踩 2 的小圈解死宣。'+(f?'你不吃三火。':'然後回 4。'):f?'你單吃過二火，三火留外。':'七人在 4 吃三火。'
- if(t<97.9)return '八方往 '+['北','東北','東','東南','南','西南','西','西北'][data.clockwiseFromNorth.indexOf(role)]+'。與鄰位超過 3 米，等王落地再動。'
+ if(t<quotes[1].second.t)return phase2===9915?'往 3 退到鋼鐵外，留在 3 誘導首圈。':'月環貼王，留在 4 誘導首圈。'
+ if(t<68.1)return '留在 '+a+' 放第一圈。順序 '+r.orders[1].join(' → ')+'。'
+ if(t<72.3)return '一起去 '+b+' 放第二圈，6 秒死宣也先跟。'
+ if(t<76.5){
+  if(doom[1]===0)return party[me].doom?'回踩 '+a+' 的小白圈。':phase2===9915?'從側面繞過 4 的大圈，避開 A。':'繞過 A 的大圈，追去 2。'
+  return '去 '+c+' 放第三圈，留意死宣和雷。'
+ }
+ if(party[me].doom&&doom[1]===1)return '先回 '+b+' 解死宣，'+(party[me].thunder?'再往外放雷。':'再避開人群。')
+ if(t<thunderTimes[2]&&party[me].thunder)return '先往外放雷，留出 '+b+' 和 '+c+' 的通道。'+(doom[1]===2?'雷炸後立刻踩 '+c+'。':'')
+ if(t<fireTimes[2]){
+  if(party[me].doom)return '等 '+c+' 的小圈生效再踩。'+(f?'你不吃三火。':'然後回 4。')
+  if(phase2===9915&&t<78.2)return '離開 A 的大圈，先讓 10 秒死宣踩 4。'
+  return f?'你單吃過二火，三火留外。':'七人在 4 吃三火。'
+ }
+ if(t<97.9)return '以 4 號為中心，八方往 '+['北','東北','東','東南','南','西南','西','西北'][data.clockwiseFromNorth.indexOf(role)]+'。與鄰位超過 3 米，等王落地再動。'
  if(t<quotes[2].second.t)return (r.marker===3?'遠離':'貼近')+'奈爾的新落點，接著往 '+first+' 號集合。'
  if(t<fireTimes[3])return '往 '+first+' 號靠攏。八人吃四火，中雷也要等火球命中才走。'
+ if(t<104.7)return '等首圈在 '+first+' 號附近定位再離隊。'
  if(t<thunderTimes[3]&&party[me].thunder)return '往'+side(3)+'側外放雷，避開大圈，雷炸後從外側繞回 '+second+'。'
- if(t<108.9)return t<104.7?'等首圈定位。':'記住實際首圈位置，去 '+second+' 放第二圈。'
+ if(t<108.9)return '記住實際首圈位置，去 '+second+' 放第二圈。'
  if(party[me].doom&&doom[2]===0)return '回頭踩第一個小圈。找實際位置，別只看場標。'
  if(t<113)return '前往 '+third+' 號放第三圈。'
  if(party[me].doom)return doom[2]===1?'踩 '+second+' 的小圈。':'等第三圈爆炸，再踩 '+third+' 的小圈。'
@@ -271,7 +280,7 @@ function update(){
  Array.from($('roles').children).forEach((b,i)=>{b.className=i===me?'on':'';b.style.color=i===me?'':colors[i]})
 }
 for(const [id,[name]] of Object.entries(base.practice.modes))$('preset').add(new Option(name,id))
-$('preset').onchange=$('branch').onchange=()=>{randomize();document.activeElement.blur()}
+$('preset').onchange=$('branch2').onchange=$('branch').onchange=()=>{randomize();document.activeElement.blur()}
 $('retry').onclick=()=>reset(checkpoint)
 $('swap').onclick=swap
 $('speed').onchange=()=>document.activeElement.blur()

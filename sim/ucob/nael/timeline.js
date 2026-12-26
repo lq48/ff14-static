@@ -27,7 +27,7 @@ const base={
   {
    "t": 30.8,
    "name": "雙雷 ①",
-   "action": "獨立抽選兩名不同隊員。",
+   "action": "從本局尚未中雷的隊員中抽兩人。",
    "aid": 9927,
    "kind": "state"
   },
@@ -246,7 +246,7 @@ const base={
   {
    "t": 55.9,
    "name": "雙雷 ②",
-   "action": "獨立抽選兩名不同隊員。",
+   "action": "從本局尚未中雷的隊員中抽兩人。",
    "aid": 9927,
    "kind": "state"
   },
@@ -285,7 +285,7 @@ const base={
   {
    "t": 67.4,
    "name": "鋼鐵／月環",
-   "action": "鋼鐵往 3 退到範圍外即停，判定後回 4。月環貼王留 4。",
+   "action": "鋼鐵留 3 放首圈，月環留 4 放首圈。",
    "aid": [
     9915,
     9916
@@ -344,7 +344,7 @@ const base={
   {
    "t": 75.1,
    "name": "雙雷 ③",
-   "action": "獨立抽選兩名不同隊員。",
+   "action": "從本局尚未中雷的隊員中抽兩人。",
    "aid": 9927,
    "kind": "state"
   },
@@ -365,7 +365,7 @@ const base={
   {
    "t": 76.5,
    "name": "大白圈定位 · 2",
-   "action": "10 秒回踩 A，雷分流，主隊回 4。",
+   "action": "10 秒回踩第二圈，雷往外放，主隊回 4。",
    "aid": 9930,
    "kind": "state"
   },
@@ -408,7 +408,7 @@ const base={
   {
    "t": 80.3,
    "name": "雷炸 3",
-   "action": "16 秒死宣等小圈生效，踩 2 後依二火身分決定是否回 4。",
+   "action": "16 秒死宣等第三個小圈生效，踩完依二火身分決定是否回 4。",
    "aid": 9928,
    "kind": "state"
   },
@@ -436,7 +436,7 @@ const base={
   {
    "t": 83.3,
    "name": "火球 3",
-   "action": "二火者留外，其餘七人在 4 吃火。之後轉八方。",
+   "action": "二火者留外，其餘七人在 4 吃火。之後以 4 號為中心轉八方。",
    "aid": 9925,
    "kind": "state"
   },
@@ -510,7 +510,7 @@ const base={
   {
    "t": 99.3,
    "name": "火線 4",
-   "action": "先看王的新落點，等進退判定再回 4。",
+   "action": "先看王的新落點，進退判定後往首圈集合。",
    "aid": null,
    "kind": "state",
    "tetherId": 5
@@ -542,7 +542,7 @@ const base={
   {
    "t": 102.4,
    "name": "雙雷 ④",
-   "action": "獨立抽選兩名不同隊員。",
+   "action": "從本局尚未中雷的隊員中抽兩人。",
    "aid": 9927,
    "kind": "state"
   },
@@ -640,7 +640,7 @@ const base={
   {
    "t": 113,
    "name": "大白圈定位 · 2",
-   "action": "10 秒回 A，16 秒等第三個小圈，其他人回 4。",
+   "action": "10 秒回第二圈，16 秒等第三個小圈，其他人回 4。",
    "aid": 9930,
    "kind": "state"
   },
@@ -906,8 +906,8 @@ const base={
    "draw": 2,
    "from": "roles",
    "replacement": false,
-   "independentRounds": true,
-   "allowOverlap": true
+   "independentRounds": false,
+   "allowOverlap": false
   },
   "modes": {
    "random": [
@@ -970,13 +970,20 @@ const base={
 function generate(base,mode,me,branch){
  const d=structuredClone(base), roles=d.roles, rule=d.practice, events=d.events
  const one=pool=>pool[Math.floor(Math.random()*pool.length)]
- function draw(n,force,index=0){
-   const pool=roles.filter(r=>!force||r!==force),out=[]
-   while(out.length<n)out.push(force&&out.length===index?force:pool.splice(Math.floor(Math.random()*pool.length),1)[0])
-   return out
+ // Deal the two mechanics independently, without replacement across rounds.
+ function deal(sizes,forcedSlot=-1){
+   const deck=roles.filter(role=>forcedSlot<0||role!==me)
+   for(let i=deck.length-1;i>0;i--){
+     const j=Math.floor(Math.random()*(i+1))
+     ;[deck[i],deck[j]]=[deck[j],deck[i]]
+   }
+   if(forcedSlot>=0)deck.splice(forcedSlot,0,me)
+   return sizes.map(size=>deck.splice(0,size))
  }
+ const forcedRound=rule.modes[mode][1]
+ const thunder=deal([2,2,2,2],forcedRound==null?-1:2*forcedRound)
  const pair=[30.8,55.9,75.1,102.4].map((start,i)=>{
-   const targets=draw(2,rule.modes[mode][1]===i?me:null).sort((a,b)=>roles.indexOf(a)-roles.indexOf(b))
+   const targets=thunder[i].sort((a,b)=>roles.indexOf(a)-roles.indexOf(b))
    d.statuses.filter(s=>s.start===start&&s.sid===466).forEach((s,k)=>s.role=targets[k])
    return targets
  })
@@ -987,7 +994,8 @@ function generate(base,mode,me,branch){
  d.statuses.filter(s=>s.label==='火線').forEach((s,i)=>{
    s.role=fires[i];events.find(e=>e.t===s.start&&e.tetherId).name+=' · '+s.role
  })
- const doom=[draw(2),draw(3,mode.startsWith('doom')?me:null,mode==='doom10'?1:2),draw(3,mode.startsWith('last')?me:null,['last6','last10','last16'].indexOf(mode))]
+ const forcedDoom={doom10:3,doom16:4,last6:5,last10:6,last16:7}
+ const doom=deal([2,3,3],forcedDoom[mode]??-1)
  events.filter(e=>e.aid===9929).forEach((e,i)=>{
    const group=d.statuses.filter(s=>s.sid===210&&s.start===e.t)
    e.action=group.map((s,j)=>{
@@ -995,7 +1003,7 @@ function generate(base,mode,me,branch){
      return s.role+' '+[6,10,16][j]+' 秒'+(i===2&&pair[3].includes(s.role)?'兼雷':'')
    }).join('、')+'。記住初始秒數。'
  })
- d.iceOrder=[draw(8),draw(8),draw(8)]
+ d.iceOrder=Array.from({length:3},()=>deal([8])[0])
  const ice=d.iceOrder.flat(),open={},fireHits=[roles,[f],roles.filter(r=>r!==f),roles]
  let a=0,b=0
  for(const e of events){
@@ -1012,20 +1020,15 @@ function generate(base,mode,me,branch){
  atTime(30.8).action=pair[0][0]+' 王左上，'+pair[0][1]+' 王右上，其餘六人在 4。'
  atTime(55.9).action=overlap?f+' 二火兼雷留 A，'+pair[1].find(r=>r!==f)+' 外放避開 A。':p[1]+' 直接離隊，避開 A。'+f+' 只有火線。'
  atTime(56.9).action=f+' 在 A 單吃。'+(overlap?'等雷炸完再回。':'避開兩雷，準備回 4。')
- atTime(75.1).action=pair[2].map(r=>r+(r===doom[1][1]?' 10 秒兼雷，先踩 A 再外放。':r===doom[1][2]?' 16 秒兼雷，先放雷再踩 2。':' 無死宣，避開踩圈動線。')).join(' ')
- atTime(80.3).action=doom[1][2]+' 等小圈生效再踩 2。'+f+' 不吃三火。'
- atTime(83.3).action=f+' 留外，其餘七人在 4 吃火。之後轉八方。'
+ atTime(83.3).action=f+' 留外，其餘七人在 4 吃火。之後以 4 號為中心轉八方。'
  const id=branch==='random'?one([6496,6497]):Number(branch)
- const {action,marker}=rule.firstCircle[id], bait=one(roles), dir=pair[3].indexOf(bait)
+ const {action,marker}=rule.firstCircle[id], bait=one(roles)
  const desc=marker+' 號附近'
  d.run={mode,me,pair,fires,doom,id,marker,action,bait,desc}
- const q=atTime(92.7);q.name='台詞三 · '+id;q.yellIds=[id];q.action='凶鳥衝 → '+action+'。八方等王落地。'
+ const q=atTime(92.7);q.name='台詞三 · '+id;q.yellIds=[id];q.action='凶鳥衝 → '+action+'。以 4 號為中心八方，等王落地。'
  d.run.jump=one(roles);atTime(97.9).action='奈爾跳向 '+d.run.jump+'。落地後以新王心判斷進退。'
  Object.assign(atTime(101),{aid:id===6497?9916:9915,name:action,action:(id===6497?'貼新王心':'遠離新王心')+'，判定後集合吃火，首圈盡量往 '+marker+' 號帶。'})
  atTime(102.4).action=p[3]+' 中雷。'+line+(pair[3].includes(line)?' 四火兼雷':' 帶四火，沒有雷')+'。先集合吃火。'
- atTime(104.5).action='八人吃火後 '+p[3]+' 立刻離隊。首圈目標 '+marker+' 號。'
- for(const t of [104.7,107.7,108.7])atTime(t).name=atTime(t).name.split(' ·')[0]+' · '+desc
- atTime(104.7).action='首圈跟到 '+bait+' 的位置，'+desc+'。其餘人往 A，雷往外。'
- atTime(108.9).action=doom[2][0]+' 回踩首圈（'+desc+'），其餘去 2。'
+ atTime(104.5).action='八人吃火，首圈在 '+marker+' 號附近定位後 '+p[3]+' 離隊。'
  return d
 }

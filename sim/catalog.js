@@ -86,7 +86,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = 14
+    const version = path.startsWith('sim/ucob/nael/') ? 15 : 14
     script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject

@@ -10,10 +10,31 @@ const path=(i,s)=>{
  const [t0,a]=p[k-1],[t1,b]=p[k]
  return mix(a,b,clamp((s-t0)/(t1-t0)))
 }
+const circleMarks={'3':S,'4':O,A,'2':E}
+const whiteOrder=steel=>steel?['3','4','A']:['4','A','2']
+function configureCircles(){
+ r.orders=[['3','4'],whiteOrder(phase2===9915),whiteOrder(r.marker===3)]
+ const labels=r.orders.flat()
+ const locks=data.events.filter(e=>e.aid===9930||e.name.startsWith('小白圈生效'))
+ locks.forEach((e,i)=>{
+  const k=Math.floor(i/3),mark=labels[k],next=labels[k+1]
+  e.name=e.name.split(' ·')[0]+' · '+mark
+  if(i%3===0){
+   const last=k===1||k===4||k===7
+   e.action=(k===5?'首圈跟到 '+r.bait+'，以實際落點為準。':'在 '+mark+' 定位。')+
+    (last?'離開大圈。':'往 '+next+' 放下一圈。')+(k===3||k===6?'6 秒死宣先回踩 '+labels[k-1]+'。':'')
+  }
+ })
+ const at=t=>data.events.find(e=>e.t===t)
+ const [,two,three]=r.orders[1]
+ at(75.1).action=r.pair[2].map(name=>name+(name===r.doom[1][1]?' 先踩 '+two+' 再放雷。':name===r.doom[1][2]?' 先放雷再踩 '+three+'。':' 外放雷，避開踩圈動線。')).join(' ')
+ at(80.3).action=r.doom[1][2]+' 等小圈生效再踩 '+three+'。'+r.fires[1]+' 不吃三火。'
+ at(107.5).action='兩雷從外側繞回 '+r.orders[2][1]+'，避開第一個大圈。'
+}
 function schedule(){
- const steel=r.marker===3, first=steel?S:O, second=steel?O:A, third=steel?A:E
+ const steel=r.marker===3, [first,second,third]=r.orders[2].map(mark=>circleMarks[mark])
  const f=idx(r.fires[1]),ringCentre=add(first,r.shift)
- const oct=i=>add(N,disk(4.55,data.clockwiseFromNorth.indexOf(names[i])*pi/4))
+ const oct=i=>add(O,disk(4.55,data.clockwiseFromNorth.indexOf(names[i])*pi/4))
  jumpPos=yd(oct(idx(r.jump)))
  route=ids.map(i=>{
   const frames=[],put=(at,v)=>frames.push([at,yd(v)]),stay=(a,b,v)=>{put(a,v);put(b,v)}
@@ -29,33 +50,53 @@ function schedule(){
   else if(side[1]>=0){put(55.9,near(O));stay(57.3,61.03,[side[1]?7:-7,-2])}
   else put(61.03,near(O))
   stay(62.6,64.35,near(O))
-  if(phase2===9915)stay(65.4,67.42,[jitter[0],-4.9])
-  put(68.12,[jitter[0],phase2===9915?-.8:jitter[1]])
-  stay(69.8,72.34,near(A))
-  if(doom[1]===0){put(73.92,[0,-.3]);put(75,[4.5,0]);put(76.47,[7,3.9])}
-  put(76.55,near(E))
-  if(doom[1]===1)put(78.12,A)
   const away=i===f?[0,6.4]:near(O)
-  if(side[2]>=0){
-   let dest=doom[1]===2?[9.5,-1.4]:doom[1]===1?[side[2]?7:-7,8.3]:
-    side[2]&&r.doom[1][2]!==r.pair[2][0]?[8,-5]:[-7,-2]
-   if(doom[1]===1&&side[2]===1&&r.doom[1][2]===r.pair[2][0])dest=[-7,7]
-   stay(80,80.32,dest)
-  }else if(doom[1]===2)stay(78,79.55,[4,-.5])
-  else put(79.97,near(O))
-  if(doom[1]===2)put(81.45,E)
+  if(phase2===9915){
+   stay(66.1,68.12,near(S))
+   stay(69.95,72.34,near(O))
+   const sign=side[2]===1?1:-1
+   if(doom[1]===0){
+    // Return south for the short doom, then skirt the second blast.
+    put(73.92,S);put(75.27,[sign*5,-4]);put(76.55,[sign*5,2])
+   }else stay(73.96,76.55,near(A))
+   if(doom[1]===1)put(78.12,O)
+   if(side[2]>=0){
+    stay(80,80.32,[sign*7,doom[1]===2?5:0])
+   }else if(doom[1]===2)stay(77.95,79.55,[3,2])
+   else {
+    if(doom[1]!==1)put(78.2,doom[1]===0?[-3,1]:[2.5,2])
+    put(79.97,near(O))
+   }
+   if(doom[1]===2)put(81.65,A)
+  }else{
+   put(68.12,near(O))
+   stay(69.8,72.34,near(A))
+   if(doom[1]===0){put(73.92,[0,-.3]);put(75,[4.5,0]);put(76.47,[7,3.9])}
+   put(76.55,near(E))
+   if(doom[1]===1)put(78.12,A)
+   if(side[2]>=0){
+    let dest=doom[1]===2?[9.5,-1.4]:doom[1]===1?[side[2]?7:-7,8.3]:
+     side[2]&&r.doom[1][2]!==r.pair[2][0]?[8,-5]:[-7,-2]
+    if(doom[1]===1&&side[2]===1&&r.doom[1][2]===r.pair[2][0])dest=[-7,7]
+    stay(80,80.32,dest)
+   }else if(doom[1]===2)stay(78,79.55,[4,-.5])
+   else put(79.97,near(O))
+   if(doom[1]===2)put(81.45,E)
+  }
   put(83.26,away);put(83.36,away)
   stay(85.5,97.92,oct(i))
   const landing=oct(idx(r.jump))
   const inPos=dist(landing)>4.8?mix(landing,O,4.8/dist(landing)):O
-  stay(100.94,101.04,steel?near([0,-10.1]):near(inPos))
+  // A southward dive can put 3 inside Chariot. Clear the boss first.
+  const outPos=mix(landing,S,Math.max(1,9.4/dist(landing,S)))
+  stay(100.94,101.04,steel?near(outPos):near(inPos))
   const bait=add(ringCentre,disk(.62,i*pi/4))
-  stay(103.25,104.51,bait)
+  stay(103.25,104.72,bait)
   if(side[3]>=0){
    const sign=side[3]?1:-1
-   put(105.85,add(first,[sign*7,0]))
+   put(106.15,add(first,[sign*7,0]))
    put(107.53,add(second,[sign*6.5,-2]))
-  }else put(104.74,bait)
+  }
   stay(108.8,108.93,near(second))
   if(doom[2]===0){
    put(110.96,ringCentre)
@@ -70,7 +111,7 @@ function schedule(){
   put(120,near(O));put(131.3,near(O))
   return frames
  })
- circles=[S,O,O,A,E,first,second,third].map((goal,k)=>{
+ circles=r.orders.flat().map(label=>circleMarks[label]).map((goal,k)=>{
   const {lock,hit,open}=wings[k]
   const owner=r.baits[k],slot=[0,1,0,1,2,0,1,2][k],round=k<2?0:k<5?1:2
   return {lock,hit,open,owner,goal:yd(goal),target:idx(r.doom[round][slot]),point:path(owner,lock),used:false}
@@ -140,11 +181,13 @@ function calibrate(){
 }
 function randomize(){
  data=generate(base,$('preset').value,names[me],$('branch').value)
- r=data.run;phase1=pick([9915,9917],1)[0];phase2=pick([9915,9916],1)[0];stackTarget=pick(ids,1)[0]
+ r=data.run;phase1=pick([9915,9917],1)[0];phase2=Number($('branch2').value)||pick([9915,9916],1)[0];stackTarget=pick(ids,1)[0]
  configureQuotes()
+ configureCircles()
  calibrate()
  r.shift=disk(.45+Math.random()*.38,Math.random()*tau)
- r.baits=Array.from({length:8},()=>pick(ids,1)[0]);r.baits[5]=idx(r.bait);r.baits[7]=pick(ids.filter(i=>i!==idx(r.doom[2][0])),1)[0]
+ r.baits=Array.from({length:8},()=>pick(ids,1)[0]);if(phase2===9915)r.baits[4]=pick(ids.filter(i=>i!==idx(r.doom[1][0])),1)[0]
+ r.baits[5]=idx(r.bait);r.baits[7]=pick(ids.filter(i=>i!==idx(r.doom[2][0])),1)[0]
  reset(base.practice.modes[r.mode][2])
 }
 function reset(s,newAttempt=true){
@@ -251,7 +294,7 @@ function advance(dt,reference){
   if(prev<c.lock&&t>=c.lock){
    c.point=pos[c.owner].slice()
    {
-    const arrival=[45.56,48.6,73.92,78.12,81.45,110.96,114.7,117.83][circles.indexOf(c)]
+    const arrival=[45.56,48.6,73.92,78.12,phase2===9915?81.65:81.45,110.96,114.7,117.83][circles.indexOf(c)]
     const frame=route[c.target].find(f=>f[0]===arrival)
     if(frame)frame[1]=c.point
    }
