@@ -1,7 +1,11 @@
 // Positions in metres, north positive. Convert only at the shared scene boundary.
 const ids=names.map((_,i)=>i),idx=r=>names.indexOf(r),O=[0,0],A=[0,8],S=[0,-9.35],E=[8,4],N=[0,4]
 const steps=[[30.8,'台詞一'],[39.8,'一火'],[51.8,'二火'],[59.2,'台詞二'],[74,'三雷'],[82,'三火'],[92.7,'台詞三'],[102.4,'四火'],[122.1,'換坦']]
-const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+(s%60).toFixed(1).padStart(4,'0')
+const half=n=>Math.round(n*2)/2
+const fmt=seconds=>{
+ const s=half(seconds)
+ return [Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,'0')).join(':')+(Number.isInteger(s)?'':'.5')
+}
 const add=(a,b)=>a.map((x,i)=>x+b[i]),disk=(r,a)=>[r*Math.sin(a),r*Math.cos(a)]
 let data,r,checkpoint=30.8,circles,boss,jumpPos,modelBoss,phase1,phase2,stackTarget,sequence,party,swapped,impact,quiet=false,wipe=false,cleanse=null
 const path=(i,s)=>{
@@ -34,7 +38,7 @@ function configureCircles(){
 function schedule(){
  const steel=r.marker===3, [first,second,third]=r.orders[2].map(mark=>circleMarks[mark])
  const f=idx(r.fires[1]),ringCentre=add(first,r.shift)
- const oct=i=>add(N,disk(4.55,data.clockwiseFromNorth.indexOf(names[i])*pi/4))
+ const oct=i=>add(N,disk(4.05,data.clockwiseFromNorth.indexOf(names[i])*pi/4))
  jumpPos=yd(oct(idx(r.jump)))
  route=ids.map(i=>{
   const frames=[],put=(at,v)=>frames.push([at,yd(v)]),stay=(a,b,v)=>{put(a,v);put(b,v)}
@@ -87,9 +91,8 @@ function schedule(){
   stay(85.5,97.92,oct(i))
   const landing=oct(idx(r.jump))
   const inPos=dist(landing)>4.8?mix(landing,O,4.8/dist(landing)):O
-  // A southward dive can put 3 inside Chariot. Clear the boss first.
-  const outPos=mix(landing,S,Math.max(1,9.4/dist(landing,S)))
-  stay(100.94,101.04,steel?near(outPos):near(inPos))
+  // 八方以起跳前的王心為準。即使跳到南側，3 號集合點仍在鋼鐵外。
+  stay(100.94,101.04,steel?near(S):near(inPos))
   const bait=add(ringCentre,disk(.62,i*pi/4))
   stay(103.25,104.72,bait)
   if(side[3]>=0){
@@ -266,8 +269,8 @@ function resolve(){
    pulse(boss,area.outer,area.color,4,area)
    if(d>=area.inner&&d<=area.outer){
     // Approximate displacement 2.6 s after impact (median of 19 replay hits).
-    if(spell===9915)lose('鋼鐵命中，被擊飛。離奈爾 '+d.toFixed(2)+' 米，需要超過 '+area.outer+' 米。',boss,20.6)
-    else lose('月環命中。離奈爾 '+d.toFixed(2)+' 米，請進到王心 '+area.inner+' 米內。')
+    if(spell===9915)lose('鋼鐵命中，被擊飛。離奈爾約 '+half(d)+' 米，請退到離王至少 9 米。',boss,20.6)
+    else lose('月環命中。離奈爾約 '+half(d)+' 米，請進到王心 '+area.inner+' 米內。')
    }
   }
   if(spell===9917){

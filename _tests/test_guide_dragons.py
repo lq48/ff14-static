@@ -14,8 +14,8 @@ SUMMARY = """| 小龍 | 技能 | 辨識與效果 | 怎麼做 |
 TIMES = """| 台詞 | 處理順序 |
 | --- | --- |
 | 台詞一 | 雙雷散開 → 3 號放圈 → 4 號吃一火 → 回踩 3、4 解死宣 → 二火單吃＋雙雷 |
-| 台詞二 | 分攤後躲月環或鋼鐵 → 4、A、2 解死宣＋雙雷 → 三火 7 人吃 |
-| 台詞三 | 凶鳥衝分散 → 4 號吃四火 → 雙雷散開 → 4、A、2 解死宣 |"""
+| 台詞二 | 4 號分攤 → 鋼鐵 3、4、A／月環 4、A、2 解死宣＋雙雷 → 三火 7 人吃 |
+| 台詞三 | 凶鳥衝分散 → 鋼鐵直奔 3／月環後回 4 → 八人吃四火 → 雙雷散開 → 鋼鐵 3、4、A／月環 4、A、2 解死宣 |"""
 
 
 def sample():
@@ -43,7 +43,12 @@ async def check(b):
     assert await p.locator(".dg-fire b").all_text_contents() == ["8 人","1 人","7 人","8 人"]
     assert await p.locator(".dg-pair").count() == 4
     assert not await p.locator(".dg-bolt").count()
-    assert await p.locator(".dg-doom tbody td").all_text_contents() == ["3 號","4 號","4 號","A 點","—","2 號"]
+    assert await p.locator(".dg-doom thead th").all_text_contents() == ["死宣","台詞一","二、三鋼鐵","二、三月環"]
+    assert await p.locator(".dg-doom tbody td").all_text_contents() == [
+        "3 號","3 號","4 號",  # 6 秒
+        "4 號","4 號","A 點",  # 10 秒
+        "—","A 點","2 號",    # 16 秒
+    ]
     assert "16 秒" in await p.locator(".dg-doom").inner_text()
     assert await p.locator(".dg-round").count()==3 and not await p.locator(".dg-box[open]").count()
     for idx, line in enumerate(TIMES.splitlines()[2:]):
@@ -60,15 +65,18 @@ async def check(b):
     await box.locator("summary").click()
     focus = box.get_by_role("button",name="雷翼")
     await box.get_by_role("button",name="火角").click()
-    assert "一火 00:36.8–00:41.9" in await box.locator(".dg-readout").inner_text()
+    assert "一火 00:37–00:42" in await box.locator(".dg-readout").inner_text()
     await focus.click()
     assert await box.locator("button[aria-pressed=true]").count() == 1
     assert await focus.get_attribute("aria-pressed") == "true"
-    assert "00:29.9–00:36、00:55–01:01.1" in await box.locator(".dg-readout").inner_text()
+    assert "00:30–00:36、00:55–01:01" in await box.locator(".dg-readout").inner_text()
+    for mark in await p.locator(".dg-rail i").all():
+        for stamp in (await mark.get_attribute("title")).split()[-1].split("–"):
+            assert "." not in stamp or stamp.endswith(".5"), stamp
     for idx, times in enumerate([
-        ["00:39.9–00:42.9", "小圈 00:43.9", "00:44–00:47", "小圈 00:48"],
-        ["01:08.2–01:11.2", "小圈 01:12.2", "小圈 01:16.4", "小圈 01:20.5"],
-        ["01:44.7–01:47.7", "小圈 01:48.7", "小圈 01:52.9", "小圈 01:57.1"],
+        ["00:40–00:43", "小圈 00:44", "00:44–00:47", "小圈 00:48"],
+        ["01:08–01:11", "小圈 01:12", "小圈 01:16.5", "小圈 01:20.5"],
+        ["01:44.5–01:47.5", "小圈 01:48.5", "小圈 01:53", "小圈 01:57"],
     ]):
         light = p.locator(".dg-box").nth(idx).get_by_role("button",name="光牙",include_hidden=True)
         label = await light.get_attribute("aria-label")

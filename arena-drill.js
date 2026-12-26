@@ -130,7 +130,7 @@ function verify(data, errors) {
       known.add(id);
       return;
     }
-    if (!fields(draw, p, ["kind", "ids", "fixed"], ["rosterOrder", "modes"])) return;
+    if (!fields(draw, p, ["kind", "ids", "fixed"], ["rosterOrder", "modes", "excludeIds"])) return;
     const ids = names(draw.ids, p + ".ids");
     const fixed = names(draw.fixed, p + ".fixed");
     const n = ids.length;
@@ -139,6 +139,14 @@ function verify(data, errors) {
     if (draw.kind === "permutation") check(n === roles.length, p + " 完整排列必須包含所有隊員");
     check(fixed.length >= n && fixed.every(k => roles.includes(k)), p + " 固定名單人數不足或隊員不存在");
     if (own(draw, "rosterOrder")) check(typeof draw.rosterOrder === "boolean", p + " 排序設定必須是布林值");
+    // 分輪點名時跳過先前已抽中的隊員。完整候選順序也用於固定演練。
+    if (own(draw,"excludeIds")) {
+      const skipped = names(draw.excludeIds, p + ".excludeIds");
+      skipped.forEach(id => identity(id, p + ".excludeIds"));
+      check(draw.kind === "unique" && !draw.modes && fixed.length === roles.length,
+        p + " 排除先前點名需使用完整候選順序的無條件 unique");
+      check(n + skipped.length <= roles.length, p + " 排除後人數不足");
+    }
     if (draw.modes) {
       check(draw.kind === "unique" && fixed.length === roles.length, p + " 條件抽選需提供完整候選順序");
       if (!fields(draw.modes, p + ".modes", ["both", "separate"])) return;
@@ -436,15 +444,18 @@ export function drawAssignment(data, {rng, fixed = rng === undefined, mode = "ra
       }
       continue;
     }
+    const skipped = draw.excludeIds?.map(id => entries.get(id));
     const rule = draw.modes?.[mode];
     const target = rule && entries.get(rule.include ?? rule.exclude);
     let picked;
     if (replay) {
       picked = draw.ids.map(id => replay[id]);
       check(picked.every(k => data.roles.includes(k)) && new Set(picked).size === picked.length, "固定點名缺漏、重複或隊員不存在");
+      if (skipped) check(picked.every(k=>!skipped.includes(k)), "固定點名與先前輪次重複");
       if (rule) check(picked.includes(target) === own(rule, "include"), "固定點名與抽選模式不符");
     } else {
       let order = fixed ? draw.fixed : shuffle(data.roles, rng);
+      if (skipped) order = order.filter(k=>!skipped.includes(k));
       if (rule) order = order.filter(k => k !== target);
       // 必選者固定放在本題最後一格，其他人維持抽出順序。
       picked = order.slice(0, draw.ids.length - (rule?.include ? 1 : 0));
