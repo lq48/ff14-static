@@ -410,7 +410,7 @@ function sideOf(b) {
   return n >= 1 && n <= 40 ? { side: true, n } : { side: true };
 }
 /* 演練 ID 只查登錄表，不拿文章內容組合模組或資料網址。 */
-const naelModule = (retry = "") => import("./arena-nael.js?v=17" + retry);
+const naelModule = (retry = "") => import("./arena-nael.js?v=18" + retry);
 // 只接受下方列出的固定路徑，文章匯入的自訂資料仍可覆寫範本。
 function drillTemplate(id, name, version = 1) {
   return [id, {name, load:lazyAction("演練", async retry => {
@@ -464,9 +464,9 @@ function drillTime(value) {
   return /^\d+(?:\.\d+)?$/.test(s) ? Number(s) : s;
 }
 const invalidDrill = "演練資料有誤，請聯絡攻略作者";
-const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=10" + retry));
+const loadValidator = lazyAction("演練驗證", retry => import("./arena-drill.js?v=11" + retry));
 const loadCalibration = lazyAction("校對工具", async retry => {
-  const tools = await import("./drill-calibrate-ui.js?v=9" + retry);
+  const tools = await import("./drill-calibrate-ui.js?v=10" + retry);
   await tools.loadStyle(retry);
   return tools;
 });
