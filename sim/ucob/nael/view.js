@@ -192,7 +192,7 @@ function cleanseEffect(){
  ctx.restore()
 }
 function badge(text,color,left){
- const n=left==null?'':Math.min(text==='雷'?5:60,Math.max(0,Math.ceil(left-t-1e-6)))
+ const n=left==null?'':left-t<=9.9?countdownText(left-t):Math.min(60,Math.ceil(left-t-1e-6))
  const icon=statusInfo[text]
  if(icon&&statusArt[icon[0]]){
   const label=icon[1]+' '+n+' 秒'
@@ -260,7 +260,7 @@ function update(){
   if(ownBar.lastBadges!==badges[me]){ownBar.innerHTML=badges[me];ownBar.lastBadges=badges[me]}
  }
  $('cast').hidden=!casting||!!death
- $('spell').textContent='凶鳥尖喙　'+half(126.1-t)+' 秒'
+ $('spell').textContent='凶鳥尖喙　'+practiceRemaining(126.1-t)
  $('fill').style.width=100*clamp((t-122.1)/4)+'%'
  $('death').hidden=!death
  $('death').firstElementChild.textContent=death?(wipe?'滅團　·　':'死亡　·　')+death+'　 R 重來':''
@@ -268,7 +268,7 @@ function update(){
  $('clock').textContent=fmt(t)
  $('cue').textContent=done?'演練完成':death?(wipe?'全隊覆滅':'練習失敗'):auto?'自動示範':help?'提示模式':'實戰模式'
  const next=data.events.find(e=>e.t>t&&[9915,9916,9917,9918,9925,9928,9910].includes(e.aid))
- $('warnings').textContent=show&&!death&&next&&next.t-t<=5.2?next.name+'　'+half(next.t-t)+' 秒':''
+ $('warnings').textContent=show&&!death&&next&&next.t-t<=5.2?next.name+'　'+practiceRemaining(next.t-t):''
  const phase=t<59.2?0:t<92.7?1:2
  $('title').textContent=done?(auto?'示範完成':'練習成功'):t>=122.1?'尖喙　·　換坦':'台詞'+'一二三'[phase]+(show?'　·　'+['雙雷與月環','分攤與三火','凶鳥衝'][phase]:'')
  $('hint').textContent=death?'按 R 重試同一組，或重抽更換點名。':done?'已完成換坦，停在台詞四之前。':show?coach():ready?'按開始或空白鍵。觀察台詞、橙色火線與小隊倒數。開提示可看範圍和走位。':'看台詞與小隊狀態。雷依小隊順序分左右，死宣依初始秒數踩圈。'

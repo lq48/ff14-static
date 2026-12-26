@@ -3,8 +3,8 @@ const ids=names.map((_,i)=>i),idx=r=>names.indexOf(r),O=[0,0],A=[0,8],S=[0,-9.35
 const steps=[[30.8,'台詞一'],[39.8,'一火'],[51.8,'二火'],[59.2,'台詞二'],[74,'三雷'],[82,'三火'],[92.7,'台詞三'],[102.4,'四火'],[122.1,'換坦']]
 const half=n=>Math.round(n*2)/2
 const fmt=seconds=>{
- const s=half(seconds)
- return [Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,'0')).join(':')+(Number.isInteger(s)?'':'.5')
+ const tenths=Math.round(seconds*10)
+ return String(Math.floor(tenths/600)).padStart(2,'0')+':'+((tenths%600)/10).toFixed(1).padStart(4,'0')
 }
 const add=(a,b)=>a.map((x,i)=>x+b[i]),disk=(r,a)=>[r*Math.sin(a),r*Math.cos(a)]
 let data,r,checkpoint=30.8,circles,boss,jumpPos,modelBoss,phase1,phase2,stackTarget,sequence,party,swapped,impact,quiet=false,wipe=false,cleanse=null

@@ -47,6 +47,14 @@ const practiceCatalog = new Map([
     roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
     start: 0, end: 39.2, radius: 21, template: 'tenstrikeTemplate',
     controls: ['sim/ucob/tenstrike/view.js','sim/ucob/tenstrike/controls.js']
+  }],
+  ['ucob-p3-grand-octet', {
+    title:'群龍的八重奏', duty:'絕巴哈姆特', phase:'P3 · 06', strategy:'Minto 三補 · 坦 LB3',
+    summary:'看巴哈與奈爾判斷起跑方向，沿場邊誘導五龍，辨認最後引導者，再練四塔與旋風。',
+    art:'sim/ucob/floor.png', scene:'sim/ucob/scene.js', script:'sim/ucob/grand-octet/fight.js',
+    roles:['MT','ST','H1','H2','H3','D1','D2','D3'], composition:'2 T　3 H　3 D',
+    start:0,end:44.7,radius:21,template:'octetTemplate',
+    controls:['sim/ucob/grand-octet/view.js','sim/ucob/grand-octet/controls.js']
   }]
 ])
 const query = new URLSearchParams(location.search)
@@ -86,7 +94,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = path.startsWith('sim/ucob/nael/') ? 17 : 15
+    const version = 19
     script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject

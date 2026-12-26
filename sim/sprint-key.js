@@ -18,7 +18,8 @@ const handleSprintKey=(()=>{
  const legend=$('legend'),template=legend.innerHTML
  const actions=[
   {id:'sprint',name:'疾跑',fallback:'Shift',trigger:()=>sprint()},
-  {id:'swap',name:'換坦',fallback:'KeyQ',trigger:()=>swap()}
+  $('lb') ? {id:'lb',name:'坦 LB3',fallback:'KeyL',trigger:()=>useLB()}
+          : {id:'swap',name:'換坦',fallback:'KeyQ',trigger:()=>swap()}
  ]
  function read(a){
   try{
@@ -44,8 +45,8 @@ const handleSprintKey=(()=>{
   row.append(edit)
   edit.onclick=()=>openEditor(a)
  }
- const [runKey,swapKey]=actions
- const active=()=>actions.filter(a=>a.button&&(a===runKey||me<2))
+ const [runKey,tankKey]=actions
+ const active=()=>actions.filter(a=>a.button&&(a===runKey||me===0||(a.id==='swap'&&me===1)))
  function trigger(code){
   const action=active().find(a=>a.code===code)
   if(!action)return false
@@ -73,12 +74,14 @@ const handleSprintKey=(()=>{
  const status=dialog.querySelector('output'),[resetKey,cancel]=dialog.querySelectorAll('button')
  function render(){
   pending=null
-  const label=labels[runKey.code],tank=labels[swapKey.code]
+  if(tankKey.id==='lb'&&tankKey.code===runKey.code)
+   tankKey.code=runKey.code==='KeyL'?'KeyQ':'KeyL'
+  const label=labels[runKey.code],tank=labels[tankKey.code]
   runKey.button.querySelector('kbd').textContent=label
   runKey.button.title='按 '+label+' 啟動，持續 10 秒，冷卻 60 秒'
-  if(swapKey.button){
-   swapKey.button.dataset.key=tank
-   swapKey.button.title='尖喙讀條中按 '+tank+' 換坦'
+  if(tankKey.button){
+   tankKey.button.dataset.key=tank
+   tankKey.button.title=tankKey.id==='lb'?'MT 按 '+tank+' 施放坦 LB3':'尖喙讀條中按 '+tank+' 換坦'
   }
   legend.innerHTML=template.replace('Shift 疾跑',label+' 疾跑')
   revision++

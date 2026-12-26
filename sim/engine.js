@@ -211,13 +211,14 @@ function drawMap(){
 }
 // 僅供顯示，判定、進度條和回放都保留原值。倒數未結束時避免提前顯示 0。
 const practiceHalf = n => Math.round(n * 2) / 2
-const practiceSeconds = n => practiceHalf(n) + ' 秒'
-const practiceRemaining = n => n > 0 && n < .25 ? '＜0.5 秒' : practiceSeconds(Math.max(0,n))
+const practiceSeconds = n => n.toFixed(1) + ' 秒'
+const countdownText = n => (n>0 ? Math.max(1,Math.ceil(n*10-1e-8))/10 : 0).toFixed(1)
+const practiceRemaining = n => countdownText(n) + ' 秒'
 function updateSprint(){
  const canSprint=!auto&&!death&&(run||ready)
  $('sprint').disabled=!canSprint||sprintCD>0
  $('sprint').style.setProperty('--remaining',sprintLeft*10+'%')
- $('sprintState').textContent=auto?'示範中':sprintLeft?'疾跑 '+practiceRemaining(sprintLeft)+' · 冷卻 '+Math.ceil(sprintCD)+' 秒':sprintCD?'冷卻 '+practiceRemaining(sprintCD):!canSprint?'未啟用':'跑速 +30% · 10 秒'
+ $('sprintState').textContent=auto?'示範中':sprintLeft?'疾跑 '+practiceRemaining(sprintLeft)+' · 冷卻 '+practiceRemaining(sprintCD):sprintCD?'冷卻 '+practiceRemaining(sprintCD):!canSprint?'未啟用':'跑速 +30% · 10 秒'
  $('sprint').classList.toggle('cooling',sprintCD>0&&!sprintLeft)
 }
 

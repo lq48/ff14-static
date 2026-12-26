@@ -243,7 +243,7 @@ function update(){
  $('spell').textContent=(t<37?'進軍的三重奏':'三王俯衝')+'　'+practiceRemaining(remain)
  $('fill').style.width=100*clamp(1-remain/4)+'%'
  $('death').hidden=!death
- $('who').textContent=(auto?'示範':'操作')+'　'+n;$('clock').textContent='0:'+practiceHalf(t);$('cue').textContent=t<59.5?'本階段剩 '+practiceRemaining(until-t):'完成';$('title').textContent=name;$('hint').textContent=hint;$('track').value=t;$('timer').textContent='0:33 → 0:59.5';$('go').textContent=run?'暫停':t>=59.5?'開始練習':auto?'繼續示範':t===33?'開始練習':'繼續';$('demo').textContent=auto?'退出示範':'示範'
+ $('who').textContent=(auto?'示範':'操作')+'　'+n;$('clock').textContent='0:'+t.toFixed(1);$('cue').textContent=t<59.5?'本階段剩 '+practiceRemaining(until-t):'完成';$('title').textContent=name;$('hint').textContent=hint;$('track').value=t;$('timer').textContent='0:33 → 0:59.5';$('go').textContent=run?'暫停':t>=59.5?'開始練習':auto?'繼續示範':t===33?'開始練習':'繼續';$('demo').textContent=auto?'退出示範':'示範'
  if(!help&&t<59.5){
   $('cue').textContent='實戰模式'
   $('title').textContent='進軍的三重奏'

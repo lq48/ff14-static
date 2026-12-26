@@ -6,7 +6,9 @@ const mitigation=(()=>{
     blackfire:[[75,0],[79,4],[83,8.4],[86,11.4],[87,12.4],[94,18.5],[96,20.4],[97,22.3],[104,29]],
     fellruin:[[122,0],[130,4],[140,13.5],[147,20.1,'乙太失控'],[147,20.5],[150,23.8],[155,28.8]],
     heavensfall:[[179,0],[183,4],[191,12.5],[197,18.5],[199,20.1],[201,22.5],[204,25.7],[206,27.3],[213,35],[218,39.8]],
-    tenstrike:[[241,0],[245,4],[249,8.3],[253,11.4],[254,12.3],[256,14.3],[260,18.3],[261,19.3],[267,25.5],[272,30.5],[280,38.6]]
+    tenstrike:[[241,0],[245,4],[249,8.3],[253,11.4],[254,12.3],[256,14.3],[260,18.3],[261,19.3],[267,25.5],[272,30.5],[280,38.6]],
+    // Phase clock from the team's P3-6 drill. Integer planner rows use the closest event.
+    octet:[[298,0],[302,4],[306,7.3],[311,12.4],[315,16.4],[318,19.4],[322,23.4],[324,25.4],[326,27.4],[328,29.4],[330,31.4],[332,33.7],[334,35.5],[335,36.4],[337,38.7],[340,41.5],[341,42.7],[342,43.5],[342,44,'旋風'],[343,44.7]]
   }
   const preference='ucob-skill-hints'
   function align(marks,time,event){
@@ -23,7 +25,10 @@ const mitigation=(()=>{
   }
   const node=(tag,cls,text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n}
   const tidy=s=>String(s||'').replace(/[\s（）()]/g,'').toLowerCase()
-  const seconds=s=>{const m=String(s||'').trim().match(/^(\d+)(?::(\d+))?$/);return !m?null:m[2]?+m[1]*60+ +m[2]:+m[1]}
+  const seconds=s=>{
+    const m=String(s??'').trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/)
+    return m?Number(m[1]||0)*60+Number(m[2]):null
+  }
   function fromPlan(rows,slot,skills,marks){
     const times=rows.map(r=>seconds(r.t)),result=[]
     rows.forEach((row,i)=>{
@@ -35,7 +40,8 @@ const mitigation=(()=>{
         if(a<0||b>=rows.length)return
         time=times[a]+(times[b]-times[a])*(i-a)/(b-a)
       }
-      const impact=align(marks,time,row.mech)
+      const impact=marks===anchors.octet&&!Number.isInteger(time)&&times[i]!==null
+        ? time-298.4 : align(marks,time,row.mech)
       if(impact===null)return
       for(const key of slot.a?.[row.id]||[]){
         const sk=skills.find(s=>s.id===key)

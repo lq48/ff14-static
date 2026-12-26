@@ -508,6 +508,9 @@ function practiceLink(b, compact = false) {
   } else if (b.src === "ucob-p3-tenstrike") {
     url = "sim.html?drill=ucob-p3-tenstrike";
     label = "3D 練習 · 連擊（Minto 三補） ↗";
+  } else if (b.src === "ucob-p3-grand-octet") {
+    url = "sim.html?drill=ucob-p3-grand-octet";
+    label = "3D 練習 · 群龍（Minto 三補） ↗";
   } else if (b.src !== "ucob-p3-quickmarch") return "";
   const link = `<a class="${compact ? "g-toc-sim" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
@@ -858,9 +861,11 @@ function viewHTML(g) {
   if (!bs.length) h += '<p class="hint">這篇還沒有內容。</p>';
   const ed = !desk.preview && canEdit(g), pen = b => ed ? '<button type="button" class="vedit" data-a="editat" data-b="' + esc(b.id) + '" aria-label="編輯這裡" title="編輯這裡">' + IC.edit + '</button>' : "";
   // Extend the existing tools list at render time without editing the team's saved guide.
-  const toolList = did === "ucob" && !bs.some(b => [b.text,...(b.items || [])].some(x => x?.includes("drill=ucob-p3-tenstrike")))
-    ? bs.find(b => b.t === "ul" && b.items.some(x => x.includes("drill=ucob-p3-heavensfall"))) : null;
-  const one = b => '<div class="vb" data-vb="' + esc(b.id) + '">' + blockView(b, b === toolList) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
+  const toolList = did === "ucob" && bs.find(b => b.t === "ul" &&
+    b.items.some(x => /drill=ucob-p3-(heavensfall|tenstrike|grand-octet)/.test(x)));
+  const missingTools = ["tenstrike","grand-octet"].filter(key =>
+    !bs.some(b => [b.text,...(b.items || [])].some(x => x?.includes("drill=ucob-p3-"+key))));
+  const one = b => '<div class="vb" data-vb="' + esc(b.id) + '">' + blockView(b, b === toolList ? missingTools : []) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
   let wide = false;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
@@ -874,15 +879,19 @@ function viewHTML(g) {
   if (wide) h = h.replace('<article class="art">', '<article class="art wide">');
   return h + '</article>';
 }
-function blockView(b, addTenstrike = false) {
+function blockView(b, missingTools = []) {
   const cap = b.cap ? '<figcaption>' + esc(b.cap) + '</figcaption>' : "";
   if (b.t === "h") { const tg = b.sub ? "h4" : "h3"; return '<' + tg + ' class="bh' + (b.sub ? " sub" : "") + '" id="b-' + esc(b.id) + '">' + esc(b.text) + '<a class="anc" href="#b-' + esc(b.id) + '" aria-label="這一段的連結" data-a="copylink" data-b="' + esc(b.id) + '">#</a></' + tg + '>'; }
   if (b.t === "p") return prose(b.text, rich, esc);
   if (b.t === "ul") {
     const items = b.items.map(x => '<li>' + rich(x) + '</li>');
-    if (addTenstrike) {
-      const after = b.items.findIndex(x => x.includes("drill=ucob-p3-heavensfall")) + 1;
-      items.splice(after, 0, '<li><a class="gl" href="sim.html?drill=ucob-p3-tenstrike" target="_blank" rel="noopener">P3・05 連擊的三重奏（3D 練習）</a></li>');
+    for (const key of missingTools) {
+      const last = key === "grand-octet";
+      const before = items.findIndex(x => x.includes("drill=ucob-p3-grand-octet"));
+      const prev = items.findIndex(x => x.includes("drill=ucob-p3-"+(last?"tenstrike":"heavensfall")));
+      const at = !last && before>=0 ? before : prev>=0 ? prev+1 : items.length;
+      const title = last ? "06 群龍的八重奏" : "05 連擊的三重奏";
+      items.splice(at, 0, '<li><a class="gl" href="sim.html?drill=ucob-p3-'+key+'" target="_blank" rel="noopener">P3・'+title+'（3D 練習）</a></li>');
     }
     return '<ul class="bul blk">' + items.join("") + '</ul>';
   }
