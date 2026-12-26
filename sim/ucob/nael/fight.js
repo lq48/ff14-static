@@ -15,7 +15,7 @@ const path=(i,s)=>{
  return mix(a,b,clamp((s-t0)/(t1-t0)))
 }
 const circleMarks={'3':S,'4':O,A,'2':E}
-const whiteOrder=steel=>steel?['3','A','4']:['4','A','2']
+const whiteOrder=steel=>steel?['3','4','A']:['4','A','2']
 function configureCircles(){
  r.orders=[['3','4'],whiteOrder(phase2===9915),whiteOrder(r.marker===3)]
  const labels=r.orders.flat()
@@ -57,17 +57,21 @@ function schedule(){
   const away=i===f?[0,6.4]:near(O)
   if(phase2===9915){
    stay(66.1,68.12,near(S))
-   // 鋼鐵 3 → A → 4。6 秒先跟到 A，再回 3 踩圈。
-   stay(71.1,72.34,near(A))
+   stay(69.95,72.34,near(O))
    const sign=side[2]===1?1:-1
-   if(doom[1]===0)put(75.14,S)
-   stay(76.45,76.55,near(O))
-   if(doom[1]===1)put(78.12,A)
-   if(side[2]>=0)stay(79.8,80.32,[sign*7,doom[1]===1?8:0])
-   else if(doom[1]!==1)stay(78,80.32,[0,-5.7])
-   if(doom[1]===2)put(81.65,O)
-   else if(side[2]>=0)put(81.65,[sign*3,0])
-   else put(81.65,doom[1]===1?[0,3]:[0,-3])
+   if(doom[1]===0){
+    // Return south for the short doom, then skirt the second blast.
+    put(73.92,S);put(75.27,[sign*5,-4]);put(76.55,[sign*5,2])
+   }else stay(73.96,76.55,near(A))
+   if(doom[1]===1)put(78.12,O)
+   if(side[2]>=0){
+    stay(80,80.32,[sign*7,doom[1]===2?5:0])
+   }else if(doom[1]===2)stay(77.95,79.55,[3,2])
+   else {
+    if(doom[1]!==1)put(78.2,doom[1]===0?[-3,1]:[2.5,2])
+    put(79.97,near(O))
+   }
+   if(doom[1]===2)put(81.65,A)
   }else{
    put(68.12,near(O))
    stay(69.8,72.34,near(A))
@@ -87,30 +91,25 @@ function schedule(){
   stay(85.5,97.92,oct(i))
   const landing=oct(idx(r.jump))
   const inPos=dist(landing)>4.8?mix(landing,O,4.8/dist(landing)):O
-  // 落地後直奔 3。最南的八方位置也要讓 3 號全員在鋼鐵外。
+  // 八方以起跳前的王心為準。即使跳到南側，3 號集合點仍在鋼鐵外。
   stay(100.94,101.04,steel?near(S):near(inPos))
   const bait=add(ringCentre,disk(.62,i*pi/4))
   stay(103.25,104.72,bait)
   if(side[3]>=0){
    const sign=side[3]?1:-1
    put(106.15,add(first,[sign*7,0]))
-   put(107.53,add(second,[sign*6.5,steel?-5:-2]))
+   put(107.53,add(second,[sign*6.5,-2]))
   }
   stay(108.8,108.93,near(second))
-  if(steel){
-   if(doom[2]===0)put(111.73,ringCentre)
-   stay(112.98,113.04,near(third))
-   if(doom[2]===1)put(114.7,second)
-   else stay(114.6,116.12,[0,-5.7])
-  }else if(doom[2]===0){
+  if(doom[2]===0){
    put(110.96,ringCentre)
    put(112.08,add(first,[-4,2]))
    put(114.45,add(second,[-4,1]))
   }else{
    stay(110.65,113.04,near(third))
    if(doom[2]===1)put(114.7,second)
-   else stay(115.35,116.1,near(O))
   }
+  if(doom[2]!==0&&doom[2]!==1)stay(115.35,116.1,steel?[2,-.5]:near(O))
   if(doom[2]===2)put(117.83,third)
   put(120,near(O));put(131.3,near(O))
   return frames
@@ -298,7 +297,7 @@ function advance(dt,reference){
   if(prev<c.lock&&t>=c.lock){
    c.point=pos[c.owner].slice()
    {
-    const arrival=[45.56,48.6,phase2===9915?75.14:73.92,78.12,phase2===9915?81.65:81.45,r.marker===3?111.73:110.96,114.7,117.83][circles.indexOf(c)]
+    const arrival=[45.56,48.6,73.92,78.12,phase2===9915?81.65:81.45,110.96,114.7,117.83][circles.indexOf(c)]
     const frame=route[c.target].find(f=>f[0]===arrival)
     if(frame)frame[1]=c.point
    }

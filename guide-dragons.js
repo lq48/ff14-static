@@ -48,7 +48,7 @@ function doom() {
   return `<div class="dg-doom"><b>初始秒數與踩圈位置</b>
     <table><thead><tr><th>死宣</th><th>台詞一</th><th>二、三<br>鋼鐵</th><th>二、三<br>月環</th></tr></thead>
     <tbody>${[6,10,16].map((t,i)=>`<tr><th>${sign(4)} ${t} 秒</th>
-      <td>${["3 號","4 號","—"][i]}</td><td>${["3 號","A 點","4 號"][i]}</td><td>${["4 號","A 點","2 號"][i]}</td></tr>`).join("")}</tbody></table>
+      <td>${["3 號","4 號","—"][i]}</td><td>${["3 號","4 號","A 點"][i]}</td><td>${["4 號","A 點","2 號"][i]}</td></tr>`).join("")}</tbody></table>
     <small>台詞一在 4 號吃一火，等第二個大白圈出現再分開。</small></div>`;
 }
 

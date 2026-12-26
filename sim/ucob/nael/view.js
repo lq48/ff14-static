@@ -223,14 +223,14 @@ function coach(){
  if(t<68.1)return '留在 '+a+' 放第一圈。順序 '+r.orders[1].join(' → ')+'。'
  if(t<72.3)return '一起去 '+b+' 放第二圈，6 秒死宣也先跟。'
  if(t<76.5){
-  if(doom[1]===0)return party[me].doom?'回踩 '+a+' 的小白圈。':phase2===9915?'踩完 3 立即回 4 放第三圈。':'繞過 A 的大圈，追去 2。'
+  if(doom[1]===0)return party[me].doom?'回踩 '+a+' 的小白圈。':phase2===9915?'從側面繞過 4 的大圈，避開 A。':'繞過 A 的大圈，追去 2。'
   return '去 '+c+' 放第三圈，留意死宣和雷。'
  }
  if(party[me].doom&&doom[1]===1)return '先回 '+b+' 解死宣，'+(party[me].thunder?'再往外放雷。':'再避開人群。')
  if(t<thunderTimes[2]&&party[me].thunder)return '先往外放雷，留出 '+b+' 和 '+c+' 的通道。'+(doom[1]===2?'雷炸後立刻踩 '+c+'。':'')
  if(t<fireTimes[2]){
   if(party[me].doom)return '等 '+c+' 的小圈生效再踩。'+(f?'你不吃三火。':'然後回 4。')
-  if(phase2===9915&&t<81.65)return '先離開 4 號大圈，讓 16 秒死宣踩完再集合。'
+  if(phase2===9915&&t<78.2)return '離開 A 的大圈，先讓 10 秒死宣踩 4。'
   return f?'你單吃過二火，三火留外。':'七人在 4 吃三火。'
  }
  if(t<97.9)return '以奈爾起跳前的位置為中心，八方往 '+['北','東北','東','東南','南','西南','西','西北'][data.clockwiseFromNorth.indexOf(role)]+'。與鄰位超過 3 米，等王落地再動。'
@@ -240,10 +240,10 @@ function coach(){
  if(t<thunderTimes[3]&&party[me].thunder)return '往'+side(3)+'側外放雷，避開大圈，雷炸後從外側繞回 '+second+'。'
  if(t<108.9)return '記住實際首圈位置，去 '+second+' 放第二圈。'
  if(party[me].doom&&doom[2]===0)return '回頭踩第一個小圈。找實際位置，別只看場標。'
- if(r.marker===3&&doom[2]===0&&t<113)return '踩完第一圈直接去 4 放第三圈。'
- if(t<113)return '前往 '+third+' 號放第三圈。'
+ if(r.marker===3&&doom[2]===0&&t<113)return '踩完 3，從側面繞開 4 的大圈，跟隊往 A。'
+ if(t<113)return '前往 '+third+' 放第三圈。'
  if(party[me].doom)return doom[2]===1?'踩 '+second+' 的小圈。':'等第三圈爆炸，再踩 '+third+' 的小圈。'
- if(r.marker===3&&t<117.83)return '離開 4 號大圈，等 16 秒死宣踩完再回 4。'
+ if(r.marker===3&&t<114.7)return '先離開 A，讓 10 秒死宣踩完 4 號再回中。'
  return '回 4 集合。'+(me<2&&!swapped?'尖喙讀條中按 '+$('swap').dataset.key+' 換坦。':'等待坦克交接。')
 }
 
