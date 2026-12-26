@@ -66,7 +66,7 @@ const base={
   {
    "t": 36,
    "name": "月環",
-   "action": "進王心 6 m 內，判定後全員往南跑到 3。",
+   "action": "進王心 6 米內，判定後全員往南跑到 3。",
    "aid": 9916,
    "kind": "state"
   },
@@ -95,7 +95,7 @@ const base={
   {
    "t": 39.1,
    "name": "鋼鐵／分攤",
-   "action": "在 3 號疊緊，離王超過 8.55 m，等第一圈定位。",
+   "action": "在 3 號疊緊，離王至少 9 米，等第一圈定位。",
    "aid": [
     9915,
     9917
@@ -126,7 +126,7 @@ const base={
   {
    "t": 42.7,
    "name": "大白圈爆炸 · 3",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -154,7 +154,7 @@ const base={
   {
    "t": 46.9,
    "name": "大白圈爆炸 · 4",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -309,7 +309,7 @@ const base={
   {
    "t": 71.1,
    "name": "大白圈爆炸 · 4",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -323,7 +323,7 @@ const base={
   {
    "t": 72.3,
    "name": "大白圈定位 · A",
-   "action": "6 秒回踩 4 再追隊，其他人去 2。",
+   "action": "6 秒回踩第一圈再追隊，其他人去放第三圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -351,7 +351,7 @@ const base={
   {
    "t": 75.3,
    "name": "大白圈爆炸 · A",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -365,7 +365,7 @@ const base={
   {
    "t": 76.5,
    "name": "大白圈定位 · 2",
-   "action": "10 秒回踩第二圈，雷往外放，主隊回 4。",
+   "action": "10 秒回踩 A，雷往外放，其他人離開第三圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -401,7 +401,7 @@ const base={
   {
    "t": 79.5,
    "name": "大白圈爆炸 · 2",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -443,35 +443,35 @@ const base={
   {
    "t": 86.7,
    "name": "巴哈姆特之爪 1/5",
-   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 m。",
+   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 米。",
    "aid": 9909,
    "kind": "state"
   },
   {
    "t": 87.5,
    "name": "巴哈姆特之爪 2/5",
-   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 m。",
+   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 米。",
    "aid": 9909,
    "kind": "estimate"
   },
   {
    "t": 88.3,
    "name": "巴哈姆特之爪 3/5",
-   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 m。",
+   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 米。",
    "aid": 9909,
    "kind": "estimate"
   },
   {
    "t": 89.1,
    "name": "巴哈姆特之爪 4/5",
-   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 m。",
+   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 米。",
    "aid": 9909,
    "kind": "estimate"
   },
   {
    "t": 89.9,
    "name": "巴哈姆特之爪 5/5",
-   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 m。",
+   "action": "MT 承傷，補師跟血。保持八方，鄰位距離超過 3 米。",
    "aid": 9909,
    "kind": "state"
   },
@@ -503,7 +503,7 @@ const base={
   {
    "t": 97.9,
    "name": "凶鳥衝",
-   "action": "跳一人。其他人在落點 3 m 內會被擊飛。更新王心。",
+   "action": "跳一人。其他人在落點 3 米內會被擊飛。更新王心。",
    "aid": 9918,
    "kind": "state"
   },
@@ -525,7 +525,7 @@ const base={
   {
    "t": 101,
    "name": "鋼鐵／月環",
-   "action": "以新王心進退。月環盡量在 4、鋼鐵盡量在 3 誘導首圈。",
+   "action": "月環貼王後回 4，鋼鐵直接去 3。",
    "aid": [
     9915,
     9916
@@ -577,7 +577,7 @@ const base={
   {
    "t": 107.7,
    "name": "大白圈爆炸 · 實際首圈",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -619,7 +619,7 @@ const base={
   {
    "t": 111.9,
    "name": "大白圈爆炸 · A",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -640,7 +640,7 @@ const base={
   {
    "t": 113,
    "name": "大白圈定位 · 2",
-   "action": "10 秒回第二圈，16 秒等第三個小圈，其他人回 4。",
+   "action": "10 秒回 A，其他人先離開大圈，讓 16 秒踩第三個小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -675,7 +675,7 @@ const base={
   {
    "t": 116,
    "name": "大白圈爆炸 · 2",
-   "action": "避開 4 m。約一秒後才出現可解死宣的小圈。",
+   "action": "避開 4 米。約一秒後才出現可解死宣的小圈。",
    "aid": 9930,
    "kind": "state"
   },
@@ -1026,8 +1026,8 @@ function generate(base,mode,me,branch){
  const desc=marker+' 號附近'
  d.run={mode,me,pair,fires,doom,id,marker,action,bait,desc}
  const q=atTime(92.7);q.name='台詞三 · '+id;q.yellIds=[id];q.action='凶鳥衝 → '+action+'。以奈爾起跳前的位置為中心散開，等王落地。'
- d.run.jump=one(roles);atTime(97.9).action='奈爾跳向 '+d.run.jump+'。落地後以新王心判斷進退。'
- Object.assign(atTime(101),{aid:id===6497?9916:9915,name:action,action:(id===6497?'貼新王心':'遠離新王心')+'，判定後集合吃火，首圈盡量往 '+marker+' 號帶。'})
+ d.run.jump=one(roles);atTime(97.9).action='奈爾跳向 '+d.run.jump+'。'+(id===6496?'落地後直接去 3 號。':'落地後貼王。')
+ Object.assign(atTime(101),{aid:id===6497?9916:9915,name:action,action:(id===6497?'貼新王心':'留在 3 號')+'，判定後集合吃火，首圈盡量往 '+marker+' 號帶。'})
  atTime(102.4).action=p[3]+' 中雷。'+line+(pair[3].includes(line)?' 四火兼雷':' 帶四火，沒有雷')+'。先集合吃火。'
  atTime(104.5).action='八人吃火，首圈在 '+marker+' 號附近定位後 '+p[3]+' 離隊。'
  return d

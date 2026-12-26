@@ -223,25 +223,27 @@ function coach(){
  if(t<68.1)return '留在 '+a+' 放第一圈。順序 '+r.orders[1].join(' → ')+'。'
  if(t<72.3)return '一起去 '+b+' 放第二圈，6 秒死宣也先跟。'
  if(t<76.5){
-  if(doom[1]===0)return party[me].doom?'回踩 '+a+' 的小白圈。':phase2===9915?'從側面繞過 4 的大圈，避開 A。':'繞過 A 的大圈，追去 2。'
+  if(doom[1]===0)return party[me].doom?'回踩 '+a+' 的小白圈。':phase2===9915?'踩完 3 立即回 4 放第三圈。':'繞過 A 的大圈，追去 2。'
   return '去 '+c+' 放第三圈，留意死宣和雷。'
  }
  if(party[me].doom&&doom[1]===1)return '先回 '+b+' 解死宣，'+(party[me].thunder?'再往外放雷。':'再避開人群。')
  if(t<thunderTimes[2]&&party[me].thunder)return '先往外放雷，留出 '+b+' 和 '+c+' 的通道。'+(doom[1]===2?'雷炸後立刻踩 '+c+'。':'')
  if(t<fireTimes[2]){
   if(party[me].doom)return '等 '+c+' 的小圈生效再踩。'+(f?'你不吃三火。':'然後回 4。')
-  if(phase2===9915&&t<78.2)return '離開 A 的大圈，先讓 10 秒死宣踩 4。'
+  if(phase2===9915&&t<81.65)return '先離開 4 號大圈，讓 16 秒死宣踩完再集合。'
   return f?'你單吃過二火，三火留外。':'七人在 4 吃三火。'
  }
  if(t<97.9)return '以奈爾起跳前的位置為中心，八方往 '+['北','東北','東','東南','南','西南','西','西北'][data.clockwiseFromNorth.indexOf(role)]+'。與鄰位超過 3 米，等王落地再動。'
- if(t<quotes[2].second.t)return (r.marker===3?'遠離':'貼近')+'奈爾的新落點，接著往 '+first+' 號集合。'
+ if(t<quotes[2].second.t)return r.marker===3?'全員直接跑到 3 號，留在那裡吃四火。':'貼近奈爾的新落點，月環結束後回 4 號。'
  if(t<fireTimes[3])return '往 '+first+' 號靠攏。八人吃四火，中雷也要等火球命中才走。'
  if(t<104.7)return '等首圈在 '+first+' 號附近定位再離隊。'
  if(t<thunderTimes[3]&&party[me].thunder)return '往'+side(3)+'側外放雷，避開大圈，雷炸後從外側繞回 '+second+'。'
  if(t<108.9)return '記住實際首圈位置，去 '+second+' 放第二圈。'
  if(party[me].doom&&doom[2]===0)return '回頭踩第一個小圈。找實際位置，別只看場標。'
+ if(r.marker===3&&doom[2]===0&&t<113)return '踩完第一圈直接去 4 放第三圈。'
  if(t<113)return '前往 '+third+' 號放第三圈。'
  if(party[me].doom)return doom[2]===1?'踩 '+second+' 的小圈。':'等第三圈爆炸，再踩 '+third+' 的小圈。'
+ if(r.marker===3&&t<117.83)return '離開 4 號大圈，等 16 秒死宣踩完再回 4。'
  return '回 4 集合。'+(me<2&&!swapped?'尖喙讀條中按 '+$('swap').dataset.key+' 換坦。':'等待坦克交接。')
 }
 
@@ -258,7 +260,7 @@ function update(){
   if(ownBar.lastBadges!==badges[me]){ownBar.innerHTML=badges[me];ownBar.lastBadges=badges[me]}
  }
  $('cast').hidden=!casting||!!death
- $('spell').textContent='凶鳥尖喙　'+(126.1-t).toFixed(1)+' s'
+ $('spell').textContent='凶鳥尖喙　'+half(126.1-t)+' 秒'
  $('fill').style.width=100*clamp((t-122.1)/4)+'%'
  $('death').hidden=!death
  $('death').firstElementChild.textContent=death?(wipe?'滅團　·　':'死亡　·　')+death+'　 R 重來':''
@@ -266,7 +268,7 @@ function update(){
  $('clock').textContent=fmt(t)
  $('cue').textContent=done?'演練完成':death?(wipe?'全隊覆滅':'練習失敗'):auto?'自動示範':help?'提示模式':'實戰模式'
  const next=data.events.find(e=>e.t>t&&[9915,9916,9917,9918,9925,9928,9910].includes(e.aid))
- $('warnings').textContent=show&&!death&&next&&next.t-t<=5.2?next.name+'　'+(next.t-t).toFixed(1)+' 秒':''
+ $('warnings').textContent=show&&!death&&next&&next.t-t<=5.2?next.name+'　'+half(next.t-t)+' 秒':''
  const phase=t<59.2?0:t<92.7?1:2
  $('title').textContent=done?(auto?'示範完成':'練習成功'):t>=122.1?'尖喙　·　換坦':'台詞'+'一二三'[phase]+(show?'　·　'+['雙雷與月環','分攤與三火','凶鳥衝'][phase]:'')
  $('hint').textContent=death?'按 R 重試同一組，或重抽更換點名。':done?'已完成換坦，停在台詞四之前。':show?coach():ready?'按開始或空白鍵。觀察台詞、橙色火線與小隊倒數。開提示可看範圍和走位。':'看台詞與小隊狀態。雷依小隊順序分左右，死宣依初始秒數踩圈。'
@@ -274,7 +276,7 @@ function update(){
  $('swap').disabled=!casting||!run||auto||swapped
  $('swap').className=casting&&!swapped?'on':''
  $('swap').textContent=swapped?'已換坦　·　ST 接王':$('swap').dataset.key+'　'+(me===0?'交仇':'挑釁')+'　·　尖喙讀條時'
- $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → 02:11.3'
+ $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → '+fmt(practice.end)
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':auto?'繼續示範':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'
  Array.from($('roles').children).forEach((b,i)=>{b.className=i===me?'on':'';b.style.color=i===me?'':colors[i]})

@@ -46,9 +46,9 @@ function wings() {
 
 function doom() {
   return `<div class="dg-doom"><b>初始秒數與踩圈位置</b>
-    <table><thead><tr><th>死宣</th><th>台詞一</th><th>台詞二、三</th></tr></thead>
+    <table><thead><tr><th>死宣</th><th>台詞一</th><th>二、三<br>鋼鐵</th><th>二、三<br>月環</th></tr></thead>
     <tbody>${[6,10,16].map((t,i)=>`<tr><th>${sign(4)} ${t} 秒</th>
-      <td>${["3 號","4 號","—"][i]}</td><td>${["4 號","A 點","2 號"][i]}</td></tr>`).join("")}</tbody></table>
+      <td>${["3 號","4 號","—"][i]}</td><td>${["3 號","A 點","4 號"][i]}</td><td>${["4 號","A 點","2 號"][i]}</td></tr>`).join("")}</tbody></table>
     <small>台詞一在 4 號吃一火，等第二個大白圈出現再分開。</small></div>`;
 }
 
@@ -69,7 +69,7 @@ function summary(grid) {
   });
 }
 
-// 從天崩地裂起算。12/23 多場的代表時間，顯示到 0.1 秒以保留相鄰判定的順序。
+// 從天崩地裂起算。12/23 多場的代表時間，繪圖保留實際間距，讀值取最近半秒。
 // 光牙每組依序為地面定位、爆炸、小白圈物件出現。用三個時間，避免將爆炸當成解咒。
 const wingsAt = (...sets) => sets.flatMap(([lock,hit,pool],i) => [
   [lock,hit,"第"+(i+1)+"圈定位至爆炸"], [pool,null,"小圈"]
@@ -91,7 +91,8 @@ const rounds = [
     [[97.8,null,"凶鳥衝"],[101,null,"月環或鋼鐵"],[122,126,"凶鳥尖喙讀條"]]
   ]}
 ];
-const clock = sec => {
+const clock = seconds => {
+  const sec = Math.round(seconds * 2) / 2;
   const whole = Math.floor(sec);
   const mmss = [Math.floor(whole/60),whole%60].map(n=>String(n).padStart(2,"0")).join(":");
   return Number.isInteger(sec) ? mmss : mmss+"."+Math.round((sec-whole)*10);
@@ -102,8 +103,8 @@ function chart(phase) {
   const box = document.createElement("details");
   box.className = "dg-box";
   box.innerHTML = `<summary>查看台詞${"一二三"[phase]}的出招秒數</summary>
-    <small>從 P2 擊退起算，點龍名看約略秒數。光牙上排從大圈定位到爆炸，下排圓點是小圈出現。</small>
-    <div class="dg-time"><div class="dg-axis">${[0,1,2,3,4].map(n=>`<span>${clock(Math.round(start+(end-start)*n/4))}</span>`).join("")}</div></div>`;
+    <small>從 P2 擊退起算，點龍名看約略秒數（取到半秒）。光牙上排從大圈定位到爆炸，下排圓點是小圈出現。</small>
+    <div class="dg-time"><div class="dg-axis">${[0,1,2,3,4].map(n=>`<span>${clock(start+(end-start)*n/4)}</span>`).join("")}</div></div>`;
   const plot = box.querySelector(".dg-time");
   const names = [...dragons,"奈爾"];
   const labels = ["火線至命中","冰球連續命中","點名至爆炸","救世之翼","死宣出現","技能判定"];
