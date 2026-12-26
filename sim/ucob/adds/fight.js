@@ -3,7 +3,7 @@ const ids=names.map((_,i)=>i),O=[0,0],A=[0,114],north=[0,240],pads=waymarks.slic
 const steps=[[0,'雙王回場'],[7,'地火 Ⅰ'],[17.5,'撞球 Ⅰ'],[27,'台詞 Ⅰ'],[39,'旋風 Ⅰ'],[56,'換坦 Ⅰ'],[69,'地火 Ⅱ'],[80.5,'撞球 Ⅱ'],[90,'台詞 Ⅱ'],[102,'旋風 Ⅱ'],[113,'換坦 Ⅱ'],[125,'核爆']]
 const lines=['我自月而來降臨於此，踏過炙熱之地！','我自月而來攜鋼鐵降臨於此！','鋼鐵成為我降臨於此的燃燒之劍！','鋼鐵燃燒吧！成為我降臨於此的刀劍吧！']
 const words=['月環','鋼鐵','凶鳥衝','熱離子光束'],sequences=[[0,2,3],[0,1,2],[1,2,3],[1,3,2]]
-const windows=[[11.4,17.5,'挑釁奈爾'],[57.3,61.3,'交換雙王'],[114.1,118.1,'交換雙王']]
+const windows=[[57.3,61.3,'交換雙王'],[114.1,118.1,'交換雙王']]
 const stepsAt=s=>s>=63?63:0
 const near=(p,q,r)=>dist(p,q)<=unit*r,round=n=>Math.round(n*1e6)/1e6
 const interpolate=(a,b,s,x,y)=>mix(a,b,clamp((s-x)/(y-x)))
@@ -17,7 +17,7 @@ function makeTracks(){
  tracks=ids.map(()=>[])
  const add=(s,ps,rev=false)=>ids.forEach(i=>tracks[i].push([round(s),ps[rev&&i<2?1-i:i]]))
  add(0,[[-58,206],[56,206],[-62,36],[73,-127],[62,36],[-111,108],[111,108],[-73,-127]])
- const opening=[[-28,64],[0,194],...idle.slice(2)]
+ const opening=[[-92,152],[0,194],...idle.slice(2)]
  add(4,opening);add(7.5,opening)
  for(const d of [0,63]){
   const rev=d>0,q=sequences[quotes[+rev]],at=(s,ps)=>add(s+d,ps,rev)
@@ -71,7 +71,7 @@ function plan(){
   const m=d?130.2:53.1
   cast(m,5,'百萬核爆');hit(m,'mega','百萬核爆')
  }
- windows.forEach(([a,b,n],i)=>{if(i)cast(b,4,'死刑 ＋ 凶鳥尖喙');hit(b,'swap',n,i)})
+ windows.forEach(([a,b,n],i)=>{cast(b,4,'死刑 ＋ 凶鳥尖喙');hit(b,'swap',n,i)})
  events.sort((a,b)=>a.at-b.at)
 }
 function randomize(){
@@ -102,7 +102,7 @@ function advanceReplay(s){
 }
 function swap(){
  const i=windows.findIndex(([a,b])=>t>=a&&t<b)
- if(i<0||me>1||(!i&&me!==0)||!run||auto||death)return
+ if(i<0||me>1||!run||auto||death)return
  swaps[i]=true;revision++;sound(2,1.2,.5)
 }
 function burst(p,r,c,inner=0){flashes.push({p,r,c,inner,at:t})}
@@ -110,7 +110,8 @@ function boss(i){
  const d=stepsAt(t),s=t-d
  if(i===1)return [0,394]
  const home=i?[ -45,124]:A
- if(t<4)return interpolate(i?[60,114]:[-60,114],home,t,0,4)
+ if(t<4)return interpolate(i?[-60,114]:[36,114],i?[-63,114]:A,t,0,4)
+ if(i&&t<12.7)return interpolate([-63,114],home,t,11.5,12.7)
  if(s<20.5)return home
  const end=i?dragged:[53,225]
  if(s<27.4)return interpolate(home,i?north:end,s,20.5,26)
@@ -141,7 +142,7 @@ function resolve({type,k},replay=false){
  const lose=(...a)=>{if(!replay)fail(...a)}
  if(!replay&&type!=='snapshot')sound(type==='wind'?0:type==='speech'?2:1,type==='claw'?1.3:.9,.38)
  if(type==='claw'){
-  const p=pos[1] // ST takes the claws in both cycles
+  const p=pos[n] // Nael targets MT first, ST after the first swap
   burst(p,1.35,'#ff5f7e')
   if(!k){
    dive=null;dragged=north
@@ -183,9 +184,9 @@ function resolve({type,k},replay=false){
   }
  }
  if(type==='swap'){
-  if(!replay&&!auto&&me<2&&(k||me===0)&&!swaps[k])lose(k?'死刑與尖喙讀條內沒有換坦。':'第五爪後 MT 要挑釁奈爾。')
+  if(!replay&&!auto&&me<2&&!swaps[k])lose('死刑與尖喙讀條內沒有換坦。')
   swaps[k]=true
-  if(k)for(const p of pos.slice(0,2))burst(p,2,'#ff5666')
+  for(const p of pos.slice(0,2))burst(p,2,'#ff5666')
  }
  if(type==='mega')burst(O,21,'#ffda99')
 }
