@@ -5,7 +5,7 @@ const steps=[[0,'讀條'],[7.3,'找王'],[11.5,'轉彎'],[15.3,'白環'],[18.4,'
 const fires=[8.4,9.6,10.8,12,13.1],stars=[18.5,20.1,21.8,23.4]
 const fireStarts=fires.map(at=>Math.round((at+1.3)*10)/10)
 const events=[[8.5,'俯衝鎖定'],[11.4,'熱離子光束'],[12.4,'百萬火光衝'],[15.3,'白環點名'],[20.4,'白環分攤'],[22.3,'四塔判定'],[29,'十億火光'],...fires.map((x,i)=>[x,'落火 '+(i+1)]),...fireStarts.map((x,i)=>[x,'火圈生效 '+(i+1)]),...stars.map((x,i)=>[x,'超新星 '+(i+1)])].sort((a,b)=>a[0]-b[0])
-const fmt=x=>x.toFixed(1)+' s',one=a=>pick(a,1)[0],left=i=>i>=2&&i<=4,inside=(a,b,m)=>dist(a,b)<=m*unit
+const fmt=practiceSeconds,one=a=>pick(a,1)[0],left=i=>i>=2&&i<=4,inside=(a,b,m)=>dist(a,b)<=m*unit
 let checkpoint,white,soak,novaTargets,beam,fireTargets,fields,bursts,exitSide
 const slot=i=>soak.indexOf(i)
 const inDive=p=>Math.abs(p[0]-p[1])/Math.SQRT2<=unit*6
@@ -97,7 +97,7 @@ function tick(dt){
  if(!auto&&dist(pos[me])>=299.99)return fail('碰到場地邊界。')
  for(const f of fields){
   if(!f.p&&t>=f.lock)f.p=pos[f.target].slice()
-  if(t>=f.activeAt&&t<f.end&&inside(pos[me],f.p,f.r))return fail(f.star?'踏入超新星。等落點出現再進塔，撤離時繞開紫黑圈。':'液體地獄造成灼傷。每灘火落地 1.3 秒後生效，請離開半徑 6 米的火圈。')
+  if(t>=f.activeAt&&t<f.end&&inside(pos[me],f.p,f.r))return fail(f.star?'踏入超新星。等落點出現再進塔，撤離時繞開紫黑圈。':'液體地獄造成灼傷。火圈落地就持續往前跑，離開半徑 6 米的範圍。')
  }
  if(next&&t===next[0])resolveBlackfire(t)
  if(t>=practice.end){run=ready=false;keys.clear()}

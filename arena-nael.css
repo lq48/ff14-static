@@ -209,6 +209,8 @@ dialog.na-app:not(.cal){width:min(1320px,97vw,var(--limit))}
 .na-app:not(.cal) .na-center{display:flex;flex-direction:column;container-type:inline-size}
 .na-app:not(.cal) .na-control{flex-wrap:nowrap;gap:5px;padding:7px 6px 4px}
 .na-control .na-time{flex:none;width:5.3ch;white-space:nowrap;font-variant-numeric:tabular-nums}
+.na-control .na-half-time{width:7.2ch}
+@container (width >= 500px){.na-center .na-control .na-half-time+.na-seek{min-width:180px}}
 .na-center .na-control .na-seek{min-width:200px;order:0;flex:1}
 .na-control .na-mode{margin:0}
 .na-inline .na-play{display:flex;align-items:center;justify-content:center;gap:4px;width:78px;font-size:12px}

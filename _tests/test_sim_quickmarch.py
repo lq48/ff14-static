@@ -52,6 +52,8 @@ async def main():
             assert "role=D1" in page.url
             print("PASS deep link, role selection and default mode")
             assert await page.evaluate("""() => {
+                if(practiceRemaining(4.61)!=='4.5 秒'||practiceRemaining(.1)!=='＜0.5 秒'
+                  ||practiceSeconds(4.8)!=='5 秒'||practiceHalf(8.67)!==8.5)return false;
                 sprint(); stepSprint(10);
                 if(sprintCD!==50 || sprintLeft!==0) return false;
                 reset(44,false); sprint();
