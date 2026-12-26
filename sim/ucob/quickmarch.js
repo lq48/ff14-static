@@ -63,15 +63,15 @@ function tick(dt){
   if(i!==undefined){sound(0,1.42,.46);sound(1,.78,.85);return fail('觸發旋風。三王浮起後移動，避免原路折返。',old.tw[i])}
  }
  if(hit(48.5))old.po=pos
- if(hit(49.5)&&ids.some(i=>i!==me&&dist(pos[i],p)<=5*unit&&(spread.includes(i)||spread.includes(me))))return fail('分散傷害重疊。和隊友拉開 5 碼以上。')
- if(hit(51.5)&&near(po,old.po,6))return fail('踩到百萬火光。離開半徑 6 碼的橘圈。')
+ if(hit(49.5)&&ids.some(i=>i!==me&&dist(pos[i],p)<=5*unit&&(spread.includes(i)||spread.includes(me))))return fail('分散傷害重疊。與隊友相距超過 5 米。')
+ if(hit(51.5)&&near(po,old.po,6))return fail('踩到百萬火光。離開半徑 6 米的橘圈。')
  if(t>=51.8&&t<59.1)for(let i=0;i<2;i++){
   if(me!==i||auto){if(t>=53.15)owners[i]=i;continue}
   let q=pos[links[i]],f=(p[0]*q[0]+p[1]*q[1])/(dist(q)**2||1)
   if(f>.03&&f<=1.05&&dist(p,mix([0,0],q,f))<=unit)owners[i]=i
  }
  if(hit(53.5)){
-  if(me>=5&&dd.some(i=>dist(p,pos[i])>5*unit))return fail('白環分攤缺人。三名 DD 要在彼此 5 碼內。')
+  if(me>=5&&dd.some(i=>dist(p,pos[i])>5*unit))return fail('白環分攤缺人。三名 DD 要在彼此 5 米內。')
   if(me<5&&near(dd,pos,5))return fail('誤入白環分攤。遠離三名 DD。')
  }
  if(hit(55.8)){
@@ -79,12 +79,12 @@ function tick(dt){
   if(me>=2&&heal.some(i=>i!==me&&inCone(pos[i],p)))return fail('被其他補師的大地搖動扇形掃到。')
   if(heal.includes(me)&&[...heal,...dd].some(i=>i!==me&&inCone(p,pos[i])))return fail('你的扇形掃到隊友。調整引導方向。')
  }
- if(t>=57.2&&near(heal,old.mud,4))return fail('踩到大地搖動汙泥。扇形結算後離開 4 碼。')
+ if(t>=57.2&&near(heal,old.mud,4))return fail('踩到大地搖動汙泥。扇形結算後離開 4 米。')
  if(hit(59.1)){
   if(me<2&&owners[me]!==me)return fail('風暴之翼漏接。穿過巴哈與連線目標之間。')
   let i=owners.find(i=>i!==me&&dist(p,pos[i])<=5*unit)
-  if(i!==undefined)return fail('風暴之翼擊退。遠離帶線目標 5 碼。',pos[i])
-  if(me<2&&ids.some(i=>i!==me&&dist(p,pos[i])<=5*unit))return fail('風暴之翼波及隊友。拉開 5 碼以上。')
+  if(i!==undefined)return fail('風暴之翼擊退。與帶線目標相距超過 5 米。',pos[i])
+  if(me<2&&ids.some(i=>i!==me&&dist(p,pos[i])<=5*unit))return fail('風暴之翼波及隊友。拉開超過 5 米。')
  }
  if(t>=59.5){run=false;sprintLeft=0}
 }
@@ -220,7 +220,7 @@ function update(){
  const turnDir=[0,2,5,6].includes(me)?'往上':'往下'
  const bend=turnDir+'畫弧，再向'+(me<4?'右':'左')+'彎回來'
  const upcoming=events.filter(([a])=>a>t&&a-t<=5.1).slice(0,2)
- $('warnings').innerHTML=help&&!death?upcoming.map(([a,title],i)=>{let str=title+'　'+(Math.ceil((a-t)*10)/10).toFixed(1)+' 秒';return i?'<small>'+str+'</small>':str}).join(''):''
+ $('warnings').innerHTML=help&&!death?upcoming.map(([a,title],i)=>{let str=title+'　'+practiceRemaining(a-t);return i?'<small>'+str+'</small>':str}).join(''):''
 
  let n=names[me],dest=['西側接翼','南側接翼','北偏東放扇形','正西放扇形','南偏東放扇形','東側分攤','東側分攤','東側分攤'][me]
 
@@ -231,19 +231,19 @@ function update(){
  [45.4,'四四散開','面向巴哈，左雙塔、右奈爾。你站'+['左二','左三','左一','左四','右四','右一','右二','右三'][me]+'，先貼場邊。俯衝後'+bend+'。'],
  [46,'準備躲旋風','貼邊等旋風鎖定，接著'+bend+'。'],
  [48.5,'躲開旋風',bend+'，避開原站位。等橘圈出現再往內。'],
- [49.5,'大圈放外','離開橘圈，與隊友保持 5 碼以上距離。'],
+ [49.5,'大圈放外','離開橘圈，與隊友相距超過 5 米。'],
  [51.8,'靠中群補','避開橘圈再靠中。'+(me<2?'準備穿過綠線。':'準備到'+dest+'。')],
  [53.5,'雙坦接線與白環',me<2?(owners[me]===me?'已接到線，準備移到'+dest+'。':'穿過巴哈與 '+names[links[me]]+' 的綠線。'):'三名 DD 疊在東側。你要到'+dest+'。'],
  [55.8,'大地搖動',dest+'。補師等 90° 扇形判定後立刻離開汙泥。'],
- [59.1,'風暴之翼',me===3?'從 MT 北邊繞向東側，離開雙坦範圍。':me<2?(owners[me]===me?dest+'，遠離隊友。':'尚未接線，立刻穿過綠線。'):'離開汙泥，遠離雙坦 5 碼以上。'],
+ [59.1,'風暴之翼',me===3?'從 MT 北邊繞向東側，離開雙坦範圍。':me<2?(owners[me]===me?dest+'，遠離隊友。':'尚未接線，立刻穿過綠線。'):'離開汙泥，與雙坦相距超過 5 米。'],
  [59.5,'結算','風暴之翼已結算。'],
  [60,'演練結束',auto?'示範完成。按開始練習，換你操作。':'本段未偵測到失誤。']].find(a=>a[0]>t)
  let casting=t<37||help&&t>=41.4&&t<45.4,remain=(t<37?37:45.4)-t
  $('cast').hidden=!casting||!!death
- $('spell').textContent=(t<37?'進軍的三重奏':'三王俯衝')+'　'+remain.toFixed(1)+' s'
+ $('spell').textContent=(t<37?'進軍的三重奏':'三王俯衝')+'　'+practiceRemaining(remain)
  $('fill').style.width=100*clamp(1-remain/4)+'%'
  $('death').hidden=!death
- $('who').textContent=(auto?'示範':'操作')+'　'+n;$('clock').textContent='0:'+t.toFixed(1);$('cue').textContent=t<59.5?'本階段剩 '+(until-t).toFixed(1)+' 秒':'完成';$('title').textContent=name;$('hint').textContent=hint;$('track').value=t;$('timer').textContent='0:33 → 0:59.5';$('go').textContent=run?'暫停':t>=59.5?'開始練習':auto?'繼續示範':t===33?'開始練習':'繼續';$('demo').textContent=auto?'退出示範':'示範'
+ $('who').textContent=(auto?'示範':'操作')+'　'+n;$('clock').textContent='0:'+practiceHalf(t);$('cue').textContent=t<59.5?'本階段剩 '+practiceRemaining(until-t):'完成';$('title').textContent=name;$('hint').textContent=hint;$('track').value=t;$('timer').textContent='0:33 → 0:59.5';$('go').textContent=run?'暫停':t>=59.5?'開始練習':auto?'繼續示範':t===33?'開始練習':'繼續';$('demo').textContent=auto?'退出示範':'示範'
  if(!help&&t<59.5){
   $('cue').textContent='實戰模式'
   $('title').textContent='進軍的三重奏'

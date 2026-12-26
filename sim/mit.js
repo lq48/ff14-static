@@ -92,7 +92,7 @@ const mitigation=(()=>{
       panel.append(top)
       for(const x of main){
         const line=node('div','mi-line'),label=node('div','mi-copy')
-        const offset=x.offset>0?'提前 '+x.offset+' 秒':x.offset<0?'延後 '+(-x.offset)+' 秒':'判定時'
+        const offset=x.offset?(x.offset>0?'提前 ':'延後 ')+practiceRemaining(Math.abs(x.offset)):'判定時'
         label.append(node('strong','',x.name),node('span','',x.event+' · '+offset))
         line.append(icon(x),label)
         if(x.target)line.append(node('b','mi-target','→ '+x.target))
@@ -106,7 +106,7 @@ const mitigation=(()=>{
       }
     }
     if(!main.length)return
-    const fmt=x=>Math.max(.1,Math.ceil((x.at-t)*10-1e-5)/10).toFixed(1)+' s'
+    const fmt=x=>practiceRemaining(x.at-t)
     if(!now.length)panel.querySelector('.mi-count').textContent=fmt(main[0])
     panel.style.setProperty('--left',now.length?1:Math.min(1,(main[0].at-t)/5))
     panel.querySelectorAll('.mi-next b').forEach((n,i)=>n.textContent=fmt(rest[i]))

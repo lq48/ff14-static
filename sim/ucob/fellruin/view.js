@@ -150,20 +150,20 @@ function update(){
  const next=events.find(x=>x[0]>t)
  // 繁中 NpcYell 6502（凶鳥衝先）與 6503（月環先）
  $('speech').textContent=t>=8.4&&t<13.5&&!death&&(!ready||help)?(first?'我降臨於此對月長嘯！\n召喚星降之夜！':'我自月而來降臨於此，\n召喚星降之夜！'):''
- $('warnings').textContent=help&&next&&next[0]-t<=5.1&&!death?next[1]+'　'+fmt(next[0]-t):''
+ $('warnings').textContent=help&&next&&next[0]-t<=5.1&&!death?next[1]+'　'+practiceRemaining(next[0]-t):''
  const cast=t<4?[4,4,'災厄的三重奏']:t>=15.1&&t<20.1?[20.1,5,'乙太失控']:t>=22.8&&t<28.8?[28.8,6,'十億火光']:null
  $('cast').hidden=!cast||!!death
  if(cast){
-  $('spell').textContent=cast[2]+'　'+fmt(cast[0]-t)
+  $('spell').textContent=cast[2]+'　'+practiceRemaining(cast[0]-t)
   $('fill').style.width=100*clamp(1-(cast[0]-t)/cast[1])+'%'
  }
  $('death').hidden=!death
  $('who').textContent=(auto?'示範':'操作')+'　'+names[me]
  $('clock').textContent=fmt(t)
- $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+fmt(until-t):'實戰模式'
+ $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+practiceRemaining(until-t):'實戰模式'
  $('title').textContent=death?'練習失敗':done?auto?'示範完成':'練習成功':help?title:'災厄的三重奏'
  $('hint').textContent=death?'按 R 從所選起點重試，保留同一組點名。':done?'十億火光結束。可重抽或重試同一組。':help?note:ready?'找到奈爾，面向場中。讀台詞判斷走位。':'觀察三王、台詞與綠線。開啟提示可看範圍、走位及倒數。'
- $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → 29.4 s'
+ $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → '+fmt(practice.end)
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'
  Array.from($('roles').children).forEach((b,i)=>{b.className=i===me?'on':'';b.style.color=i===me?'':colors[i]})

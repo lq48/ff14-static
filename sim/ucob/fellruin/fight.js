@@ -5,7 +5,7 @@ const wide=[[-177,124],[177,124],[0,-134],[0,15],[165,-216],[-168,-53],[168,-53]
 const steps=[[0,'讀條'],[6.1,'找王'],[8.4,'看台詞'],[13.55,'接線'],[16.65,'踩圈'],[20.55,'大分散']]
 const disk=(i,r=9)=>rot([0,r],i*pi/4),add=(a,b)=>[a[0]+b[0],a[1]+b[1]]
 const toward=(a,b,length)=>mix(a,b,Math.min(1,length/Math.max(.01,dist(a,b))))
-const one=xs=>pick(xs,1)[0],fmt=x=>x.toFixed(1)+' s'
+const one=xs=>pick(xs,1)[0],fmt=practiceSeconds
 let first,jump,home,baha,twin,side,spots,meteors,landing,checkpoint,bursts,events,targets,catchAt
 const diveAt=()=>first?13.5:16.6,moonAt=()=>first?16.6:13.5
 const center=()=>t>=diveAt()?landing:home
@@ -85,7 +85,7 @@ function resolveFell(at){
  }else if(at===moonAt()){
   const c=center(),d=dist(c,p)/unit
   flash(c,22,'#b6a4ff',6);sound(4,1,.5)
-  if(d>=6&&d<=22)fail('月環命中。距離奈爾 '+d.toFixed(1)+' 米，請貼近'+(first?names[jump]+' 的落點。':'她最初的位置。'))
+  if(d>=6&&d<=22)fail('月環命中。距離奈爾約 '+practiceHalf(d)+' 米，請貼近'+(first?names[jump]+' 的落點。':'她最初的位置。'))
  }else if(at===20.1){
   sound(1,.86,.65)
   if(!inside(p,assigned(me),radius))fail(spots.some(s=>inside(p,s,radius))?'踩錯團版拘束器。以奈爾起點為下方，MT 左上、ST 右上、其餘六人下方。':'乙太失控命中。判定時要站在藍黑拘束器內。')

@@ -123,22 +123,22 @@ function update(){
  [30.5,'第二輪大地搖動',n<4?'回 A 集合，避開汙泥。':'往'+side+'拉開，避開上一輪汙泥。'],
  [39.3,'十億火光','移回 4 號集合，準備團減。']]
  const [until,title,note]=list.find(x=>x[0]>t),next=events.find(x=>x[0]>t)
- $('warnings').textContent=help&&next&&!death?next[1]+'　'+fmt(next[0]-t):''
+ $('warnings').textContent=help&&next&&!death?next[1]+'　'+practiceRemaining(next[0]-t):''
  const cast=t<4?[4,4,'連擊的三重奏']:t>=32.6&&t<38.6?[38.6,6,'十億火光']:null
  $('cast').hidden=!cast||!!death
  if(cast){
-  $('spell').textContent=cast[2]+'　'+fmt(cast[0]-t)
+  $('spell').textContent=cast[2]+'　'+practiceRemaining(cast[0]-t)
   $('fill').style.width=100*clamp(1-(cast[0]-t)/cast[1])+'%'
  }
  $('death').hidden=!death
  $('who').textContent=(auto?'示範':'操作')+'　'+names[me]
  $('clock').textContent=fmt(t)
- $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+fmt(until-t):'實戰模式'
+ $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+practiceRemaining(until-t):'實戰模式'
  $('title').textContent=death?'練習失敗':done?auto?'示範完成':'練習成功':help?title:'連擊的三重奏'
  const calls=t<8.3?'面向 A 排 V 字。左 H1、MT、ST、H2，右 D1、D2、D3、H3。':t<19.3?'補球報位　'+second.map((i,k)=>(k+1)+' '+names[i]).join('　'):t<20.2?'集合吃補':t<30.5?'北組（左至右） '+wave.slice(0,4).map(i=>names[i]).join(' / ')+'\n南組（左至右） '+wave.slice(4).map(i=>names[i]).join(' / '):'集合，準備團減。'
  $('hint').style.whiteSpace='pre-line'
  $('hint').textContent=death?'按 R 保留點名重試。':done?'十億火光結束。':help?note:calls
- $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → 39.2 s'
+ $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → '+fmt(practice.end)
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'
  Array.from($('roles').children).forEach((b,i)=>{b.className=i===me?'on':'';b.style.color=i===me?'':colors[i]})

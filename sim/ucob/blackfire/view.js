@@ -141,20 +141,20 @@ function update(){
  [29,'回場中','繞開紫黑圈，回場中集合。'],
  [30,'十億火光','結束。']]
  const [until,title,note]=list.find(x=>x[0]>t),next=events.find(x=>x[0]>t)
- $('warnings').textContent=help&&next&&!death?next[1]+'　'+fmt(next[0]-t):''
+ $('warnings').textContent=help&&next&&!death?next[1]+'　'+practiceRemaining(next[0]-t):''
  const cast=t<4?[4,4,'黑炎的三重奏']:t>=23&&t<29?[29,6,'十億火光']:null
  $('cast').hidden=!cast||!!death
  if(cast){
-  $('spell').textContent=cast[2]+'　'+fmt(cast[0]-t)
+  $('spell').textContent=cast[2]+'　'+practiceRemaining(cast[0]-t)
   $('fill').style.width=100*clamp(1-(cast[0]-t)/cast[1])+'%'
  }
  $('death').hidden=!death
  $('who').textContent=(auto?'示範':'操作')+'　'+names[me]
  $('clock').textContent=fmt(t)
- $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+fmt(until-t):'實戰模式'
+ $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+practiceRemaining(until-t):'實戰模式'
  $('title').textContent=death?'練習失敗':done?auto?'示範完成':'練習成功':help?title:'黑炎的三重奏'
  $('hint').textContent=death?'按 R 保留點名重試。':done?'十億火光結束。':help?note:ready&&t<7.3?'先在場中集合，找奈爾。可指定白環和踩塔人選。':'觀察三王、地面與白環。'
- $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → 29.6 s'
+ $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → '+fmt(practice.end)
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'
  Array.from($('roles').children).forEach((b,i)=>{b.className=i===me?'on':'';b.style.color=i===me?'':colors[i]})

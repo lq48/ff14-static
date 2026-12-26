@@ -180,7 +180,7 @@ function draw(){
  if(t>=29.8&&t<35)label(pos[ball],'▼','#ff715a',0,24,61)
  if(help)for(const f of fields)if(t<f.active){
   const tag=overhead?atRadius(f.p,Math.max(70,dist(f.p)-48)):f.p
-  label(tag,names[f.target]+' · '+fmt(f.active-t),'#f7d2ff',overhead?0:-24,15,52)
+  label(tag,names[f.target]+' · '+practiceRemaining(f.active-t),'#f7d2ff',overhead?0:-24,15,52)
  }
  if(help&&t>=14.5&&t<22.5)label(towers[me],names[me]+' 塔',gold,0,16,60)
  mapHandle.hidden=!mapOn
@@ -198,7 +198,7 @@ function update(){
  [14.5,'往內一步','離開剛才的落點，在外圍等大圈。'],
  [15.5,'從奈爾數塔',target+'大圈出來再回內側。'],
  [18.5,'躲大圈',target+'先離開橘圈。'],
- [20.1,'擊退對準塔','站到場中與塔之間，離中心約 9 米。目前 '+(dist(pos[me])/unit).toFixed(1)+' 米。'],
+ [20.1,'擊退對準塔','站到場中與塔之間，離中心約 9 米。目前約 '+practiceHalf(dist(pos[me])/unit)+' 米。'],
  [22.5,'落地微調',target+'站進塔心 3 米內。'],
  [25.7,'外圈誘導','留在塔附近看第一對黃扇。腳下出現紫圈後，立刻離開落點。'],
  [28.9,'外圈誘導 · '+(turn>0?'順':'逆')+'時針','沿外圈避開黃扇與黑洞，等第三顆鎖定後再往內收。'],
@@ -207,21 +207,21 @@ function update(){
  [39.8,'十億火光','集合，準備團減。'],
  [41,'十億火光','完成。']]
  const [until,title,note]=list.find(x=>x[0]>t),next=events.find(x=>x[0]>t)
- $('warnings').textContent=help&&next&&!death?next[1]+'　'+fmt(next[0]-t):''
+ $('warnings').textContent=help&&next&&!death?next[1]+'　'+practiceRemaining(next[0]-t):''
  const cast=t<4?[4,4,'天地的三重奏']:t>=33.8&&t<39.8?[39.8,6,'十億火光']:null
  $('cast').hidden=!cast||!!death
  if(cast){
-  $('spell').textContent=cast[2]+'　'+fmt(cast[0]-t)
+  $('spell').textContent=cast[2]+'　'+practiceRemaining(cast[0]-t)
   $('fill').style.width=100*clamp(1-(cast[0]-t)/cast[1])+'%'
  }
  $('death').hidden=!death
  $('who').textContent=(auto?'示範':'操作')+'　'+names[me]
  $('clock').textContent=fmt(t)
- $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+fmt(until-t):'實戰模式'
+ $('cue').textContent=death?'死亡':done?'完成':help?'本段剩 '+practiceRemaining(until-t):'實戰模式'
  $('title').textContent=death?'練習失敗':done?auto?'示範完成':'練習成功':help?title:'天地的三重奏'
  const mine=fields.find(f=>f.target===me&&t<f.active)
  $('hint').textContent=death?'按 R 保留點名重試。':done?'十億火光結束。':help?mine?'超新星已鎖在你的腳下，離開紫圈 5 米以上。':note:ready&&t<7.3?'場中集合。可指定奈爾位置、塔位與黃扇轉向。':'觀察三王、地面與頭標。'
- $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → 40.4 s'
+ $('track').value=t;$('timer').textContent=fmt(checkpoint)+' → '+fmt(practice.end)
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'
  Array.from($('roles').children).forEach((b,i)=>{b.className=i===me?'on':'';b.style.color=i===me?'':colors[i]})

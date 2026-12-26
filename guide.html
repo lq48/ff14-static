@@ -427,13 +427,13 @@ const drills = new Map([
     })
   }],
   ["ucob-p2-transition", {name:"絕巴哈 P2 轉場", load:lazyAction("演練", async retry => { const {loadDrill,openNael,mountNael} = await naelModule(retry); return {load:source => loadDrill({url:"./data/drills/ucob-p2-transition.json?v=3", ...source}), open:openNael, mount:mountNael}; })}],
-  drillTemplate("ucob-p1-fire","雙塔尼亞｜旋風與五人火球",2),
-  drillTemplate("ucob-p1-orb","雙塔尼亞｜誘導液體地獄與單黑球",2),
+  drillTemplate("ucob-p1-fire","雙塔尼亞｜旋風與五人火球",3),
+  drillTemplate("ucob-p1-orb","雙塔尼亞｜誘導液體地獄與單黑球",3),
   drillTemplate("ucob-p1-pair","雙塔尼亞｜雙黑球與火球",2),
   drillTemplate("ucob-p3-quickmarch","至尊巴哈姆特｜進軍的三重奏",2),
-  drillTemplate("ucob-p3-blackfire","至尊巴哈姆特｜黑炎的三重奏",2),
-  drillTemplate("ucob-p3-fellruin","至尊巴哈姆特｜災厄的三重奏",3),
-  drillTemplate("ucob-p3-heavensfall","至尊巴哈姆特｜天地的三重奏",2),
+  drillTemplate("ucob-p3-blackfire","至尊巴哈姆特｜黑炎的三重奏",3),
+  drillTemplate("ucob-p3-fellruin","至尊巴哈姆特｜災厄的三重奏",4),
+  drillTemplate("ucob-p3-heavensfall","至尊巴哈姆特｜天地的三重奏",3),
   drillTemplate("ucob-p3-tenstrike","至尊巴哈姆特｜連擊的三重奏"),
   drillTemplate("ucob-p3-grand-octet","至尊巴哈姆特｜群龍的八重奏")
 ]);

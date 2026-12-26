@@ -6,7 +6,7 @@ const shakeFrames=[[[-83,-9],[-59,59],[59,59],[83,-9],[-75,-36],[-26,-79],[26,-7
 const sides=[[2,0,1,3],[5,6,7,4]]
 const steps=[[0,'讀條'],[8.3,'紫標'],[14.3,'補球'],[19.3,'大地一'],[25.5,'大地二'],[32,'集合']]
 const events=[[8.3,'紫標'],[11.4,'首輪出球'],[14.3,'首輪接球'],[15.5,'二輪出球'],[18.3,'二輪接球'],[20.2,'大地點名'],[25.5,'大地搖動 ①'],[30.5,'大地搖動 ②'],[38.6,'十億火光'],...ids.map(i=>[12.3+i,'隕石流 '+(i+1)])].sort((a,b)=>a[0]-b[0])
-const fmt=x=>x.toFixed(1)+' s',inside=(p,q,r)=>dist(p,q)<=r*unit,one=a=>pick(a,1)[0]
+const fmt=practiceSeconds,inside=(p,q,r)=>dist(p,q)<=r*unit,one=a=>pick(a,1)[0]
 const pad=p=>pads.findIndex(q=>inside(p,q,2))
 const perm=a=>a.length?a.flatMap(x=>perm(a.filter(y=>x!==y)).map(p=>[x,...p])):[[]]
 let checkpoint,first,second,wave,meteors,bursts,mud,cones,pattern

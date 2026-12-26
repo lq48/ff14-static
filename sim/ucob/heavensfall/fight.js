@@ -5,7 +5,7 @@ const ids=names.map((_,i)=>i),O=[0,0],degree=pi/180
 const steps=[[0,'讀條'],[7.3,'找王'],[12.5,'旋風'],[14.5,'數塔'],[18.6,'擊退'],[22.55,'黃扇']]
 const fanTimes=[27.1,29.1,29.6,30.1,30.6,31.1,31.6,32.1]
 const events=[[8.5,'俯衝鎖定'],[12.5,'雙俯衝'],[13,'旋風鎖定'],[13.8,'旋風生效'],[14.5,'八塔出現'],[15.5,'大圈鎖定'],[18.5,'百萬火光'],[20.1,'天崩地裂'],[20.65,'落地'],[22.5,'八塔判定'],[25.7,'超新星 ①'],[27.3,'超新星 ②'],[28.9,'超新星 ③'],[35,'火球分攤'],[39.8,'十億火光'],...fanTimes.map((x,i)=>[x,'黃扇 '+(i+1)])].sort((a,b)=>a[0]-b[0])
-const one=a=>pick(a,1)[0],fmt=x=>x.toFixed(1)+' s',inside=(p,q,m)=>dist(p,q)<=unit*m
+const one=a=>pick(a,1)[0],fmt=practiceSeconds,inside=(p,q,m)=>dist(p,q)<=unit*m
 const angle=p=>Math.atan2(p[0],p[1])/degree,polar=(a,r)=>rot([0,r],a*degree)
 const atRadius=(p,r)=>polar(angle(p),r),gap=(a,b)=>((a-b+990)%180)-90
 const fanDir=i=>turn*(-15+i*22.5)
