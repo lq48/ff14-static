@@ -8,6 +8,7 @@ const mitigation=(()=>{
     heavensfall:[[179,0],[183,4],[191,12.5],[197,18.5],[199,20.1],[201,22.5],[204,25.7],[206,27.3],[213,35],[218,39.8]],
     tenstrike:[[241,0],[245,4],[249,8.3],[253,11.4],[254,12.3],[256,14.3],[260,18.3],[261,19.3],[267,25.5],[272,30.5],[280,38.6]],
     // Phase clock from the team's P3-6 drill. Integer planner rows use the closest event.
+    adds:[[0,0],[130.2,130.2]],
     octet:[[298,0],[302,4],[306,7.3],[311,12.4],[315,16.4],[318,19.4],[322,23.4],[324,25.4],[326,27.4],[328,29.4],[330,31.4],[332,33.7],[334,35.5],[335,36.4],[337,38.7],[340,41.5],[341,42.7],[342,43.5],[342,44,'旋風'],[343,44.7]]
   }
   const preference='ucob-skill-hints'
@@ -166,4 +167,3 @@ const mitigation=(()=>{
   return {mount,connect,fromPlan}
   function art(name){return typeof mitigationArt==="function"?mitigationArt(name):""}
 })()
-

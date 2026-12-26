@@ -55,6 +55,14 @@ const practiceCatalog = new Map([
     roles:['MT','ST','H1','H2','H3','D1','D2','D3'], composition:'2 T　3 H　3 D',
     start:0,end:44.7,radius:21,template:'octetTemplate',
     controls:['sim/ucob/grand-octet/view.js','sim/ucob/grand-octet/controls.js']
+  }],
+  ['ucob-p4-adds', {
+    title:'雙體階段', duty:'絕巴哈姆特', phase:'P4', strategy:'Minto 三補 · H2 地火',
+    summary:'從 ST 單接雙王開始，連練兩輪地火、撞球、奈爾台詞、旋風與換坦。',
+    art:'arena/ucob-p4.png', scene:'sim/ucob/adds/scene.js', script:'sim/ucob/adds/fight.js',
+    roles:['MT','ST','H1','H2','H3','D1','D2','D3'], composition:'2 T　3 H　3 D',
+    start:0,end:130.2,radius:21,template:'addsTemplate',
+    controls:['sim/ucob/adds/view.js','sim/ucob/adds/controls.js']
   }]
 ])
 const query = new URLSearchParams(location.search)
@@ -94,7 +102,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = 19
+    const version = 20
     script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject
