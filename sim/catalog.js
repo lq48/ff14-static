@@ -58,7 +58,7 @@ const practiceCatalog = new Map([
   }],
   ['ucob-p4-adds', {
     title:'雙體階段', duty:'絕巴哈姆特', phase:'P4', strategy:'Minto 三補 · H2 地火',
-    summary:'從 ST 單接雙王開始，連練兩輪地火、撞球、奈爾台詞、旋風與換坦。',
+    summary:'MT 暗騎接奈爾、ST 騎士接雙塔，連練兩輪地火、撞球、奈爾台詞、旋風與換坦。',
     art:'arena/ucob-p4.png', scene:'sim/ucob/adds/scene.js', script:'sim/ucob/adds/fight.js',
     roles:['MT','ST','H1','H2','H3','D1','D2','D3'], composition:'2 T　3 H　3 D',
     start:0,end:130.2,radius:21,template:'addsTemplate',
@@ -102,7 +102,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = 20
+    const version = drillID === 'ucob-p4-adds' ? 21 : 20
     script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject
