@@ -24,7 +24,7 @@ const darkOrbs=pads.map(()=>{
 function renderPair(g,i){
  const {core,wings,head,tail,shadow}=g.userData,p=boss(i),phase=t*3.5+i
  const h=(i===1?72:i===0?27:18)+Math.sin(phase)*2
- const tank=i===0?(t>=61.3&&t<118.1?0:1):(t<11.4||t>=61.3&&t<118.1?1:0)
+ const tank=i===0?(t>=61.3&&t<118.1?0:1):(t>=61.3&&t<118.1?1:0)
  const q=i===1?O:pos[tank]
  g.position.set(p[0],0,-p[1]);g.rotation.y=Math.PI-Math.atan2(q[0]-p[0],q[1]-p[1])
  core.position.y=h;core.rotation.x=.04*Math.sin(phase)
@@ -229,7 +229,7 @@ function update(){
  const n=+(t>=63),s=t-63*n,cast=casts.find(([a,b])=>a<=t&&t<b)
  const next=events.find(e=>e.at>t)
  const w=windows.findIndex(([a,b])=>t>=a&&t<b)
- const mine=w>=0&&me<2&&(w>0||me===0)
+ const mine=w>=0&&me<2
  const key=$('swap').dataset.key||'Q'
  $('swap').disabled=!mine||!run||auto||!!swaps[w]
  $('swap').classList.toggle('active',mine&&!swaps[w])
@@ -245,14 +245,14 @@ function update(){
  $('who').textContent=(auto?'示範':'操作')+'　'+names[me]
  $('clock').textContent=practiceSeconds(t)
  const phase=n&&s<6?'雙王大傷':s<7?'雙王回場':s<17.5?'液體地獄':s<27.4?'魔力煉成與旋風':s<39?'奈爾台詞':s<43?'旋風':cast?.[2]||'雙王交接'
- const note=s<7?(n?'MT 接雙塔，ST 接奈爾，雙塔正面朝北。':'ST 單接雙王，雙塔正面朝北。MT 等第五爪。'):
- s<17.5?(me===3?'沿東南外圈往南走，保持最遠，放滿五灘後從西側繞回。':me===0&&!n?'第五爪後按 '+key+' 挑釁奈爾，站到北側偏左。':'讓 H2 保持最遠，別走進東南火圈。'):
+ const note=s<7?(n?'MT 接雙塔，ST 接奈爾，雙塔正面朝北。':'MT 暗騎接奈爾，站 A 左側。ST 騎士接雙塔，正面朝北。'):
+ s<17.5?(me===3?'沿東南外圈往南走，保持最遠，放滿五灘後從西側繞回。':me<2&&s<11.5?(me===n?'接奈爾五連爪，避開雙塔正面。':'接雙塔垂直下落，正面朝北。'):'讓 H2 保持最遠，別走進東南火圈。'):
  s<27.4?(me===7?'3 號左側帶風，再進拘束器接球。':me>=5?'站進 '+(me-4)+' 號接球後往外躲風。':me<2?'出球後拉王往北，旋風讀條後半繼續走。':'避開黑球爆點，旋風讀條後半保持移動。'):
  s<39?sequences[quotes[n]].map(j=>words[j]).join(' → ')+'\n'+(me<2||me===5||me===6?'月環進，鋼鐵出。':'第一招留在奈爾 22 米外。')+'散開以 4 為中心，分攤踩 4。':
  s<43?'分開帶風，保持移動。':n?'先換坦，再到 4 集合補血接百萬核爆。':'先在 4 集合接百萬核爆，再換坦。'
  $('cue').textContent=death?'死亡':done?'完成':(n?'第二輪':'第一輪')+(help?' · 提示':' · 實戰')
  $('title').textContent=death?'練習失敗':done?auto?'示範完成':'練習成功':help?phase:'雙體階段'
- $('hint').textContent=death?'按 R 保留台詞與點名重試。':done?'第二次百萬核爆結束，準備同時擊殺雙王。':help?note:['第五爪後挑釁奈爾，兩次死刑讀條中換坦。','開場單接雙王，兩次死刑讀條中換坦。','凶鳥衝站 4，留意兩次旋風。','東南往南帶五灘火，凶鳥衝站東南。','凶鳥衝站東側，避開右上球。','1 號先接球再躲風。','2 號先接球再躲風。','3 號先躲風再接球。'][me]
+ $('hint').textContent=death?'按 R 保留台詞與點名重試。':done?'第二次百萬核爆結束，準備同時擊殺雙王。':help?note:['暗騎開場接奈爾，兩次死刑讀條中換坦。','騎士開場接雙塔，兩次死刑讀條中換坦。','凶鳥衝站 4，留意兩次旋風。','東南往南帶五灘火，凶鳥衝站東南。','凶鳥衝站東側，避開右上球。','1 號先接球再躲風。','2 號先接球再躲風。','3 號先躲風再接球。'][me]
  $('track').value=t;$('timer').textContent=practiceSeconds(checkpoint)+' → '+practiceSeconds(practice.end)
  $('go').textContent=run?'暫停':death?'重新練習':done||ready?'開始練習':'繼續'
  $('demo').textContent=auto?'退出示範':'示範'
