@@ -62,14 +62,27 @@ for(const options of cases){
   for(const {role:k} of rings){
     assert.ok(roles.every(j=>j===k||meters(at(339.9)[k],at(339.9)[j])>5));
   }
+  const marked=new Set(rings.map(e=>e.role));
+  assert.equal(marked.size,4);
+  assert.ok(rings.every(e=>near(e.time,334.8)));
+  const victim=roles.find(k=>meters(at(339.9)[k],stack[0].at)<.01);
+  assert.ok(marked.has(victim));
+  assert.ok(text.find(t=>t[0]===339.9)[2].includes(victim));
   const towers=circles.filter(e=>near(e.time,341.9));
   assert.equal(towers.length,4);
+  const soakers=new Set();
   for(const e of towers){
     assert.ok(near(e.size*.07,3));
     const soak=roles.filter(k=>meters(at(341.9)[k],e.at)<=3);
     assert.equal(soak.length,1);
+    soakers.add(soak[0]);
     assert.ok(Math.abs(meters(at(341.1)[soak[0]],e.at)-3)<.6);
   }
+  // 坦 LB3 範例同時呈現有、無白環者踩塔，單吃白環的人也留在原塔。
+  assert.equal(soakers.size,4);
+  assert.ok(soakers.has(victim));
+  assert.ok([...soakers].some(k=>!marked.has(k)));
+  assert.ok(towers.some(e=>[339.9,341.9].every(t=>meters(at(t)[victim],e.at)<=3)));
   const winds=effects.filter(e=>near(e.time,342.4));
   assert.equal(winds.length,4);
   for(const {layer:l} of winds){
