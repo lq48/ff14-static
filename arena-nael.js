@@ -1,10 +1,10 @@
 // 連續演練播放器。機制時鐘以戰鬥秒數為準，走位與命中由共用的播放時鐘 clockFrame 驅動。
 // 狀態圖取自 XIVAPI 的 Status 466、465、210、464，圖像 © SQUARE ENIX。
 import {waymarkSVG} from "./arena-marks.js?v=1";
-import {drillFloor} from "./drill-floors.js?v=3";
+import {drillFloor} from "./drill-floors.js?v=4";
 import {clockFrame} from "./arena-core.js?v=2";
 import {statusArt} from "./nael-icons.js?v=1";
-import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=11";
+import {validateDrill,drawAssignment,resolveDrill,statusAt,optionValues,enabled} from "./arena-drill.js?v=12";
 import {paintOverlays} from "./drill-overlays.js?v=5";
 import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-compat.js?v=2";
 
@@ -15,7 +15,7 @@ const halfClock=t=>{
  const halves=Math.round(t*2);
  return clock(halves/2)+(halves%2?".5":"");
 };
-const drillClock=meta=>meta.floor==="ucob-p1"||meta.floor==="ucob-p3"?halfClock:clock;
+const drillClock=meta=>meta.floor==="ucob-p1"||meta.floor==="ucob-p3"||meta.floor==="ucob-p4"?halfClock:clock;
 const esc=value=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
  .replaceAll('"',"&quot;").replaceAll("'","&#39;");
 
@@ -99,6 +99,7 @@ function arena({roles,waymarks,meta},prefix){
  </g>
  <g class="na-rays"></g><g class="na-line"></g>
  <g class="na-marks">${waymarks.map(([k,x,y,c])=>`<g data-mark="${esc(k)}" transform="translate(${x} ${y})">${waymarkSVG(k,c)}</g>`).join("")}</g>
+ ${meta.floor==="ucob-p4"?'<g class="na-pair" font-size="16" fill="#fff2da" stroke="#171315" stroke-width="4" paint-order="stroke" pointer-events="none"><text>奈爾</text><text>雙塔尼亞</text></g>':""}
  <g class="na-units">${roles.map(k=>`<g data-unit="${esc(k)}"><circle class="na-ring" r="22" fill="none" stroke="#ffe179" stroke-width="3"/><circle r="18.5" fill="${colors[k[0]]}" stroke="#0a0e0f" stroke-width="3"/><circle r="17" fill="none" stroke="#fff" opacity=".72"/><text y="5.3" fill="white" font-size="15">${esc(k)}</text></g>`).join("")}</g>
  <g class="na-pack" style="display:none" role="button" tabindex="0" aria-label="展開人群">
   <circle class="na-ring" r="25" fill="none" stroke="#ffe179" stroke-width="3"/>
@@ -181,6 +182,7 @@ function headmarkRuns({moves,overlays}){
  return runs
 }
 function renderClock(svg,model,{boss,roles,appear}){
+ const names=model.twinAt?svg.querySelector(".na-pair")?.children:null;
  const runs=headmarkRuns(model);
  const pos={},box=[-346,-346,692,692];
  const place=(k,xy)=>{pos[k]=xy};
@@ -192,14 +194,24 @@ function renderClock(svg,model,{boss,roles,appear}){
    const showBoss=appear===undefined||t>=appear;
    const pose=model.bossAt?.(t);
    const [x,y]=pose?.position??boss,angle=pose?.face??0;
-   const key=pose?[i,showBoss,x,y,angle].join("/"):i*2+Number(showBoss);
+   const twin=model.twinAt?.(t);
+   const key=pose||twin?[i,showBoss,x,y,angle,twin?.position,twin?.face].join("/"):i*2+Number(showBoss);
    if(active!==key){
      const current=pose?model.layersAt(pose):model;
      overlays=current.overlays;
      const layers=current.effects.filter(e=>!e.hit&&e.time<finish&&e.time+e.duration>start).map(e=>({
        ...e.layer,begin:Math.max(0,pct(e.time)),until:Math.min(100,pct(e.time+e.duration))
      }));
-     if(showBoss)layers.push({type:"foe",size:40,x,y,angle,positional:true});
+     if(showBoss)layers.push({type:"foe",size:twin?36:40,x,y,angle,positional:true});
+     if(showBoss&&twin){
+       const [tx,ty]=twin.position;
+       layers.push({type:"foe",size:57,x:tx,y:ty,angle:twin.face,positional:true});
+       if(names){
+         const side=x<=tx?-1:1;
+         names[0].setAttribute("transform",`translate(${x+side*60} ${-y-24})`);
+         names[1].setAttribute("transform",`translate(${tx-side*97} ${-ty-24})`);
+       }
+     }
      const motion=Object.fromEntries(roles.map(r=>[r,[0,100]]));
      const XY=new Map(roles.map(k=>[k,[to[k][0],-to[k][1]]]));
      draw=clockFrame(svg,box,{layers,start:from,motion},new Map(),XY,[],place,runs.get(i));
