@@ -10,6 +10,12 @@ import {legacyTargets,oldScene,presentLegacy,icons,templateUrl} from "./nael-com
 
 const src=id=>statusArt[id];
 const clock=t=>String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0");
+// 只調整時間標籤。跳轉、逐步停點與命中仍使用原始戰鬥時間。
+const halfClock=t=>{
+ const halves=Math.round(t*2);
+ return clock(halves/2)+(halves%2?".5":"");
+};
+const drillClock=meta=>meta.floor==="ucob-p1"||meta.floor==="ucob-p3"?halfClock:clock;
 const esc=value=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
  .replaceAll('"',"&quot;").replaceAll("'","&#39;");
 
@@ -218,7 +224,7 @@ function layout(close,session,prefix){
    <div class="na-options${menus?" na-choices":""}">
     ${meta.stack?`<div class="na-segment"><button data-route="stack">${esc(meta.stack[0])}</button><button data-route="iron">${esc(meta.stack[1])}</button></div>`:""}
     ${menus}
-    <div class="na-draw">${choices?`<select class="na-scenario" aria-label="${esc(meta.modeLabel??"點名組合")}" title="${meta.modeStart!=null?"切換後從 "+clock(meta.modeStart)+" 試走":"點名組合"}">
+    <div class="na-draw">${choices?`<select class="na-scenario" aria-label="${esc(meta.modeLabel??"點名組合")}" title="${meta.modeStart!=null?"切換後從 "+drillClock(meta)(meta.modeStart)+" 試走":"點名組合"}">
       ${["random","separate","both"].map((k,i)=>`<option value="${k}">${esc(choices[i])}</option>`).join("")}
      </select>`:""}<button class="na-shuffle">重新抽點名</button></div>
    </div>${close?'<button class="na-exit" aria-label="關閉演練">×</button>':""}
@@ -230,7 +236,7 @@ function layout(close,session,prefix){
     <div class="na-control">
      <button class="na-play" aria-label="播放">${playIcon}</button>
      <button class="na-reset" title="從頭開始" aria-label="從頭開始">↺</button>
-     <output class="na-time"></output>
+     <output class="na-time${drillClock(meta)===halfClock?" na-half-time":""}"></output>
      <input class="na-seek" type="range" min="${start}" max="${end}" step=".01" value="${start}" aria-label="戰鬥時間">
      <select class="na-mode" aria-label="播放模式" title="逐步：每個機制提醒出現時自動暫停"><option value="continuous">連續</option><option value="step">逐步</option></select>
      <select class="na-speed" aria-label="播放速度">${[.25,.5,.75,1,1.5,2].map(x=>`<option value="${x}" ${x===1?"selected":""}>${x}×</option>`).join("")}</select>
@@ -306,6 +312,7 @@ export function mountNael(root,options={},session=defaultScene){
  let {start,end}=session;
  const {roles,counters,widgets,meta,drill}=session;
  const {time=start,close=null,scenario="random",inline=false,snapshot}=options;
+ const timeLabel=drillClock(meta);
  const values=snapshot?.values??optionValues(drill);
  // 未指定模式的內嵌演練從逐步開始，獨立視窗沿用本機偏好。
  let stepMode=inline;
@@ -381,7 +388,7 @@ export function mountNael(root,options={},session=defaultScene){
    t=Math.min(end,Math.max(start,x));
    range.value=t;
    range.style.setProperty("--done",(t-start)/(end-start)*100+"%");
-   $(".na-time").textContent=clock(t);
+   $(".na-time").textContent=timeLabel(t);
    const idx=chapter.findLastIndex(row=>row[0]<=t);
    if(idx<0){
      active=-1;
@@ -430,7 +437,7 @@ export function mountNael(root,options={},session=defaultScene){
    start=model.moves[0][0];end=model.moves.at(-1)[0];
    range.min=start;range.max=end;
    draw=renderClock(svg,model,session);chapter=model.text;
-   stops.innerHTML=chapter.map(([at,event],i)=>`<div class="na-step"><button data-stop="${i}"><time>${clock(at)}</time><span>${esc(event)}</span></button></div>`).join("");
+   stops.innerHTML=chapter.map(([at,event],i)=>`<div class="na-step"><button data-stop="${i}"><time>${timeLabel(at)}</time><span>${esc(event)}</span></button></div>`).join("");
    board.append(call);
    all("[data-route]").forEach(el=>el.setAttribute("aria-pressed",stack===(el.dataset.route==="stack")));
    active=-1;seek(t)
