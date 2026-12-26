@@ -74,7 +74,7 @@ function checks(errors) {
 
 function anchorsOf({boss, waymarks}, {check, fields, list, position} = checks()) {
   if (record(boss)) {
-    fields(boss,"boss",["position","appear"],["keys"]);
+    fields(boss,"boss",["position","appear"],["keys","twinKeys"]);
     check(Number.isFinite(boss.appear),"boss.appear 必須是數字秒數");
     boss = boss.position;
   }
@@ -167,7 +167,7 @@ function verify(data, errors) {
   if (own(data, "meta") && fields(data.meta, "meta", ["title","subtitle"],
       ["arenaLabel","note","stack","modes","modeStart","modeLabel","floor"])) {
     const m = data.meta;
-    if (own(m,"floor")) check(m.floor==="ucob-p2" || m.floor==="ucob-p1" || m.floor==="ucob-p3","meta.floor 未知場地");
+    if (own(m,"floor")) check(m.floor==="ucob-p2" || m.floor==="ucob-p1" || m.floor==="ucob-p3" || m.floor==="ucob-p4","meta.floor 未知場地");
     for (const k of ["title","subtitle","arenaLabel","note","modeLabel"])
       if (own(m,k)) label(m[k],"meta."+k);
     for (const [key, count] of [["stack",2],["modes",3]]) if (own(m,key)) {
@@ -226,7 +226,8 @@ function verify(data, errors) {
   });
   const keys = record(data.boss) && own(data.boss,"keys") ? list(data.boss.keys,"boss.keys") : [];
   // 任一情境拿來定位王的影格，都要在抽選前排除所有回指王的座標。
-  const bossFrames = new Set(keys.map(k=>k?.at?.frame).filter(id=>typeof id==="string"));
+  const twinKeys = record(data.boss) && own(data.boss,"twinKeys") ? list(data.boss.twinKeys,"boss.twinKeys") : [];
+  const bossFrames = new Set([...keys,...twinKeys].map(k=>k?.at?.frame).filter(id=>typeof id==="string"));
   const frames = new Map();
   list(data.moves, "moves").forEach((move, i) => {
     const p = "moves[" + i + "]";
@@ -259,8 +260,8 @@ function verify(data, errors) {
     if (when) for (const [k,v] of Object.entries(when))
       check(row.when?.[k] === v,path+" 引用的影格在部分情境不存在");
   }
-  keys.forEach((key,i) => {
-    const p = "boss.keys["+i+"]";
+  for (const [name,track] of Object.entries({keys,twinKeys})) track.forEach((key,i) => {
+    const p = "boss."+name+"["+i+"]";
     if (!fields(key,p,["time","at"],["face","when"])) return;
     condition(key,p);
     time(key.time,p+".time");
@@ -376,8 +377,8 @@ function verify(data, errors) {
     }
   });
   // 同秒可放互斥分支。只枚舉會影響影格、段落的選項，避免不受限的組合展開。
-  if (!errors.length && (options.size || keys.length || data.text.some(r=>own(r,"pause")))) {
-    const used = new Set([...data.moves,...data.text,...keys].flatMap(row => Object.keys(row.when ?? {})));
+  if (!errors.length && (options.size || keys.length || twinKeys.length || data.text.some(r=>own(r,"pause")))) {
+    const used = new Set([...data.moves,...data.text,...keys,...twinKeys].flatMap(row => Object.keys(row.when ?? {})));
     let cases = [{}];
     for (const key of used) {
       const values = [...options.get(key)];
@@ -387,6 +388,8 @@ function verify(data, errors) {
     for (const values of cases) {
       const moves = data.moves.filter(m=>enabled(m,values)), text = data.text.filter(r=>enabled(r,values));
       const id = JSON.stringify(values);
+      const twinTrack = twinKeys.filter(k=>enabled(k,values));
+      if (!check(twinTrack.every((k,i)=>!i || k.time>twinTrack[i-1].time), "boss.twinKeys "+id+" 王的關鍵影格時間必須遞增")) break;
       const track = keys.filter(k=>enabled(k,values));
       if (!check(track.every((k,i)=>!i || k.time>track[i-1].time),
         "boss.keys "+id+" 王的關鍵影格時間必須遞增")) break;
@@ -635,6 +638,7 @@ export function resolveDrill(data, {ids, stack, options}) {
   const {effects,overlays} = layersAt();
   const model = {moves,effects,text,overlays,pauses};
   // 預設保留判定起始時的位置。播放時依當下的王位置重算參照，不累積位移。
+  if (Array.isArray(data.boss.twinKeys)) model.twinAt = bossTrack({boss:{...data.boss,keys:data.boss.twinKeys}},values,ids,frames,anchors);
   if (bossAt) Object.assign(model,{bossAt,layersAt});
   return model;
 }
