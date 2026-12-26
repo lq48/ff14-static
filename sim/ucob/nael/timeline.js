@@ -436,7 +436,7 @@ const base={
   {
    "t": 83.3,
    "name": "火球 3",
-   "action": "二火者留外，其餘七人在 4 吃火。之後以 4 號為中心轉八方。",
+   "action": "二火者留外，其餘七人在 4 吃火。之後以奈爾起跳前的位置為中心轉八方。",
    "aid": 9925,
    "kind": "state"
   },
@@ -1020,12 +1020,12 @@ function generate(base,mode,me,branch){
  atTime(30.8).action=pair[0][0]+' 王左上，'+pair[0][1]+' 王右上，其餘六人在 4。'
  atTime(55.9).action=overlap?f+' 二火兼雷留 A，'+pair[1].find(r=>r!==f)+' 外放避開 A。':p[1]+' 直接離隊，避開 A。'+f+' 只有火線。'
  atTime(56.9).action=f+' 在 A 單吃。'+(overlap?'等雷炸完再回。':'避開兩雷，準備回 4。')
- atTime(83.3).action=f+' 留外，其餘七人在 4 吃火。之後以 4 號為中心轉八方。'
+ atTime(83.3).action=f+' 留外，其餘七人在 4 吃火。之後以奈爾起跳前的位置為中心轉八方。'
  const id=branch==='random'?one([6496,6497]):Number(branch)
  const {action,marker}=rule.firstCircle[id], bait=one(roles)
  const desc=marker+' 號附近'
  d.run={mode,me,pair,fires,doom,id,marker,action,bait,desc}
- const q=atTime(92.7);q.name='台詞三 · '+id;q.yellIds=[id];q.action='凶鳥衝 → '+action+'。以 4 號為中心八方，等王落地。'
+ const q=atTime(92.7);q.name='台詞三 · '+id;q.yellIds=[id];q.action='凶鳥衝 → '+action+'。以奈爾起跳前的位置為中心散開，等王落地。'
  d.run.jump=one(roles);atTime(97.9).action='奈爾跳向 '+d.run.jump+'。落地後以新王心判斷進退。'
  Object.assign(atTime(101),{aid:id===6497?9916:9915,name:action,action:(id===6497?'貼新王心':'遠離新王心')+'，判定後集合吃火，首圈盡量往 '+marker+' 號帶。'})
  atTime(102.4).action=p[3]+' 中雷。'+line+(pair[3].includes(line)?' 四火兼雷':' 帶四火，沒有雷')+'。先集合吃火。'

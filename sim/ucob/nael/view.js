@@ -233,7 +233,7 @@ function coach(){
   if(phase2===9915&&t<78.2)return '離開 A 的大圈，先讓 10 秒死宣踩 4。'
   return f?'你單吃過二火，三火留外。':'七人在 4 吃三火。'
  }
- if(t<97.9)return '以 4 號為中心，八方往 '+['北','東北','東','東南','南','西南','西','西北'][data.clockwiseFromNorth.indexOf(role)]+'。與鄰位超過 3 米，等王落地再動。'
+ if(t<97.9)return '以奈爾起跳前的位置為中心，八方往 '+['北','東北','東','東南','南','西南','西','西北'][data.clockwiseFromNorth.indexOf(role)]+'。與鄰位超過 3 米，等王落地再動。'
  if(t<quotes[2].second.t)return (r.marker===3?'遠離':'貼近')+'奈爾的新落點，接著往 '+first+' 號集合。'
  if(t<fireTimes[3])return '往 '+first+' 號靠攏。八人吃四火，中雷也要等火球命中才走。'
  if(t<104.7)return '等首圈在 '+first+' 號附近定位再離隊。'

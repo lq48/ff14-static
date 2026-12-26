@@ -34,7 +34,7 @@ function configureCircles(){
 function schedule(){
  const steel=r.marker===3, [first,second,third]=r.orders[2].map(mark=>circleMarks[mark])
  const f=idx(r.fires[1]),ringCentre=add(first,r.shift)
- const oct=i=>add(O,disk(4.55,data.clockwiseFromNorth.indexOf(names[i])*pi/4))
+ const oct=i=>add(N,disk(4.55,data.clockwiseFromNorth.indexOf(names[i])*pi/4))
  jumpPos=yd(oct(idx(r.jump)))
  route=ids.map(i=>{
   const frames=[],put=(at,v)=>frames.push([at,yd(v)]),stay=(a,b,v)=>{put(a,v);put(b,v)}
