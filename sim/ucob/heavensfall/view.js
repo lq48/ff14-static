@@ -39,7 +39,10 @@ function fan(c,a,fill,edge){
   c.fillStyle=fill;c.fill();c.lineWidth=2;c.strokeStyle=edge;c.stroke()
  }
 }
+const hideParty=$('hideParty')
+hideParty.onchange=()=>{practice.hideTeammates=hideParty.checked;revision++;hideParty.blur()}
 function draw(){
+ const hidden=practice.hideTeammates
  ctx.clearRect(0,0,W,H)
  pos.forEach((p,i)=>{
   let [x,y]=rot(i===me?body():p),g=actors[i],data=g.userData,prev=data.prev||[x,y],d=dist(prev,[x,y])
@@ -48,7 +51,7 @@ function draw(){
   data.prev=[x,y];let f=Math.min(1,fall/1.15),air=i===me&&dist(flight)>0
   g.position.set(x,air?4*90*f*(1-f):t>20.1&&t<20.65?28*Math.sin(pi*(t-20.1)/.55):0,-y)
   if(death&&i===me){g.rotation.z=Math.min(1,fall*3)*pi/2;g.position.y+=5*Math.min(1,fall*3)}
-  g.visible=i===me||dist(pos[me],p)>7
+  g.visible=i===me||(!hidden&&dist(pos[me],p)>7)
  })
 
  const help=$('help').checked||auto
@@ -106,7 +109,7 @@ function draw(){
 
 
  if(t>=14.5&&t<22.5)towers.forEach((p,i)=>{
-  const col=pos.some(q=>inside(q,p,3))?'#69ffcf':'#ffbd68'
+  const col=pos.some((q,j)=>(!hidden||j===me)&&inside(q,p,3))?'#69ffcf':'#ffbd68'
   zone(p,3*unit,col,'39',3);ring(c,...p,3*unit-6,col,1)
   for(let j=0;j<8;j++){
    const a=t*.7+j*pi/4
@@ -158,7 +161,7 @@ function draw(){
   }
  }
 
- if(t>=29.8&&t<35)ring(c,...pos[ball],help?unit*4:18,'#ff6546',3)
+ if(t>=29.8&&t<35&&(!hidden||ball===me))ring(c,...pos[ball],help?unit*4:18,'#ff6546',3)
  if(help){
   const target=goal(me)
   if(dist(target,pos[me])>12){c.setLineDash([7,5]);line(pos[me],target,gold);c.setLineDash([]);zone(target,12,gold,'80')}
@@ -172,15 +175,15 @@ function draw(){
   bosses.forEach(({p,h},i)=>{if(trio[i].visible)label(p,['雙塔','巴哈','奈爾'][i],gold,0,15,h+55)})
  }
  for(const i of [...ids.filter(j=>j!==me),me]){
-  if(i===me&&death||i!==me&&(dist(pos[i],pos[me])<15||ids.some(j=>j<i&&dist(pos[i],pos[j])<12)))continue
+  if(i===me&&death||i!==me&&(hidden||dist(pos[i],pos[me])<15||ids.some(j=>j<i&&dist(pos[i],pos[j])<12)))continue
   label(pos[i],(i===me?'◆ ':'')+names[i],i===me?gold:colors[i],-12,14,39)
  }
 
  if(t>=8.5&&t<9.25){label(O,'◎','#ff5249',-9,33,55);label(O,'◇','#61ffae',-9,20,55)}
- if(t>=29.8&&t<35)label(pos[ball],'▼','#ff715a',0,24,61)
+ if(t>=29.8&&t<35&&(!hidden||ball===me))label(pos[ball],'▼','#ff715a',0,24,61)
  if(help)for(const f of fields)if(t<f.active){
   const tag=overhead?atRadius(f.p,Math.max(70,dist(f.p)-48)):f.p
-  label(tag,names[f.target]+' · '+practiceRemaining(f.active-t),'#f7d2ff',overhead?0:-24,15,52)
+  label(tag,(hidden&&f.target!==me?'':names[f.target]+' · ')+practiceRemaining(f.active-t),'#f7d2ff',overhead?0:-24,15,52)
  }
  if(help&&t>=14.5&&t<22.5)label(towers[me],names[me]+' 塔',gold,0,16,60)
  mapHandle.hidden=!mapOn

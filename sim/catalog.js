@@ -102,7 +102,8 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = path === 'sim/ucob/nael/view.js' ? 22 : drillID === 'ucob-p4-adds' ? 21 : 20
+    const version = drillID === 'ucob-p3-heavensfall' ? 23 :
+      path === 'sim/ucob/nael/view.js' ? 22 : drillID === 'ucob-p4-adds' ? 21 : 20
     script.src = path+'?v='+version
     script.onload = resolve
     script.onerror = reject

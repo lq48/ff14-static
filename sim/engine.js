@@ -192,7 +192,7 @@ function drawMap(){
  c.beginPath();c.moveTo(0,0);c.arc(0,0,r*2,-pi*.69,-pi*.31);c.fillStyle='#ffdc7e21';c.fill()
  c.restore()
  for(let i of ids){
-  if(i===me)continue
+  if(i===me||practice.hideTeammates)continue
   let [x,y]=rot(pos[i]);ring(c,x*k,-y*k,2.6,'#06111c',1,colors[i])
  }
  for(const {name,color,position:[x,y]} of waymarks){

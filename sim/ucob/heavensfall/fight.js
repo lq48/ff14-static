@@ -1,5 +1,13 @@
 // Role order MT ST H1 H2 H3 D1 D2 D3. Coordinates from the team's P3-4 positioning drill.
-const layouts={"中間有塔":[[-240,112],[-249,-91],[0,265],[-124,234],[187,187],[256,69],[229,-132],[152,-217]],"中間沒塔":[[-242,108],[-246,-99],[112,240],[-112,240],[242,108],[246,-99],[104,-244],[-104,-244]],"左邊有塔":[[-249,-91],[-112,-240],[-187,187],[-253,77],[0,265],[132,229],[256,69],[261,-46]],"左邊沒塔":[[-247,-95],[-104,-244],[-91,249],[-249,91],[95,247],[244,104],[246,-99],[99,-246]],"右邊有塔":[[-91,249],[-240,112],[187,187],[77,253],[265,0],[229,-132],[69,-256],[-46,-261]],"右邊沒塔":[[-95,247],[-244,104],[249,91],[91,249],[247,-95],[104,-244],[-99,-246],[-246,-99]]}
+// Slots run clockwise from Nael. H1 counts Nael's own slot if occupied.
+const towerRanks=[6,5,0,7,1,2,3,4]
+function drawTowers(origin,condition){
+ const slots=Array.from({length:16},(_,i)=>i)
+ const selected=condition==='有塔'?[0,...pick(slots.slice(1),7)]:
+                pick(condition==='沒塔'?slots.slice(1):slots,8)
+ selected.sort((a,b)=>a-b)
+ return towerRanks.map(rank=>polar(origin+selected[rank]*22.5,265))
+}
 const spreads={"中間":[[-264,61],[-264,-61],[56,265],[-56,265],[264,61],[264,-61],[56,-265],[-56,-265]],"左邊":[[-264,61],[-264,-61],[-148,227],[-227,148],[264,61],[264,-61],[227,-148],[148,-227]],"右邊":[[-264,61],[-264,-61],[227,148],[148,227],[264,61],[264,-61],[-148,-227],[-227,-148]]}
 const ids=names.map((_,i)=>i),O=[0,0],degree=pi/180
 const steps=[[0,'讀條'],[7.3,'找王'],[12.5,'旋風'],[14.5,'數塔'],[18.6,'擊退'],[22.55,'黃扇']]
@@ -17,10 +25,10 @@ for(const k of ['nael','tower','turn','origin','wind','nova'])$(k).onchange=()=>
 function randomize(){
  ang=($('origin').value===''?one(ids):+$('origin').value)*pi/4
  nael=$('nael').value||one(['左邊','中間','右邊'])
- under=$('tower').value||one(['有塔','沒塔'])
  turn=+$('turn').value||one([-1,1])
  angles=nael==='中間'?[45,-45,0]:nael==='左邊'?[45,0,-45]:[0,-45,45]
- spread=spreads[nael];towers=layouts[nael+under]
+ spread=spreads[nael];towers=drawTowers(angles[2],$('tower').value)
+ under=dist(towers[2],polar(angles[2],265))<.01?'有塔':'沒塔'
  const others=ids.filter(i=>i!==me)
  windIds=$('wind').value==='me'?[me,...pick(others,3)]:$('wind').value==='off'?pick(others,4):pick(ids,4)
  poolIds=pick(ids,4);ball=one(ids)
@@ -31,9 +39,11 @@ function randomize(){
 }
 function buildRoute(i){
  const edge=spread[i],bait=atRadius(edge,220),tower=towers[i],a=angle(tower)
- const prep=polar(a,9*unit)
+ const prep=polar(a,9*unit),inward=polar(a,114)
+ // A cluster across the arena can require a longer run than the usual 2.95 s.
+ const arrival=Math.max(18.45,15.5+dist(bait,inward)/(6*unit))
  const r=[[0,O],[8.5,O],[12.12,edge],[13,edge],[13.74,bait],[15.5,bait],
- [18.45,polar(a,114)],[19.5,prep],[20.1,prep],[20.65,polar(a,20*unit)],[21.33,tower],[22.55,tower],[25.7,grid[node(tower)]]]
+ [arrival,inward],[Math.max(19.5,arrival+.2),prep],[20.1,prep],[20.65,polar(a,20*unit)],[21.33,tower],[22.55,tower],[25.7,grid[node(tower)]]]
  return r
 }
 // A shared, time-indexed route map. Rebuild only when a new impact is observed.
