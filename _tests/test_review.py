@@ -131,6 +131,36 @@ async def m():
     ok(not errs,"沒有錯誤 "+str(errs[:2]))
     await ctx.close()
 
+    # ---------- 同份 FFLogs 分段：本段重編號，原 fight ID 及影片基準要保留 ----------
+    ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner",w=390,extra=TOKEN)
+    await p.click('[data-a="new"]')
+    await p.fill("#fCodes",SAMPLE["code"])
+    await p.fill("#fRange","20-18")
+    await p.click('[data-a="analyze"]')
+    ok("有效的起訖場次" in await p.inner_text("main"),"場次範圍拒絕起訖顛倒")
+    await p.fill("#fRange","20-25")
+    await p.click('[data-a="analyze"]')
+    await p.get_by_text("這份報告只有 24 場",exact=False).wait_for()
+    ok(await p.locator(".enc").count()==0,"超出範圍不會誤匯整份報告")
+    await p.fill("#fRange","20～24")
+    await p.click('[data-a="analyze"]')
+    await p.get_by_text("分析結果：5 場",exact=False).wait_for()
+    ok(await p.evaluate("document.documentElement.scrollWidth<=innerWidth"),"手機分段表單沒有水平溢出")
+    await p.fill("#fRange","")
+    await p.click('[data-a="save"]')
+    ok("請先重新分析 FFLogs" in await p.inner_text("main"),"改變範圍後不能儲存舊分析")
+    await p.fill("#fRange","20-24")
+    await p.fill("#rvVideo","https://www.youtube.com/live/abcdefghijk")
+    await p.fill("#rvAnchor","1:08")
+    await p.click('[data-a="save"]')
+    await p.wait_for_selector('[data-a="edit"]:enabled')
+    part=await p.evaluate("window.__writes.find(x=>x.path.endsWith('/private/main')).data")
+    chosen=part["ana"]["pulls"]
+    ok([q["f"] for q in chosen]==[20,21,22,23,24] and part["video"]["t0"]==chosen[0]["s"]-68000,"只儲存分段場次，影片對齊本段首場")
+    await p.click('[data-a="edit"]')
+    ok(await p.input_value("#fRange")=="20-24" and not errs,"重新編輯帶回原區間")
+    await ctx.close()
+
     # ---------- 總團長：新增、分析、儲存 ----------
     log=[]
     ctx,p,errs=await open_rv(b,"review.html?team=s1&mock=owner",extra=TOKEN,log=log)
