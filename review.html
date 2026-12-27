@@ -305,7 +305,7 @@ function positionFields(d) {
     ${n?'<button class="go" data-a="removePosition">移除工作稿站位</button>':''}
     <div class="row2"><div><label class="l" for="rvVideo">YouTube 影片網址</label>
     <input id="rvVideo" class="f" data-f="videoURL" placeholder="可於逐場復盤補上" value="${esc(d.videoURL||'')}"></div>
-    <div><label class="l" for="rvAnchor">第一場首領戰開戰時間</label><input id="rvAnchor" class="f" data-f="videoStart" placeholder="分:秒 或 時:分:秒" value="${esc(d.videoStart||'')}"></div></div>
+    <div><label class="l" for="rvAnchor">本段第一場首領戰開戰時間</label><input id="rvAnchor" class="f" data-f="videoStart" placeholder="分:秒 或 時:分:秒" value="${esc(d.videoStart||'')}"></div></div>
     ${d.video?'<p class="hint">已沿用原影片與對時，以上留白可保留設定。</p>':''}</section>`;
 }
 function editVideo(d) {
@@ -515,7 +515,8 @@ function anaHTML(data) {
   const G = RC.analyze(data);
   if (!G.length) return '<p class="hint">這些 report 裡沒有 Boss 戰。</p>';
   const reps = data.reps || [];
-  return '<h2>團滅分析<span class="lock">' + (isOwner ? '團長工作稿' : '團隊共用') + '</span></h2>' + G.map(g => '<section class="enc">' + (G.length > 1 ? '<h3 style="margin-top:0">' + esc(g.name) + '</h3>' : '') +
+  const scope = data.pullRange ? '<p class="hint">原報告第 ' + esc(rangeText(data.pullRange)) + ' 場首領戰，本段從第 1 場開始編號。</p>' : '';
+  return scope + '<h2>團滅分析<span class="lock">' + (isOwner ? '團長工作稿' : '團隊共用') + '</span></h2>' + G.map(g => '<section class="enc">' + (G.length > 1 ? '<h3 style="margin-top:0">' + esc(g.name) + '</h3>' : '') +
     '<div class="stats">' +
       stat("場數", g.count) + stat("滅團", g.wipes) + stat("通關", g.kills) +
       stat("最佳進度", g.best ? esc(RC.progressText(g.best)) : "—") + stat("戰鬥時間", esc(hhmm(g.time))) + stat("滅團中死亡", g.deaths) +
@@ -576,17 +577,46 @@ function pullsHTML(g, data, reps) {
     g.pulls.map(p => {
       const c = (reps[p.r] || {}).c;
       const cause = p.k ? '<span class="kill">通關</span>' : p.cause ? ph(p.cause.ph) + esc(ab[p.cause.a] || "?") + ' <span class="wave">' + (p.cause.wave ? '一波 ' + p.cause.n + ' 人' : '第一個倒下') + '・' + mmss(p.cause.t) + '</span>' : '<span class="muted">沒人倒下</span>';
-      return '<tr><td class="n">' + (c ? '<a href="' + esc(safeUrl(reportUrl(c, p.f))) + '" target="_blank" rel="noopener">' + p.no + '</a>' : p.no) + goBtn(p.no, p.cause ? p.cause.t : 0) + '</td><td class="nw">' + hm(p.s) + '</td><td class="n">' + mmss(p.d) + '</td><td class="nw">' + (p.k ? '<span class="kill">通關</span>' : esc(RC.progressText(p))) + '</td><td>' + cause + '</td><td>' + p.first.map(d => who(pl, d.p)).join("、") + '</td></tr>';
+      return '<tr><td class="n">' + (c ? '<a href="' + esc(safeUrl(reportUrl(c, p.f))) + '" title="FFLogs #' + Number(p.f) + '" target="_blank" rel="noopener">' + p.no + '</a>' : p.no) + goBtn(p.no, p.cause ? p.cause.t : 0) + '</td><td class="nw">' + hm(p.s) + '</td><td class="n">' + mmss(p.d) + '</td><td class="nw">' + (p.k ? '<span class="kill">通關</span>' : esc(RC.progressText(p))) + '</td><td>' + cause + '</td><td>' + p.first.map(d => who(pl, d.p)).join("、") + '</td></tr>';
     }).join("") + '</tbody></table></div></details>';
 }
 
 /* ===== 編輯（只有總團長）===== */
+// 範圍是單份報告的首領戰順序。保留原 fight ID，時間與事件仍以 FFLogs 為準。
+function readRange(d, codes) {
+  const raw = (d.rangeText || "").trim();
+  if (!raw) return null;
+  if (codes.length !== 1) throw Error("指定場次範圍時請只填一份 FFLogs 報告。");
+  const m = raw.match(/^(\d+)\s*[-–—~～至]\s*(\d+)$/);
+  const from = Number(m?.[1]), to = Number(m?.[2]);
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 1 || from > to)
+    throw Error("請輸入有效的起訖場次，例如 40-57。");
+  return {from, to};
+}
+function rangeText(range) {
+  return range ? range.from + "-" + range.to : "";
+}
+// 在後續死亡、血量及減傷查詢之前縮小範圍。未分段的報告仍走原查詢。
+function rangeQuery(range) {
+  if (!range) return FL.query;
+  return async (q, vars) => {
+    const data = await FL.query(q, vars);
+    const rep = data?.reportData?.report;
+    if (q !== RC.fightsQuery || !rep) return data;
+    const fights = RC.validFights(rep).sort((a,b) => a.startTime - b.startTime);
+    if (range.to > fights.length) throw Error("這份報告只有 " + fights.length + " 場首領戰，請調整場次範圍。");
+    return {reportData: {report: {...rep, fights: fights.slice(range.from - 1, range.to)}}};
+  };
+}
 function editHTML() {
   const d = draft;
   return '<a class="back" href="#" data-a="cancel">← 取消</a><h1>' + (d.id && reviews.some(r => r.id === d.id) ? '編輯復盤' : '新增復盤') + '</h1>' +
     '<div class="panel"><div class="row2"><div><label class="l" for="fDate">日期</label><input class="f" type="date" id="fDate" data-f="date" value="' + esc(d.date) + '"></div>' +
     '<div><label class="l" for="fTitle">標題（可留白）</label><input class="f" id="fTitle" data-f="title" maxlength="60" value="' + esc(d.title) + '" placeholder="例如：第 3 次團練"></div></div>' +
     '<label class="l" for="fCodes">FFLogs 紀錄網址（一行一份，report 要設成公開）</label><textarea class="f" id="fCodes" data-f="codesText" placeholder="https://www.fflogs.com/reports/…">' + esc(d.codesText) + '</textarea>' +
+    '<label class="l" for="fRange">匯入場次範圍（選填）</label>' +
+    '<input class="f" data-f="rangeText" id="fRange" placeholder="例如 40-57" aria-describedby="rvRangeHint" value="' + esc(d.rangeText || "") + '"' + (busy ? ' disabled' : '') + '>' +
+    '<p class="hint" id="rvRangeHint">留白匯入全部。單份報告可依開戰時間選擇第幾場到第幾場，跳過雜魚。本段從 1 重新編號，連結仍指向原場次。變更後請重新分析並確認站位與影片。</p>' +
     '<div class="btns" style="margin:10px 0 0">' + (FL.connected() ? '<button class="btn primary" data-a="analyze"' + (busy ? ' disabled' : '') + '>' + (d.ana ? '重新分析' : '分析 FFLogs') + '</button>' : FL.configured() ? '<button class="btn primary" data-a="ffin">連結 FFLogs 後分析</button>' : '<span class="hint">FFLogs 還沒設定，暫時不能分析</span>') + '</div>' +
     (busy ? '<p class="prog" role="status">' + esc(busy) + '…</p>' : '') + (err ? '<p class="err" role="alert">' + esc(err) + '</p>' : '') +
     (d.ana ? '<p class="prog">分析結果：' + (d.ana.pulls || []).length + ' 場（' + (d.anaAt ? dayOf(d.anaAt) + ' ' + hm(d.anaAt) : '') + ' 分析）。儲存後會一起存起來。</p>' : '') +
@@ -604,6 +634,7 @@ function openEdit(r) {
   const pv = r && priv[r.id];
   draft = r ? { id: r.id, originalUpdated:r.updatedAt, position:pv.position||null, replay:r.replay, favorites:pv.favorites || [], date: r.date || today(), title: r.title || "", notes: r.notes || "", next: r.next || "", shared: r.shared === true, codesText: pv.codes.map(c => reportUrl(c)).join("\n"), ana: pv.ana, anaAt: pv.anaAt, originalAt: pv.anaAt, video: pv.video, marks: pv.marks, verdicts: pv.verdicts, createdAt: r.createdAt || 0 }
     : { id: uid(), date: today(), title: "", notes: "", next: "", shared: false, codesText: "", ana: null, anaAt: 0, video: null, marks: [], createdAt: 0 };
+  draft.rangeText = rangeText(draft.ana?.pullRange);
   view = "edit"; dirty = false; err = ""; busy = ""; render(); warnNames();
 }
 function warnNames() { const el = $("#nameWarn"); if (!el || !draft) return; const n = named(draft, draft.ana); el.hidden = !n.length; el.textContent = n.length ? "提到了隊員：" + n.join("、") + "。要發布的話，可以改成講機制或位置。" : ""; }
@@ -621,9 +652,11 @@ async function analyze() {
   if (codes.length > 5) { err = "一次最多分析 5 份 report"; render(); return; }
   err = ""; busy = "連線中"; render();
   try {
+    const range = readRange(draft, codes), query = rangeQuery(range);
     const out = [];
-    for (const [i, c] of codes.entries()) out.push(await RC.collect(c, FL.query, s => { busy = (codes.length > 1 ? "第 " + (i + 1) + " 份：" : "") + s; render(); }));
+    for (const [i, c] of codes.entries()) out.push(await RC.collect(c, query, s => { busy = (codes.length > 1 ? "第 " + (i + 1) + " 份：" : "") + s; render(); }));
     const ana = RC.normalize(out);
+    if (range) ana.pullRange = range;
     if (JSON.stringify(ana).length > 900000) throw new Error("資料太多了，請分成幾筆紀錄");
     draft.marks = E.reindexMarks(draft.marks, draft.ana, ana);
     const meta=staged.get(draft)?.meta||draft.position;
@@ -648,6 +681,11 @@ async function save() {
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || "")) { err = "請填日期"; render(); return; }
   const codes = RC.parseReportCodes(d.codesText);
+  try {
+    const range = readRange(d, codes);
+    if (rangeText(range) !== rangeText(d.ana?.pullRange) || (range && codes[0] !== d.ana?.reps[0]?.c))
+      throw Error("匯入範圍或報告已變更，請先重新分析 FFLogs。");
+  } catch (e) { err = e.message; render(); return; }
   const pub = pubOf(d, { title: String(d.title || "").trim().slice(0, 60), notes: String(d.notes || "").slice(0, 4000), next: String(d.next || "").slice(0, 2000), sum: RP.publicSummary(d.ana) });
   // 工作稿重新分析後，團隊的進度仍對應上次分享的場次，直到手動更新。
   if (full(live)) pub.sum = live.sum || [];
