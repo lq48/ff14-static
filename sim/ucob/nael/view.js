@@ -192,7 +192,7 @@ function cleanseEffect(){
  ctx.restore()
 }
 function badge(text,color,left){
- const n=left==null?'':left-t<=9.9?countdownText(left-t):Math.min(60,Math.ceil(left-t-1e-6))
+ const n=left==null?'':Math.min(60,Math.max(0,Math.ceil(left-t-1e-6)))
  const icon=statusInfo[text]
  if(icon&&statusArt[icon[0]]){
   const label=icon[1]+' '+n+' 秒'
