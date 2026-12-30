@@ -15,7 +15,7 @@ assert.ok(fs.readFileSync('guide.html','utf8').includes('drillTemplate("ucob-p3-
 const meters=([x,y],[u,v]=[0,0])=>.07*Math.hypot(x-u,y-v);
 const near=(a,b)=>Math.abs(a-b)<.001;
 const cases=d.options.reduce((a,o)=>a.flatMap(v=>o.choices.map(c=>({...v,[o.id]:c.id}))),[{}]);
-assert.equal(cases.length,12);
+assert.equal(cases.length,80);
 for(const options of cases){
   const {moves,overlays,effects,text,pauses}=resolveDrill(d,{...drawAssignment(d,{fixed:true}),options});
   const at=t=>{
@@ -31,8 +31,14 @@ for(const options of cases){
   assert.deepEqual(icons.map(e=>e.role).sort(),roles.slice().sort());
   assert.deepEqual(icons.map(e=>e.time),[310.8,310.8,312.8,314.8,316.8,318.8,327.8,337.1]);
   const last=icons.at(-1).role;
-  assert.equal(last,['D2','MT','H3'][options.bait]);
-  assert.equal(text.find(t=>t[0]===333.9)[2],(last==='MT'?'ST':'MT')+' 開坦 LB3');
+  assert.equal(last,['D3','H1','MT','H2','D1'][options.bait]);
+  assert.equal(text.find(t=>t[0]===333.9)[2],(['MT','H1'].includes(last)?'ST':'MT')+' 開坦 LB3');
+  const lb=['MT','H1'].includes(last)?'ST':'MT';
+  for (const t of [333.9,336.6,339.9,341.1]) assert.deepEqual(at(t)[lb],[0,0]);
+  assert.deepEqual(at(339.8)[last],at(337.1)[last]);
+  assert.ok(at(341.1)[last][0]>at(339.8)[last][0]);
+  assert.ok(meters(at(328.5).MT) > (options.pos>=2?20:0));
+  if (options.pos<2) assert.ok(meters(at(328.5).MT)<19);
   const angle=t=>{const [x,y]=at(t).MT;return (Math.atan2(x,y)*180/Math.PI+360)%360};
   assert.ok(Math.abs(angle(314.8)-[270,135,225,180][options.pos])<1);
   const sign=options.pos%2?1:-1;
@@ -51,7 +57,7 @@ for(const options of cases){
     const a=l.rot*Math.PI/180, [x,y]=l.at;
     const dist=([u,v])=>Math.abs((u-x)*Math.cos(a)-(v-y)*Math.sin(a));
     assert.ok(dist(at(l.time)[icons[i].role])<1);
-    assert.ok(roles.every(k=>dist(at(hit)[k])>l.w/2));
+    assert.ok(roles.every(k=>dist(at(hit)[k])>l.w/2),JSON.stringify([options,hit,at(hit),l]));
   }
   const rings=marks.filter(e=>e.color==='#ffffff');
   assert.equal(rings.length,4);
@@ -71,10 +77,21 @@ for(const options of cases){
   const towers=circles.filter(e=>near(e.time,341.9));
   assert.equal(towers.length,4);
   const soakers=new Set();
-  for(const e of towers){
+  const primary=['H1','H2','D1','D3'], backup=['MT','ST','D2','H3'];
+  for(const [i,e] of towers.entries()){
+    const degrees=(360+Math.atan2(...e.at)*180/Math.PI)%360;
+    assert.ok(near(degrees,90*i+45*Number(options.tower)));
     assert.ok(near(e.size*.07,3));
     const soak=roles.filter(k=>meters(at(341.9)[k],e.at)<=3);
     assert.equal(soak.length,1);
+    const who=primary[i]===last?backup[i]:primary[i];
+    assert.equal(soak[0],who);
+    if(options.route==='1'){
+      for(const t of [341.1,341.5,341.9,342.4]){
+        const r=meters(at(t)[who],e.at);
+        assert.ok(r>2 && r<3);
+      }
+    }else assert.ok(meters(at(341.9)[who],e.at)<.1);
     soakers.add(soak[0]);
     assert.ok(Math.abs(meters(at(341.1)[soak[0]],e.at)-3)<.6);
   }
@@ -89,8 +106,12 @@ for(const options of cases){
     assert.ok(near(l.size*.07,1.25));
     for(const t of [342.4,342.7,343.1])assert.ok(roles.every(k=>meters(at(t)[k],[l.x,l.y])>1.25));
   }
-  console.log('PASS 群龍',options);
+  for(const k of roles){
+    assert.ok(meters(at(341.1)[k],at(342.4)[k])>1.25);
+    assert.deepEqual(at(342.4)[k],at(343.1)[k]);
+  }
 }
+console.log("PASS 群龍",cases.length);
 """
 if __name__ == "__main__":
     subprocess.run(["node", "--input-type=module"], cwd=Path(__file__).resolve().parents[1],
