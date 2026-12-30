@@ -218,6 +218,18 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .tocm[open]>summary{inset:var(--sb-h,64px) 0 0 0;left:0;bottom:0;border-radius:0;background:#0006;color:transparent;box-shadow:none;z-index:60}
 .tocm .toc2{position:fixed;top:var(--sb-h,64px);bottom:0;left:0;width:min(82vw,330px);z-index:61;overflow:auto;background:var(--surface);padding:16px 12px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:4px 0 20px #0003}main{padding:14px 14px 80px}.art>h2{font-size:22px}.ed-top{grid-template-columns:1fr}}
 a.btn{text-decoration:none;color:inherit}
+/* 群龍有四個選單，窄螢幕換行，保留目前選項與關閉按鈕。 */
+@container player (width < 1080px){
+ .na-app:not(.cal) .na-title:has(.na-choices [data-option="3"]){flex-wrap:wrap}
+ .na-app:not(.cal) .na-options.na-choices:has([data-option="3"]){display:grid;order:2;width:100%;max-width:100%;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .na-app:not(.cal) .na-options.na-choices:has([data-option="3"]) select{flex:1}
+}
+@container player (width < 780px){
+ .na-app:not(.cal) .na-options.na-choices:has([data-option="3"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container player (width < 370px){
+ .na-app:not(.cal) .na-options.na-choices:has([data-option="3"]) label{display:grid;gap:1px}
+}
 </style>
 <link rel="stylesheet" href="cozy.css?v=27">
 <link rel="stylesheet" href="./guide-desk.css?v=10">

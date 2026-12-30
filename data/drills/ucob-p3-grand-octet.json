@@ -34,10 +34,10 @@
     "D3"
   ],
   "options": [
-    {"id":"pos","label":"外圈站位","choices":[{"id":"0","label":"正點"},{"id":"1","label":"斜點"},{"id":"2","label":"正點・奈爾正對"},{"id":"3","label":"斜點・奈爾正對"}]},
-    {"id":"bait","label":"最後引導","choices":[{"id":"0","label":"D3"},{"id":"1","label":"H1"},{"id":"2","label":"MT"},{"id":"3","label":"H2"},{"id":"4","label":"D1"}]},
-    {"id":"tower","label":"雙塔尼亞正前方","choices":[{"id":"0","label":"有塔"},{"id":"1","label":"沒塔"}]},
-    {"id":"route","label":"踩塔走法","choices":[{"id":"0","label":"穿過塔心"},{"id":"1","label":"塔內繞圈"}]}
+    {"id":"pos","label":"起跑","choices":[{"id":"0","label":"正點"},{"id":"1","label":"斜點"},{"id":"2","label":"正點・奈爾正對"},{"id":"3","label":"斜點・奈爾正對"}]},
+    {"id":"bait","label":"引導","choices":[{"id":"0","label":"D3"},{"id":"1","label":"H1"},{"id":"2","label":"MT"},{"id":"3","label":"H2"},{"id":"4","label":"D1"}]},
+    {"id":"tower","label":"雙塔正前方","choices":[{"id":"0","label":"有塔"},{"id":"1","label":"沒塔"}]},
+    {"id":"route","label":"踩塔","choices":[{"id":"0","label":"穿過塔心"},{"id":"1","label":"塔內繞圈"}]}
   ],
   "moves": [
     {"time":298.4,"group":[0,0]},
