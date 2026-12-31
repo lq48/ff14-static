@@ -28,7 +28,11 @@ async def main():
                 assert "③ ST → H2" in await panel.locator("#handoff").inner_text()
                 await panel.locator('[data-at="18.3"]').click()
                 assert "18.3" in await panel.locator("#tsTime").inner_text()
+                if mobile:
+                    await page.set_viewport_size({"width": 320, "height": 760})
+                    await panel.locator("#tsRoles button").last.scroll_into_view_if_needed()
                 assert await panel.locator("html").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+                assert await panel.locator("#tsRoutes").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
                 assert not await writes(page) and not errors, errors
                 print("PASS 連擊攻略延遲載入、切換點名與職位，不更動團隊文章", mobile)
                 if not mobile:

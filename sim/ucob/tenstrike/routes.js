@@ -65,6 +65,12 @@ function mountTenstrikeRoutes(dialog, {launch,onChange=()=>{}}){
  #tsRoutes .tsPick .tsCaption{font-size:12px}
  #tsRoutes .tsPick{gap:7px}
  }
+ @media(max-width:340px){
+ #tsRoutes .tsPick,#tsRoutes .tsBelow{min-width:0;padding-inline:8px}
+ #tsRoutes .tsPick .tsG button{padding-inline:3px}
+ #tsRoutes #tsRoles{grid-template-columns:minmax(0,1fr)}
+ #tsRoutes #tsRoles button{display:flex;gap:4px;white-space:normal;padding:7px 8px}
+ }
  </style>
   <div class="tsHead"><h2 id="tsRouteTitle">連擊　八人移動路線</h2><div class="tsNew"><a href="tenstrike.html" id="tsGuide" target="_blank" rel="noopener">補位圖解 ↗</a><button id="tsClose">關閉 ✕</button></div></div>
  <div class="tsGrid">
