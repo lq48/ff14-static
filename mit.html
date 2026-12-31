@@ -162,6 +162,9 @@ tr.on .ct,tr.on .cm{box-shadow:inset 3px 0 0 var(--accent)}
 .cell.ed{cursor:pointer}
 .cell.ed:hover{outline:2px solid var(--accent);outline-offset:-2px}
 .cell.cd{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 22%,transparent) 0 4px,transparent 4px 8px)}
+.cell .cdl{font-size:11px;font-weight:700;color:var(--ink);background:var(--surface);border-radius:4px;padding:0 2px;pointer-events:none}
+.sbad{display:inline-block;margin-left:5px;min-width:17px;padding:0 4px;border-radius:999px;background:var(--danger);color:var(--bg);font-size:11px;line-height:17px;font-weight:700;text-align:center}
+.gaprow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px 12px;font-size:13px}.gaprow label{display:flex;align-items:center;gap:6px}.gaprow input{width:84px}
 .cell.act-tank{background:color-mix(in srgb,var(--tank) 22%,transparent)}
 .cell.act-heal{background:color-mix(in srgb,var(--heal) 22%,transparent)}
 .cell.act-dps{background:color-mix(in srgb,var(--dps) 20%,transparent)}
@@ -540,39 +543,55 @@ function dispRows(base){const E0=est(base),vs=[],byT={};base.forEach((r,i)=>{con
   if(byT[s0]){byT[s0].all.push(r);return;}const v={id:"v_"+r.id,virt:true,of:r,all:[r],t:r.t0,s:s0,mi:i};byT[s0]=v;vs.push(v);});vs.sort((a,b)=>a.s-b.s);
   const out=[];base.forEach((r,i)=>{vs.forEach(v=>{if(v.done)return;if(v.mi===i||(v.mi>i&&E0[i].v!=null&&(r.kind==="head"?v.s<E0[i].v:v.s<=E0[i].v))){out.push(v);v.done=1;}});out.push(r);});return out;}
 function est(rs){const t=rs.map(r=>secs(r.t)),out=[];for(let i=0;i<rs.length;i++){if(t[i]!=null){out.push({v:t[i],e:false});continue;}let a=i-1;while(a>=0&&t[a]==null)a--;let b=i+1;while(b<rs.length&&t[b]==null)b++;out.push(a>=0&&b<rs.length?{v:t[a]+(t[b]-t[a])*(i-a)/(b-a),e:true}:{v:null,e:true});}return out;}
+/* ===== CD 跨階段接續 =====
+   duty.stages[k].gap＝第 k 階段的 0:00 距離前一階段的 0:00 幾秒（副本設定裡填；沒填＝CD 不接續，例如零式門神後會重置）
+   carryOf(i)：第 i 階段往前、間隔都有填的階段，off＝那個階段的 0:00 換算到第 i 階段的時間（負數）
+   間隔比前一階段的機制還短時（推得比軸快），超過的使用時間一律當作轉場當下才放（最保守） */
+const gapOf=x=>{const g=+(x&&x.gap);return g>0?g:0;};
+function carryOf(i){const S=(duty&&duty.stages)||[],out=[];let off=0;for(let k=i;k>0;k--){const g=gapOf(S[k]);if(!g)break;off-=g;const L=dispRows(S[k-1].rows||[]);out.unshift({i:k-1,name:S[k-1].name||"上一階段",L,E:est(L),off});}return out;}
+const preT=(c,t)=>Math.min(c.off+t,0);
+function stageCalc(i){const L=dispRows((((duty&&duty.stages)||[])[i]||{}).rows||[]),E=est(L),P=carryOf(i),C=cdState(L,E,P);astState(L,E,C,i,P);return{rs:L,E,C,T:teamState(L,E,P)};}
+/* 階段分頁上的紅色數字：那個階段有幾個技能 CD 沒好就排上去（改了前面的階段，後面也會跟著變） */
+function tabBad(){document.querySelectorAll('.stg [data-a="stage"]').forEach(b=>{const o=b.querySelector(".sbad");if(o)o.remove();if(!tid)return;const X=stageCalc(+b.dataset.i),n=[...Object.values(X.C),...Object.values(X.T)].filter(c=>c.bad).length;
+  if(n)b.insertAdjacentHTML("beforeend",'<span class="sbad" title="有 '+n+' 個技能 CD 沒好就排上去">'+n+'</span>');});}
 /* CD：可存次數 ch＞1 的技能（例：獻奉 ×2），每用一次扣一格，CD 轉完補回一格；ch＝1 時就是原本的「上次用完 CD 秒內不能再用」 */
-function cdState(L,E){const out={};dSlots().forEach(s=>{const j=compOf(s);jobSkills(j).forEach(sk=>{const{cd,dur,ch}=sv(sk),uses=[];
+function cdState(L,E,P=[]){const out={};dSlots().forEach(s=>{const j=compOf(s);jobSkills(j).forEach(sk=>{const{cd,dur,ch}=sv(sk),uses=[];
+  P.forEach(c=>c.L.forEach((r,i)=>{if(r.virt||c.E[i].v==null||!assign(s,r.id).includes(sk.id))return;uses.push({pre:c.name,st:preT(c,c.E[i].v-early(s,r.id,sk.id))});}));
   L.forEach((r,i)=>{if(r.virt||!assign(s,r.id).includes(sk.id))return;const t=E[i].v,eo=early(s,r.id,sk.id);uses.push({id:r.id,r,t,eo,st:t!=null?t-eo:null});});
-  let charges=ch,nextAt=null;const regen=t=>{while(charges<ch&&nextAt!=null&&nextAt<=t+1e-9){charges++;nextAt=charges<ch?nextAt+cd:null;}};
-  uses.forEach(u=>{const k=u.id+"|"+s+"|"+sk.id;if(u.st!=null&&cd){regen(u.st);if(charges<=0){out[k]={bad:nextAt-u.st,eo:u.eo};return;}}u.ok=1;const o={use:1,eo:u.eo};
+  let charges=ch,nextAt=null,lastU=null;const regen=t=>{while(charges<ch&&nextAt!=null&&nextAt<=t+1e-9){charges++;nextAt=charges<ch?nextAt+cd:null;}};
+  uses.forEach(u=>{const k=u.id+"|"+s+"|"+sk.id;if(u.st!=null&&cd){regen(u.st);if(charges<=0){if(!u.pre)out[k]={bad:nextAt-u.st,eo:u.eo,from:lastU&&lastU.pre};return;}}u.ok=1;lastU=u;if(u.pre){if(cd){charges--;if(nextAt==null)nextAt=u.st+cd;}return;}const o={use:1,eo:u.eo};
     if(u.st!=null&&u.st>u.t+.01)o.short="late";else if(u.st!=null&&dur){if(u.st+dur<u.t)o.short="judge";else if(u.st+dur<u.t+hitSpan(u.r))o.short="tail";}out[k]=o;if(u.st!=null&&cd){charges--;if(nextAt==null)nextAt=u.st+cd;}});
   /* 某個時間點還剩幾格（給「CD 還在轉」的底色用） */
   const chargesAt=t=>{let c=ch,n=null;uses.filter(u=>u.ok&&u.st!=null&&u.st<=t).forEach(u=>{while(c<ch&&n!=null&&n<=u.st+1e-9){c++;n=c<ch?n+cd:null;}c--;if(n==null)n=u.st+cd;});while(c<ch&&n!=null&&n<=t+1e-9){c++;n=c<ch?n+cd:null;}return{c,n};};
   const ok=uses.filter(u=>u.ok&&u.st!=null);
-  L.forEach((r,i)=>{const k=r.id+"|"+s+"|"+sk.id,t=E[i].v;if(out[k]||t==null)return;let last=null;ok.forEach(u=>{if(u.st<=t&&(last==null||u.st>last))last=u.st;});if(last==null)return;const d=t-last;
-    if(dur&&d<=dur)out[k]={act:1,left:dur-d};else if(cd&&d<cd){if(ch<=1)out[k]={cd:1,left:cd-d};else{const q=chargesAt(t);if(q.c<=0)out[k]={cd:1,left:q.n-t};}}});});});return out;}
+  L.forEach((r,i)=>{const k=r.id+"|"+s+"|"+sk.id,t=E[i].v;if(out[k]||t==null)return;let last=null;ok.forEach(u=>{if(u.st<=t&&(last==null||u.st>=last.st))last=u;});if(last==null)return;const d=t-last.st,from=last.pre;
+    if(dur&&d<=dur&&!from)out[k]={act:1,left:dur-d};else if(cd&&ch<=1){if(d<cd)out[k]={cd:1,left:cd-d,from};}else if(cd&&(from||d<cd)){const q=chargesAt(t);if(q.c<=0)out[k]={cd:1,left:q.n-t,from};}});});});return out;}
 /* ===== 占星的抽卡（只提醒、不擋）=====
    - 星極抽卡、靈極抽卡共用冷卻
    - 放浪神之箭、建築神之塔要先有星極抽卡；世界樹之幹、河流神之瓶要先有靈極抽卡；每次抽卡每張卡只能用一次，再抽一次手上的卡會換掉
    - P1 開場：手上已經有星極抽卡的卡（放浪神、建築神），靈極抽卡可以直接用
-   - 之後每個階段：冷卻當作已經好了，手上的卡延續上一個階段結束時的狀態（轉場時間不固定，算不準） */
+   - 之後每個階段：手上的卡延續上一個階段結束時的狀態；冷卻有填階段間隔就接續，沒填就當作已經好了 */
 const AST_DRAW={"星極抽卡":["放浪神之箭","建築神之塔"],"靈極抽卡":["世界樹之幹","河流神之瓶"]};
 const AST_NEED={};Object.entries(AST_DRAW).forEach(([d,cs])=>cs.forEach(c=>{AST_NEED[c]=d;}));
 function astUses(s,rs,E){const j=compOf(s),sks=jobSkills(j),ev=[];
   rs.forEach((r,i)=>{if(r.virt)return;const t=E[i].v;if(t==null)return;assign(s,r.id).forEach(id=>{const sk=sks.find(x=>x.id===id);if(!sk)return;
     const nm=String(sk.name||"").trim();if(!AST_DRAW[nm]&&!AST_NEED[nm])return;ev.push({r,id,nm,st:t-early(s,r.id,id),draw:!!AST_DRAW[nm],sk});});});
   return ev.sort((a,b)=>a.st-b.st||(b.draw-a.draw));}
-function astState(rs,E,out){if(!duty)return;
+function astState(rs,E,out,idx=cur,P=[]){if(!duty)return;
   dSlots().forEach(s=>{if(compOf(s)!=="AST")return;
     let hand=new Set(AST_DRAW["星極抽卡"]);
-    (duty.stages||[]).slice(0,cur).forEach(st=>{const R=st.rows||[];astUses(s,R,est(R)).forEach(u=>{if(u.draw)hand=new Set(AST_DRAW[u.nm]);else hand.delete(u.nm);});});
     let last=null;
+    (duty.stages||[]).slice(0,idx).forEach((st,si)=>{const R=st.rows||[],c=P.find(x=>x.i===si);astUses(s,R,est(R)).forEach(u=>{
+      if(u.draw&&c){const t=preT(c,u.st);if(!last||t-last.st>=(sv(u.sk).cd||60))last={nm:u.nm,st:t,pre:c.name};}
+      if(u.draw)hand=new Set(AST_DRAW[u.nm]);else hand.delete(u.nm);});});
     astUses(s,rs,E).forEach(u=>{const k=u.r.id+"|"+s+"|"+u.id,o=out[k]||(out[k]={use:1});
-      if(u.draw){const cd=sv(u.sk).cd||60;if(last&&last.nm!==u.nm&&u.st-last.st<cd&&!o.bad){o.bad=cd-(u.st-last.st);o.shared=last.nm;}if(!o.bad){last=u;hand=new Set(AST_DRAW[u.nm]);}}
+      if(u.draw){const cd=sv(u.sk).cd||60;if(last&&last.nm!==u.nm&&u.st-last.st<cd&&!o.bad){o.bad=cd-(u.st-last.st);o.shared=last.nm;o.from=last.pre;}if(!o.bad){last=u;hand=new Set(AST_DRAW[u.nm]);}}
       else{if(hand.has(u.nm))hand.delete(u.nm);else o.nocard=AST_NEED[u.nm];}});});}
-function teamState(rs,E){const out={};let lb=null,lbv="",lp=null;rs.forEach((r,i)=>{const t=E[i].v,p=prow(r.id);
+function teamState(rs,E,P=[]){const out={};let lb=null,lbv="",lp=null,lpF="";
+  P.forEach(c=>c.L.forEach((r,i)=>{const v=c.E[i].v;if(r.virt||v==null||!prow(r.id).pot)return;const t=preT(c,v);if(lp==null||t-lp>=POT.cd){lp=t;lpF=c.name;}}));
+  rs.forEach((r,i)=>{const t=E[i].v,p=prow(r.id);
   if(p.burst){out[r.id+"|B"]={use:1};if(t!=null){lb=t;lbv=p.burst;}}else if(lb!=null&&t!=null&&t-lb<=BURST_DUR)out[r.id+"|B"]={act:1,left:BURST_DUR-(t-lb),v:lbv};
-  const d=(lp!=null&&t!=null)?t-lp:null;if(p.pot){if(d!=null&&d<POT.cd)out[r.id+"|P"]={bad:POT.cd-d};else{out[r.id+"|P"]={use:1};if(t!=null)lp=t;}}else if(d!=null){if(d<=POT.dur)out[r.id+"|P"]={act:1,left:POT.dur-d};else if(d<POT.cd)out[r.id+"|P"]={cd:1,left:POT.cd-d};}});return out;}
+  const d=(lp!=null&&t!=null)?t-lp:null;if(p.pot){if(d!=null&&d<POT.cd)out[r.id+"|P"]={bad:POT.cd-d,from:lpF};else{out[r.id+"|P"]={use:1};if(t!=null){lp=t;lpF="";}}}else if(d!=null){if(d<=POT.dur&&!lpF)out[r.id+"|P"]={act:1,left:POT.dur-d};else if(d<POT.cd)out[r.id+"|P"]={cd:1,left:POT.cd-d,from:lpF};}});return out;}
 
 /* ===== 畫面 ===== */
 function render(){
@@ -662,7 +681,7 @@ function hpOf(rs,E){return hpOn?hpCheck(rs,E.map(x=>x.v),hpCfg(duty),hpEffects(r
 /* ===== 我的減傷：依位置列出要放的技能（和完整時間軸用同一份資料與計算） ===== */
 function renderList(){
   const gw=$("#gw");if(!gw)return;
-  const V=vSlots(),all=filt==="all",rs=dispRows(rows()),E=est(rs),C=cdState(rs,E),T=teamState(rs,E),ms=mySlot(),H=hpOf(rs,E);astState(rs,E,C);
+  const V=vSlots(),all=filt==="all",{rs,E,C,T}=stageCalc(cur),ms=mySlot(),H=hpOf(rs,E);
   if(!all&&!V.length){gw.innerHTML='<div class="empty">這個副本沒有符合的位置。</div>';return;}
   const R2=(st&&st.roles)||{};
   let h='<div class="mlist">';
@@ -673,7 +692,7 @@ function renderList(){
     if(r.virt)return; // 讀條的虛擬列只用來推算時間，和完整時間軸一樣
     if(r.kind==="head"){head=r;}
     const p=prow(r.id),sk=[];
-    V.forEach(x=>{const j=compOf(x);assign(x,r.id).forEach(id=>{const k=skillOf(j,id);if(!k)return;const c=C[r.id+"|"+x+"|"+id]||{};sk.push({x,j,k,eo:early(x,r.id,id),tg:target(x,r.id,id),bad:c.bad,short:c.short,shared:c.shared,nocard:c.nocard});});});
+    V.forEach(x=>{const j=compOf(x);assign(x,r.id).forEach(id=>{const k=skillOf(j,id);if(!k)return;const c=C[r.id+"|"+x+"|"+id]||{};sk.push({x,j,k,eo:early(x,r.id,id),tg:target(x,r.id,id),bad:c.bad,from:c.from,short:c.short,shared:c.shared,nocard:c.nocard});});});
     const lb=p.lb&&V.includes(p.lb);
     const lvs=V.length===1?V[0]:(all?viewSlot():""),lrn=rnOf(p),lxp=xpOf(p).length+(gView()?glOf(p).length:0);
     if(!sk.length&&!lb&&!(lvs&&(lrn[lvs]||lxp))&&!(all&&(r.kind==="head"||p.note||(p.imgs||[]).length||(p.links||[]).length||lxp||Object.keys(lrn).length||H[r.id])))return;
@@ -685,7 +704,7 @@ function renderList(){
       '<div class="lmech"><b>'+esc(r.mech||"（未命名機制）")+'</b>'+(r.tag?'<span class="pill t-'+esc(r.tag)+'">'+esc(r.tag)+'</span>':'')+(r.ctag?'<span class="pill c">'+esc(r.ctag)+'</span>':'')+(aoe&&untyped(r)?'<span class="pill nt" title="有傷害沒標物理／魔法，只會算「全部傷害」類的減傷">未標傷害類型</span>':'')+
         ((r.hits||[]).length?'<span class="ldmg">'+r.hits.map(x=>dIco(x.dtype)+esc(x.dmg||(DTYPE[x.dtype]?DTYPE[x.dtype].n:""))+(+x.n>1?"×"+(+x.n):"")).join(" → ")+'</span>':'')+'</div>'+(H[r.id]?hpBar(H[r.id],true):'')+
       (sk.length?'<ul class="lsk">'+sk.map(o=>{const a=aoe?aoeKind(o.k):null;return '<li class="'+(aoe?(a?"ak ak-"+a.k:"adim"):"")+'" data-r="'+esc(r.id)+'" data-s="'+esc(o.x)+'" data-k="'+esc(o.k.id)+'"'+(a?' title="'+esc(aoeTitle(a).slice(1))+'"':'')+'>'+skIco(o.j,o.k)+'<span><b>'+esc(o.k.name)+'</b>'+(a?aoeBadge(a,1)+(a.ty.length?'<small class="aty2">'+a.ty.map(esc).join("／")+'</small>':''):'')+(V.length>1?'<small class="lslot">'+o.x+'</small>':'')+(o.tg?'<small>→ '+esc(o.tg)+'</small>':'')+(o.eo?'<small class="warn2">'+eoTxt(o.eo)+'放</small>':'')+
-        (o.bad?'<small class="bad2">'+(o.shared?'和'+esc(o.shared)+'共用 CD，':'')+'CD 還差 '+Math.ceil(o.bad)+' 秒</small>':o.nocard?'<small class="warn2">沒有'+esc(o.nocard)+'的卡可用</small>':o.short==="late"?'<small class="bad2">放太晚，判定時效果還沒開</small>':o.short==="judge"?'<small class="bad2">效果在判定前就結束</small>':o.short==="tail"?'<small class="warn2">效果撐不到最後一下</small>':'')+'</span></li>';}).join("")+'</ul>':'')+
+        (o.bad?'<small class="bad2">'+(o.from?esc(o.from)+' 用過，':'')+(o.shared?'和'+esc(o.shared)+'共用 CD，':'')+'CD 還差 '+Math.ceil(o.bad)+' 秒</small>':o.nocard?'<small class="warn2">沒有'+esc(o.nocard)+'的卡可用</small>':o.short==="late"?'<small class="bad2">放太晚，判定時效果還沒開</small>':o.short==="judge"?'<small class="bad2">效果在判定前就結束</small>':o.short==="tail"?'<small class="warn2">效果撐不到最後一下</small>':'')+'</span></li>';}).join("")+'</ul>':'')+
       (lb?'<p class="lflag"><img src="'+LB_ICON+'" alt="">'+esc(p.lb)+' 放 LB</p>':'')+
       ((p.burst||p.pot)?'<p class="lteam">'+(p.burst?'全隊 '+esc(p.burst)+' 爆發':'')+(p.burst&&p.pot?'・':'')+(p.pot?'吃爆發藥':'')+'</p>':(tb.act&&tb.v==="120"?'<p class="lteam">120 爆發中</p>':''))+
       rnHTML(p,lvs)+glLinks(p,"glks sm")+xpThumbBtn(p,r.id,lvs)+
@@ -700,10 +719,10 @@ function renderList(){
   gw.innerHTML=h;watchLazy(gw);fillThumbs(gw);
 }
 function renderGrid(){
-  const gw=$("#gw");if(!gw)return;
+  const gw=$("#gw");if(!gw)return;tabBad();
   if(vmode==="list"&&duty){renderList();return;}
   if(!duty){gw.innerHTML='<div class="empty">'+(!ready.duties?"載入中…":duties.length?"找不到這個副本。":isOwner?"還沒有副本。按「副本設定」新增，或用「匯出／匯入」匯入資料。":"還沒有副本，請等團長建立。")+'</div>';return;}
-  const sx=gw.scrollLeft,sy=gw.scrollTop,rs=dispRows(rows()),E=est(rs),C=cdState(rs,E),T=teamState(rs,E),V=vSlots(),ms=mySlot(),ca=canAll(),H=hpOf(rs,E),HC=hpCfg(duty);astState(rs,E,C);
+  const sx=gw.scrollLeft,sy=gw.scrollTop,{rs,E,C,T}=stageCalc(cur),V=vSlots(),ms=mySlot(),ca=canAll(),H=hpOf(rs,E),HC=hpCfg(duty),r1=(rs.find((r,i)=>r.kind!=="head"&&!r.virt&&E[i].v!=null)||{}).id;
   let h='<table class="g'+(showNames?" names":"")+'"><thead><tr class="r1"><th class="ct" rowspan="2">時間</th><th class="cm" rowspan="2" style="text-align:left;padding-left:8px">機制</th>'+(hpOn?'<th class="hc h1" rowspan="2">類型</th><th class="hc h2" rowspan="2">對象</th><th class="hc h3" rowspan="2">原始傷害</th><th class="hc h5" rowspan="2">減傷後</th><th class="hc h4" rowspan="2" title="物理看法系、魔法看遠敏、死刑看坦克；'+HC.chain+' 秒內接連的傷害會疊加，不算補血">血量檢查</th>':'')+'<th class="jh bh" colspan="2">爆發</th><th class="jh bh">LB</th>';
   V.forEach(s=>{const j=compOf(s),n=jobSkills(j).length,role=(JOB[j]||{}).r||SLOT_ROLE[s],u=((st&&st.roles)||{})[s];
     const U=u&&users[u],pid=U?(U.charName||nameOf(U)):"",full=s+" "+(j?((JOB[j]||{}).n||j):"未設定")+(U?"・"+nameOf(U)+(U.charName&&U.charName!==nameOf(U)?"（"+U.charName+"）":""):"");
@@ -724,18 +743,18 @@ function renderGrid(){
     const hs=r.hits||[],sp=hitSpan(r);h+='</span>'+(hs.length&&!hpOn?'<span class="dm">'+hs.map(x=>dIco(x.dtype)+'<span>'+esc(x.dmg||(DTYPE[x.dtype]?DTYPE[x.dtype].n:""))+(+x.n>1?"×"+(+x.n):"")+'</span>').join('<span class="arr">→</span>')+(sp?'<span>（'+sp+' 秒內）</span>':'')+'</span>':'')+(r.desc?'<span class="desc">'+esc(r.desc)+'</span>':'')+'</button></td>'+hpCellsHTML(r,H);}
     const tb=T[r.id+"|B"]||{},tp=T[r.id+"|P"]||{};
     h+='<td class="cell first'+(caR?" ed":"")+(tb.act&&!tb.use&&tb.v==="120"?" act-b120":"")+'" '+(caR?'data-a="bcell" ':'')+'data-r="'+esc(r.id)+'" title="'+esc(p.burst?p.burst+" 爆發"+(ca?"（點一下切換）":""):tb.act&&tb.v==="120"?"120 爆發中，剩約 "+Math.round(tb.left)+" 秒":ca?"點一下標 120，再點變 60":"")+'">'+(p.burst?'<span class="bx b'+esc(p.burst)+'">'+esc(p.burst)+'</span>':'')+'</td>';
-    h+='<td class="cell'+(caR?" ed":"")+(tp.bad?" bad":tp.act&&!tp.use?" act-pot":tp.cd?" cd":"")+'" '+(caR?'data-a="pcell" ':'')+'data-r="'+esc(r.id)+'" title="'+esc(tp.bad?"藥水 CD 還差 "+Math.ceil(tp.bad)+" 秒":tp.use?"吃爆發藥":tp.act?"藥水效果中，剩約 "+Math.round(tp.left)+" 秒":tp.cd?"藥水 CD 中，還要約 "+Math.round(tp.left)+" 秒":ca?"點一下標記吃藥":"")+'">'+(p.pot?'<img class="ico" src="'+POT_ICON+'" alt="爆發藥">':'')+'</td>';
+    h+='<td class="cell'+(caR?" ed":"")+(tp.bad?" bad":tp.act&&!tp.use?" act-pot":tp.cd?" cd":"")+'" '+(caR?'data-a="pcell" ':'')+'data-r="'+esc(r.id)+'" title="'+esc(tp.bad?(tp.from?tp.from+" 用過，":"")+"藥水 CD 還差 "+Math.ceil(tp.bad)+" 秒":tp.use?"吃爆發藥":tp.act?"藥水效果中，剩約 "+Math.round(tp.left)+" 秒":tp.cd?(tp.from?tp.from+" 用過，":"")+"藥水 CD 中，還要約 "+Math.round(tp.left)+" 秒":ca?"點一下標記吃藥":"")+'">'+(p.pot?'<img class="ico" src="'+POT_ICON+'" alt="爆發藥">':tp.cd&&tp.from&&r.id===r1?'<span class="cdl">'+fmt(tp.left)+'</span>':'')+'</td>';
     h+='<td class="cell first'+(caR?" ed":"")+'" '+(caR?'data-a="lcell" ':'')+'data-r="'+esc(r.id)+'" title="'+esc(p.lb?"LB："+p.lb+(ca?"（點一下換人）":""):ca?"點一下標記 LB，再點換下一個位置":"")+'">'+(p.lb?'<span class="lb"><img src="'+LB_ICON+'" alt="LB"><b>'+esc(p.lb)+'</b></span>':'')+'</td>';
     V.forEach(s=>{const j=compOf(s),l=jobSkills(j),ed=canSlot(s)&&!vr;if(!l.length){h+='<td class="cell first"></td>';return;}
       l.forEach((sk,k)=>{const c=C[r.id+"|"+s+"|"+sk.id]||{},role=(JOB[j]||{}).r||"dps";
         const a=aoe?aoeKind(sk):null,cls="cell"+(k===0?" first":"")+(aoe?(a?" ak ak-"+a.k:" adim"):"")+(ed?" ed":"")+(c.bad?" bad":c.act?" act-"+role:c.cd?" cd":"")+(c.short||c.nocard?" short":"");
         const tg=(c.use||c.bad)?target(s,r.id,sk.id):"",tt=tgtOf(sk);
-        const lab=s+" "+sk.name+(tg?" → "+tg:"")+(c.eo?"（"+eoTxt(c.eo)+"開）":"")+(c.short==="late"?"（放太晚，判定時效果還沒開）":c.short==="judge"?"（開太早，判定時效果已結束）":c.short==="tail"?"（效果沒蓋到最後一段傷害）":"")+(c.nocard?"（沒有"+c.nocard+"的卡可用）":"")+(c.bad?"（"+(c.shared?"和"+c.shared+"共用 CD，":"")+"CD 還差 "+Math.ceil(c.bad)+" 秒）":c.use?"（使用）":c.act?"（效果中，剩約 "+Math.round(c.left)+" 秒）":c.cd?"（CD 中，還要約 "+Math.round(c.left)+" 秒）":"");
-        h+='<td class="'+cls+'" '+(ed?'data-a="cell" ':'')+'data-r="'+esc(r.id)+'" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'">'+(c.use||c.bad?skIco(j,sk)+(tg?(tt==="ally"?'<span class="tb">'+esc(tg)+'</span>':'<span class="tb en">!</span>'):'')+(c.eo?'<span class="eb'+(c.eo<0?" lt":"")+'">'+eoBadge(c.eo)+'</span>':''):"")+'</td>';});});
+        const lab=s+" "+sk.name+(tg?" → "+tg:"")+(c.eo?"（"+eoTxt(c.eo)+"開）":"")+(c.short==="late"?"（放太晚，判定時效果還沒開）":c.short==="judge"?"（開太早，判定時效果已結束）":c.short==="tail"?"（效果沒蓋到最後一段傷害）":"")+(c.nocard?"（沒有"+c.nocard+"的卡可用）":"")+(c.bad?"（"+(c.from?c.from+" 用過，":"")+(c.shared?"和"+c.shared+"共用 CD，":"")+"CD 還差 "+Math.ceil(c.bad)+" 秒）":c.use?"（使用）":c.act?"（效果中，剩約 "+Math.round(c.left)+" 秒）":c.cd?"（"+(c.from?c.from+" 用過，":"")+"CD 中，還要約 "+Math.round(c.left)+" 秒"+(c.from?"，"+fmt(E[i].v+c.left)+" 好":"")+"）":"");
+        h+='<td class="'+cls+'" '+(ed?'data-a="cell" ':'')+'data-r="'+esc(r.id)+'" data-s="'+esc(s)+'" data-k="'+esc(sk.id)+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'">'+(c.use||c.bad?skIco(j,sk)+(tg?(tt==="ally"?'<span class="tb">'+esc(tg)+'</span>':'<span class="tb en">!</span>'):'')+(c.eo?'<span class="eb'+(c.eo<0?" lt":"")+'">'+eoBadge(c.eo)+'</span>':''):c.cd&&c.from&&r.id===r1?'<span class="cdl">'+fmt(c.left)+'</span>':"")+'</td>';});});
     h+='</tr>';});
   h+='</tbody></table>';
   if(canMech())h+='<div class="addrow"><button data-a="addrow">＋ 新增機制</button><button data-a="addhead">＋ 新增段落</button></div>';
-  h+='<div class="foot">'+(rs.length?"":"這個階段還沒有機制。")+(hpOn?'<b>血量檢查</b>（坦克 '+fmtN(HC.hp.tank)+'・遠敏 '+fmtN(HC.hp.ranged)+'・法系 '+fmtN(HC.hp.caster)+'；坦克自帶減傷 '+HC.tankMit+'%（原始傷害是否已含這 20% 待 logs 驗證）；在「副本設定」改）'+(tid?'':'<b class="warn2">從固團頁面進入，才會扣掉本團排的減傷。</b>')+'<br>物理看法系、魔法看遠敏、死刑和雙坦分攤看坦克；'+HC.chain+' 秒內接連的傷害會疊加（中間不算補血）。減傷用技能庫的「效果」計算，多個減傷相乘，護盾會被前面的傷害吃掉；有填條件的效果不算。'+(hpSkipped?'<br><b class="warn2">有 '+hpSkipped+' 次單體技能沒選對象，沒有算進減傷。點機制在「減傷分工」選給誰。</b>':'')+'<br>':'')+'點格子放技能，右鍵（手機長按）可以微調施放時間、指定對象。淡色底是效果持續中，斜線是 CD 還在轉，橘底是 CD 沒好就排上去。表頭粗體是持續秒數，下面是 CD。沒填時間的機制會用前後時間推估（斜體「~」）。點機制名稱可以看解法、站位圖、連結和整列分工。'+(tid?"":"<br>從固團頁面進入才能排自己團的軸。")+'</div>';
+  h+='<div class="foot">'+(rs.length?"":"這個階段還沒有機制。")+(hpOn?'<b>血量檢查</b>（坦克 '+fmtN(HC.hp.tank)+'・遠敏 '+fmtN(HC.hp.ranged)+'・法系 '+fmtN(HC.hp.caster)+'；坦克自帶減傷 '+HC.tankMit+'%（原始傷害是否已含這 20% 待 logs 驗證）；在「副本設定」改）'+(tid?'':'<b class="warn2">從固團頁面進入，才會扣掉本團排的減傷。</b>')+'<br>物理看法系、魔法看遠敏、死刑和雙坦分攤看坦克；'+HC.chain+' 秒內接連的傷害會疊加（中間不算補血）。減傷用技能庫的「效果」計算，多個減傷相乘，護盾會被前面的傷害吃掉；有填條件的效果不算。'+(hpSkipped?'<br><b class="warn2">有 '+hpSkipped+' 次單體技能沒選對象，沒有算進減傷。點機制在「減傷分工」選給誰。</b>':'')+'<br>':'')+'點格子放技能，右鍵（手機長按）可以微調施放時間、指定對象。淡色底是效果持續中，斜線是 CD 還在轉，橘底是 CD 沒好就排上去。'+(cur>0?(gapOf(stage())?'CD 接續「'+esc(duty.stages[cur-1].name)+'」（距離 '+fmt(gapOf(stage()))+'），第一列的時間是還要多久才好。':'這個階段沒填和上一階段的間隔，CD 不接續（在「副本設定」填）。'):'')+'表頭粗體是持續秒數，下面是 CD。沒填時間的機制會用前後時間推估（斜體「~」）。點機制名稱可以看解法、站位圖、連結和整列分工。'+(tid?"":"<br>從固團頁面進入才能排自己團的軸。")+'</div>';
   const wy=window.scrollY;gw.innerHTML=h;gw.scrollLeft=sx;gw.scrollTop=sy;if(wy)window.scrollTo(0,wy);
 }
 const gridSoon=()=>{clearTimeout(gridT);gridT=setTimeout(renderGrid,250);};
@@ -1008,9 +1027,9 @@ async function onClick(e){const b=e.target.closest("[data-a]");if(!b)return;cons
   else if(a==="hpchk"){hpOn=!hpOn;try{localStorage.setItem("mitHp",hpOn?"1":"0");}catch(e){}render();}
   else if(a==="dutynew"){modal={k:"duty",isNew:true};renderModal();}
   else if(a==="dutysave")dutySave();
-  else if(a==="stadd"){modal.stages.push({id:"s"+uid(),name:"新階段",rows:[]});renderModal();}
-  else if(a==="stdel"){if(!armed(b,"確認"))return;modal.stages.splice(+b.dataset.i,1);renderModal();}
-  else if(a==="stup"){i=+b.dataset.i;if(i<1)return;modal.stages.splice(i-1,0,modal.stages.splice(i,1)[0]);renderModal();}
+  else if(a==="stadd"){readHpInputs();modal.name=$("#dn").value;modal.level=$("#dl").value;if($("#did"))modal.id=$("#did").value;readStages();modal.stages.push({id:"s"+uid(),name:"新階段",rows:[]});renderModal();}
+  else if(a==="stdel"){if(!armed(b,"確認"))return;readHpInputs();modal.name=$("#dn").value;modal.level=$("#dl").value;if($("#did"))modal.id=$("#did").value;readStages();modal.stages.splice(+b.dataset.i,1);renderModal();}
+  else if(a==="stup"){i=+b.dataset.i;if(i<1)return;readHpInputs();modal.name=$("#dn").value;modal.level=$("#dl").value;if($("#did"))modal.id=$("#did").value;readStages();modal.stages.splice(i-1,0,modal.stages.splice(i,1)[0]);renderModal();}
   else if(a==="mclose")closeModal();
 }
 
@@ -1066,7 +1085,7 @@ function renderModal(){
       h+='<div class="slotrow"><b>'+s+'</b><select class="f" data-comp="'+esc(s)+'"'+(ca?"":" disabled")+'><option value="">預設'+(def?"（"+esc((JOB[def]||{}).n||def)+"）":"（未設定）")+'</option>'+JOBS.map(j=>'<option value="'+esc(j.k)+'"'+(c===j.k?" selected":"")+'>'+esc(j.n)+(allJobSkills(j.k).length?"":"（無技能）")+'</option>').join("")+'</select><span class="hint" style="white-space:nowrap">'+esc(u&&users[u]?nameOf(users[u]):"")+'</span></div>';});
     h+='<div class="end"><button class="btn" data-a="mclose">關閉</button>'+(ca?'<button class="btn primary" data-a="compsave">儲存</button>':'')+'</div>';
   }else if(modal.k==="duty"){
-    if(!modal.stages){const d=modal.isNew?null:duty;modal.name=d?d.name:"";modal.id=d?d.id:"";modal.level=d?d.level:100;modal.slots=d?(d.slots||[]).slice():["MT","ST","H1","H2","D1","D2","D3","D4"];modal.stages=d?(d.stages||[]).map(s=>({id:s.id,name:s.name,rows:null})):[{id:"s"+uid(),name:"一王",rows:[]}];
+    if(!modal.stages){const d=modal.isNew?null:duty;modal.name=d?d.name:"";modal.id=d?d.id:"";modal.level=d?d.level:100;modal.slots=d?(d.slots||[]).slice():["MT","ST","H1","H2","D1","D2","D3","D4"];modal.stages=d?(d.stages||[]).map(s=>({id:s.id,name:s.name,gap:gapOf(s)?fmt(gapOf(s)):"",rows:null})):[{id:"s"+uid(),name:"一王",rows:[]}];
       const hp0=(d&&d.hp)||{};modal.hp={tank:hp0.tank||"",ranged:hp0.ranged||"",caster:hp0.caster||""};modal.chain=(d&&d.chain)||"";modal.tankMit=d&&d.tankMit!=null?d.tankMit:"";}
     h+='<h2>'+(modal.isNew||!duty?"新增副本":"副本設定")+'</h2>';
     if(!modal.isNew&&duty)h+='<div class="end" style="margin:0 0 8px;justify-content:flex-start"><button class="btn" data-a="dutynew">＋ 新增另一個副本</button></div>';
@@ -1074,16 +1093,18 @@ function renderModal(){
     if(modal.isNew||!duty)h+='<label class="fld" style="margin-top:8px"><span>代號（網址用，英數字）</span><input class="f" id="did" value="'+esc(modal.id)+'" placeholder="例：aloalo"></label>';
     h+='<div class="fld" style="margin-top:8px"><span>位置</span><div class="scrollx" style="flex-wrap:wrap">'+SLOTS.map(s=>'<label class="tab'+(modal.slots.includes(s)?" on":"")+'"><input type="checkbox" data-slot="'+esc(s)+'"'+(modal.slots.includes(s)?" checked":"")+' hidden>'+s+'</label>').join("")+'</div></div>';
     h+='<div class="fld" style="margin-top:8px"><span>血量檢查（每個職能裡血最少的人；連段秒數內的傷害會疊加）</span><div class="hpset">'+[["tank","坦克"],["ranged","遠敏"],["caster","法系"]].map(([k,n])=>'<label><small>'+n+'</small><input class="f" data-hp="'+k+'" inputmode="numeric" value="'+esc(modal.hp[k])+'" placeholder="'+HP_DEF[k]+'"></label>').join("")+'<label><small>連段（秒）</small><input class="f" data-hp="chain" inputmode="numeric" value="'+esc(modal.chain)+'" placeholder="'+CHAIN_DEF+'"></label><label><small>坦克自帶減傷 %</small><input class="f" data-hp="tankMit" inputmode="numeric" value="'+esc(modal.tankMit)+'" placeholder="'+TANK_MIT_DEF+'"></label></div></div>';
-    h+='<div class="fld" style="margin-top:8px"><span>階段</span>'+modal.stages.map((s,i)=>'<div class="slotrow"><input class="f" data-stn="'+esc(i)+'" value="'+esc(s.name)+'" aria-label="階段名稱"><button class="ib" aria-label="上移" data-a="stup" data-i="'+esc(i)+'">'+IC.up+'</button><button class="ib" aria-label="刪除階段" data-a="stdel" data-i="'+esc(i)+'">'+IC.x+'</button></div>').join("")+'<button class="btn" data-a="stadd">＋ 新增階段</button></div>';
+    h+='<div class="fld" style="margin-top:8px"><span>階段</span>'+modal.stages.map((s,i)=>'<div class="slotrow"><input class="f" data-stn="'+esc(i)+'" value="'+esc(s.name)+'" aria-label="階段名稱"><button class="ib" aria-label="上移" data-a="stup" data-i="'+esc(i)+'">'+IC.up+'</button><button class="ib" aria-label="刪除階段" data-a="stdel" data-i="'+esc(i)+'">'+IC.x+'</button></div>'+(i?'<div class="gaprow"><label>距上一階段開始 <input class="f" data-stg="'+esc(i)+'" value="'+esc(s.gap||"")+'" placeholder="不接續" aria-label="'+esc(s.name)+' 距上一階段開始多久"></label>'+(lastOf(modal.stages[i-1].id)?'<small class="hint">上一階段最後的機制在 '+fmt(lastOf(modal.stages[i-1].id))+'</small>':'')+'</div>':'')).join("")+(modal.stages.length>1?'<p class="hint">間隔填 4:10 或 250（秒），CD 就會接續到下一階段；建議填打得最快的那次。留空＝CD 重置。</p>':'')+'<button class="btn" data-a="stadd">＋ 新增階段</button></div>';
     h+='<div class="end"><button class="btn" data-a="mclose">取消</button><button class="btn primary" data-a="dutysave">儲存</button></div>';
   }
   m.innerHTML=h+'</div>';
 }
+const lastOf=id=>{const x=((duty&&duty.stages)||[]).find(y=>y.id===id);return x&&!(modal&&modal.isNew)?Math.max(0,...est(x.rows||[]).map(e=>e.v||0)):0;};
+function readStages(){document.querySelectorAll("[data-stn]").forEach(el=>{modal.stages[+el.dataset.stn].name=el.value;});document.querySelectorAll("[data-stg]").forEach(el=>{modal.stages[+el.dataset.stg].gap=el.value.trim();});}
 function onModalChange(e){const t=e.target;
   if(modal&&modal.k==="fxref"){if(t.dataset.rfs){const c=modal.pick[t.dataset.rfs];c.ref=t.value===""?-1:+t.value;c.on=c.ref>=0;renderModal();}else if(t.dataset.rfc){modal.pick[t.dataset.rfc].on=t.checked;}else if(t.id==="rfover"){modal.over=t.checked;Object.values(modal.pick).forEach(c=>{if(c.ref>=0&&c.has)c.on=t.checked;});renderModal();}return;}
   if(t.id==="skimg"&&t.files[0])readIcon(t.files[0]).then(u=>{modal.img=u;renderModal();toast("圖示已選好");}).catch(()=>toast("圖片讀取失敗"));
   else if(t.id==="iofile"&&t.files[0])t.files[0].text().then(x=>{$("#ta").value=x;modal.raw=x;modal.stageAsk=null;toast("已讀入檔案，按「匯入」");});
-  else if(t.dataset.slot){const s=t.dataset.slot;readHpInputs();modal.name=$("#dn").value;modal.level=$("#dl").value;if($("#did"))modal.id=$("#did").value;document.querySelectorAll("[data-stn]").forEach(el=>{modal.stages[+el.dataset.stn].name=el.value;});
+  else if(t.dataset.slot){const s=t.dataset.slot;readHpInputs();modal.name=$("#dn").value;modal.level=$("#dl").value;if($("#did"))modal.id=$("#did").value;readStages();
     modal.slots=t.checked?SLOTS.filter(x=>x===s||modal.slots.includes(x)):modal.slots.filter(x=>x!==s);renderModal();}
 }
 /* ===== 從參考資料補效果（日文 7.11 減傷表 → mit-ref.json） =====
@@ -1212,14 +1233,16 @@ function skAdd(){if(!isOwner)return;const D=modal.draft;if(!D||!D.name.trim()){t
 function compSave(){if(!canAll())return;const c={};document.querySelectorAll("[data-comp]").forEach(el=>{if(el.value)c[el.dataset.comp]=el.value;});plan.comp=c;savePlanSoon();closeModal();render();toast("陣容已更新");}
 function readHpInputs(){document.querySelectorAll("[data-hp]").forEach(el=>{if(el.dataset.hp==="chain")modal.chain=el.value.trim();else if(el.dataset.hp==="tankMit")modal.tankMit=el.value.trim();else modal.hp[el.dataset.hp]=el.value.trim();});}
 function hpToSave(){const o={};for(const k of ["tank","ranged","caster"]){const v=parseDmg(modal.hp[k]);if(v)o[k]=v;}const c=parseInt(modal.chain,10),tm=String(modal.tankMit??"").trim()===""?null:parseInt(modal.tankMit,10);return{hp:o,chain:c>0&&c<=30?c:0,tankMit:tm!=null&&tm>=0&&tm<=50?tm:null};}
-async function dutySave(){if(!isOwner)return;readHpInputs();const HS=hpToSave();const name=$("#dn").value.trim(),level=parseInt($("#dl").value,10)||100;document.querySelectorAll("[data-stn]").forEach(el=>{modal.stages[+el.dataset.stn].name=el.value.trim()||"未命名";});
+async function dutySave(){if(!isOwner)return;readHpInputs();const HS=hpToSave();const name=$("#dn").value.trim(),level=parseInt($("#dl").value,10)||100;readStages();modal.stages.forEach(x=>{x.name=x.name.trim()||"未命名";});
+  const badG=modal.stages.find((x,i)=>i&&x.gap&&!(secs(x.gap)>0));if(badG){toast("「"+badG.name+"」的間隔格式不對，請填 4:10 或 250");return;}
+  const gapF=(x,i)=>i&&x.gap?{gap:secs(x.gap)}:{},shortG=modal.stages.find((x,i)=>i&&x.gap&&secs(x.gap)<lastOf(modal.stages[i-1].id));
   if(!name){toast("請輸入副本名稱");return;}if(!modal.slots.length){toast("至少選一個位置");return;}
   if(modal.isNew||!duty){const id=($("#did").value||"").trim();if(!/^[A-Za-z0-9_-]{2,40}$/.test(id)){toast("代號只能用英數字");return;}if(dutyIds.includes(id)){toast("代號已經有人用了");return;}
-    const nd={name,level,slots:modal.slots,stages:modal.stages.map(s=>({id:s.id,name:s.name,rows:[]})),updatedAt:Date.now()};if(Object.keys(HS.hp).length)nd.hp=HS.hp;if(HS.chain)nd.chain=HS.chain;if(HS.tankMit!=null)nd.tankMit=HS.tankMit;
+    const nd={name,level,slots:modal.slots,stages:modal.stages.map((s,i)=>({id:s.id,name:s.name,...gapF(s,i),rows:[]})),updatedAt:Date.now()};if(Object.keys(HS.hp).length)nd.hp=HS.hp;if(HS.chain)nd.chain=HS.chain;if(HS.tankMit!=null)nd.tankMit=HS.tankMit;
     await setDoc(doc(db,"mitDuties",id),nd);closeModal();switchDuty(id);toast("已新增副本");return;}
   const old=Object.fromEntries((duty.stages||[]).map(s=>[s.id,s]));
-  duty.name=name;duty.level=level;duty.slots=modal.slots;if(Object.keys(HS.hp).length)duty.hp=HS.hp;else delete duty.hp;if(HS.chain)duty.chain=HS.chain;else delete duty.chain;if(HS.tankMit!=null)duty.tankMit=HS.tankMit;else delete duty.tankMit;duty.stages=modal.stages.map(s=>({id:s.id,name:s.name,rows:old[s.id]?old[s.id].rows:[]}));
-  if(cur>=duty.stages.length)cur=0;await saveDuty();closeModal();render();toast("已儲存");}
+  duty.name=name;duty.level=level;duty.slots=modal.slots;if(Object.keys(HS.hp).length)duty.hp=HS.hp;else delete duty.hp;if(HS.chain)duty.chain=HS.chain;else delete duty.chain;if(HS.tankMit!=null)duty.tankMit=HS.tankMit;else delete duty.tankMit;duty.stages=modal.stages.map((s,i)=>({id:s.id,name:s.name,...gapF(s,i),rows:old[s.id]?old[s.id].rows:[]}));
+  if(cur>=duty.stages.length)cur=0;await saveDuty();closeModal();render();toast(shortG?"已儲存。「"+shortG.name+"」的間隔比上一階段最後的機制還早，請確認":"已儲存");}
 function textSheet(only,compact){const out=[];(duty.stages||[]).forEach(s=>{if(!s.rows.length)return;
   const rs=only?s.rows.filter(r=>(assign(only,r.id).some(id=>skillOf(compOf(only),id))||prow(r.id).lb===only)):s.rows;if(!rs.length)return;
   out.push("【"+s.name+"】");let printedHead=null;
