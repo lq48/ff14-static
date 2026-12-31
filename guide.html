@@ -155,6 +155,12 @@ figcaption{color:var(--muted);font-size:13px;margin-top:6px;text-align:center}
 .alseg button{border:0;background:transparent;border-radius:999px;min-height:32px;padding:0 12px;font-size:13px;color:var(--muted)}
 .alseg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 @media (width < 740px){.g-drill [data-a="proofread"],.drill-actions [data-action="calibrate"]{display:none}}
+.ts-note{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);font-size:15px;line-height:1.7}
+.ts-note>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-bottom:5px}
+.ts-note summary{cursor:pointer;font-weight:700;min-height:40px;line-height:1.5;padding:9px 0;color:var(--accent)}
+.ts-note iframe{display:block;width:100%;height:780px;border:0;border-radius:10px;background:#091221}
+.ts-note a,.toc .ts-book,.tocm .ts-book{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:620px){.ts-note{padding:8px}.ts-note:has(details[open]){margin-inline:-6px}}
 .drill-actions{border-top:1px solid var(--line);padding-top:10px}
 .drill-actions strong{font-size:13px;color:var(--accent);margin-right:auto}
 .drill-fields{display:flex;flex-wrap:wrap;gap:10px}
@@ -446,7 +452,7 @@ const drills = new Map([
   drillTemplate("ucob-p3-blackfire","至尊巴哈姆特｜黑炎的三重奏",3),
   drillTemplate("ucob-p3-fellruin","至尊巴哈姆特｜災厄的三重奏",4),
   drillTemplate("ucob-p3-heavensfall","至尊巴哈姆特｜天地的三重奏",3),
-  drillTemplate("ucob-p3-tenstrike","至尊巴哈姆特｜連擊的三重奏"),
+  drillTemplate("ucob-p3-tenstrike","至尊巴哈姆特｜連擊的三重奏",2),
   drillTemplate("ucob-p3-grand-octet","至尊巴哈姆特｜群龍的八重奏",3),
   drillTemplate("ucob-p4-adds","雙體階段｜三黑球與奈爾台詞",3)
 ]);
@@ -531,6 +537,17 @@ function practiceLink(b, compact = false) {
   const link = `<a class="${compact ? "g-toc-sim" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
 }
+// Render the fixed-party supplement without changing a team's saved blocks.
+function tenstrikeGuide() {
+  return `<div class="ts-note">
+    <div><strong>連擊三重奏 · 新 Minto 三補</strong>
+      <a href="tenstrike.html" target="_blank" rel="noopener">獨立開啟 ↗</a>
+      <a href="arena/tenstrike.svg" target="_blank" rel="noopener">看完整圖解 ↗</a>
+    </div>
+    面向 A，左排 H1、MT、ST、H2，右排 D1、D2、D3、H3。只數同側紫標，第一球炸完再換位。
+    <details><summary>黑球補位順位與八人路線 · 可指定紫標</summary></details>
+  </div>`;
+}
 function drillView(b) {
   const entry = drills.get(b.src);
   const error = drillError(b) || (!entry && "找不到這個演練，請聯絡攻略作者。");
@@ -543,6 +560,7 @@ function drillView(b) {
       </div>
       ${!error && !editing && canEdit(curGuide()) ? `<a class="btn" href="#b-${esc(b.id)}" role="button" data-a="proofread" data-b="${esc(b.id)}">校對</a>` : ""}
     </div>
+    ${!error && !editing && b.src === "ucob-p3-tenstrike" && !isCustom(b) ? tenstrikeGuide() : ""}
     ${error ? "" : `<div class="na-inline" tabindex="0" data-b="${esc(b.id)}"></div>`}
     ${practiceLink(b)}
   </section>`;
@@ -771,6 +789,23 @@ function render() {
     enhanceDragons(app.querySelector("article.art"), cleanBlocks((editing ? draft : g).blocks));
   }
   if (g) desk.install();
+  if (!editing && g && did === "ucob" && deskRoles().includes("H3")
+      && !g.blocks?.some(b => b?.t === "drill" && b.src === "ucob-p3-tenstrike")) {
+    // Older articles can be text-only, or contain all six trios in one chapter.
+    const heading = /連擊(?:的)?三重奏|^\s*(?:P3\s*(?:[-・·.]?\s*0?5\s*)?)?連擊(?:[\s｜·（(：]|$)/i;
+    const anchor = [...app.querySelectorAll(".art .bh")].find(el => heading.test(el.textContent))
+      || (heading.test(g.title) && app.querySelector(".art .meta"));
+    if (anchor) anchor.insertAdjacentHTML("afterend", tenstrikeGuide());
+  }
+  for (const details of app.querySelectorAll(".ts-note details")) {
+    details.ontoggle = () => {
+      if (!details.open || details.querySelector("iframe")) return;
+      const frame = document.createElement("iframe");
+      frame.src = "tenstrike.html";
+      frame.title = "連擊黑球補位順位與八人移動路線";
+      details.append(frame);
+    };
+  }
   if (g) observeDrills(app, (editing ? draft : g).blocks || []);
   // 校對入口只在原文與逐步預習出現，文章和減傷軸資料不變。
   if(g && !editing && canEdit(g) && did==="ucob" && deskRoles().includes("H3")
@@ -807,8 +842,10 @@ function render() {
   scrollTo(0, sy);
 }
 function tocHTML(list, g) {
-  if (!list.length) return '<p class="hint" style="padding:6px">還沒有文章</p>' + (canOwn() && did && !editing ? '<button class="btn newg" data-a="newg">' + IC.plus + '新增文章</button>' : "");
-  let h = "", last = null;
+  const book = did === "ucob" && !editing && !sorting && deskRoles().includes("H3")
+    ? '<a class="ts-book" target="_blank" rel="noopener" href="tenstrike.html">P3 連擊 · 補位圖解與八人路線 ↗</a>' : "";
+  if (!list.length) return book + '<p class="hint" style="padding:6px">還沒有文章</p>' + (canOwn() && did && !editing ? '<button class="btn newg" data-a="newg">' + IC.plus + '新增文章</button>' : "");
+  let h = book, last = null;
   if (sorting && canAll() && !editing) {
     /* 調整順序：同一個階段裡拖曳或用 ↑↓（只有能編輯全部的人；存的是每篇的 order） */
     h += '<p class="sorthint">拖曳或按 ↑↓ 調整順序，只能在同一個階段裡移動，改了就存。</p>';
@@ -912,6 +949,10 @@ function blockView(b, missingTools = []) {
       const prev = position(tools[index-1][0]);
       const at = before ?? (prev >= 0 ? prev+1 : items.length);
       items.splice(at, 0, '<li><a class="gl" href="sim.html?drill=ucob-'+key+'" target="_blank" rel="noopener">'+tools[index][1]+'（3D 練習）</a></li>');
+    }
+    const ten = items.findIndex(item => item.includes("drill=ucob-p3-tenstrike"));
+    if (did === "ucob" && ten >= 0 && !items.some(item => item.includes("tenstrike.html"))) {
+      items[ten] = items[ten].replace("</li>", ' · <a class="gl" href="tenstrike.html" target="_blank" rel="noopener">補位圖解與八人路線 ↗</a></li>');
     }
     return '<ul class="bul blk">' + items.join("") + '</ul>';
   }

@@ -1,67 +1,50 @@
 // Flight team's P3-5 drill, relative to phase time 241.2.
-const ids=names.map((_,i)=>i),O=[0,0],pads=[[-129,63],[129,63],[0,-132]]
-const startV=[[-110,-56],[-74,-112],[-148,0],[-36,-168],[36,-168],[148,0],[110,-56],[74,-112]]
-const formations=[[[[-94,246],[0,-132],[-129,63],[-230,-128],[166,-204],[94,246],[129,63],[250,-81]],[[-129,63],[0,-280],[-252,123],[-230,-128],[0,-132],[129,63],[252,123],[250,-81]]],[[[-129,63],[-257,-55],[-94,246],[-166,-204],[0,-132],[129,63],[94,246],[230,-128]],[[-252,123],[-257,-55],[-129,63],[0,-132],[0,-280],[252,123],[129,63],[230,-128]]],[[[-94,246],[129,63],[-129,63],[0,-132],[166,-204],[94,246],[269,33],[254,-68]],[[-129,63],[252,123],[-252,123],[0,-280],[0,-132],[129,63],[269,33],[254,-68]]],[[[-269,33],[-254,-68],[-94,246],[-166,-204],[0,-132],[129,63],[94,246],[-129,63]],[[-269,33],[-254,-68],[-129,63],[0,-132],[0,-280],[252,123],[129,63],[-252,123]]]]
+const {ids,pads,startV,sides,plans,routePoint}=tenstrikeModel,O=[0,0]
 const shakeFrames=[[[-83,-9],[-59,59],[59,59],[83,-9],[-75,-36],[-26,-79],[26,-79],[75,-36]],[[-266,-28],[-189,189],[189,189],[266,-28],[-24,-108],[-24,-156],[24,-156],[24,-108]],[[0,114],[0,114],[0,114],[0,114],[-174,18],[-182,-182],[182,-182],[174,18]]]
-const sides=[[2,0,1,3],[5,6,7,4]]
 const steps=[[0,'讀條'],[8.3,'紫標'],[14.3,'補球'],[19.3,'大地一'],[25.5,'大地二'],[32,'集合']]
 const events=[[8.3,'紫標'],[11.4,'首輪出球'],[14.3,'首輪接球'],[15.5,'二輪出球'],[18.3,'二輪接球'],[20.2,'大地點名'],[25.5,'大地搖動 ①'],[30.5,'大地搖動 ②'],[38.6,'十億火光'],...ids.map(i=>[12.3+i,'隕石流 '+(i+1)])].sort((a,b)=>a[0]-b[0])
 const fmt=practiceSeconds,inside=(p,q,r)=>dist(p,q)<=r*unit,one=a=>pick(a,1)[0]
-const pad=p=>pads.findIndex(q=>inside(p,q,2))
 const perm=a=>a.length?a.flatMap(x=>perm(a.filter(y=>x!==y)).map(p=>[x,...p])):[[]]
 let checkpoint,first,second,wave,meteors,bursts,mud,cones,pattern
-const plans=[]
-for(let a=0;a<6;a++)for(let b=a+1;b<7;b++)for(let c=b+1;c<8;c++){
- const hit=[a,b,c], [l,r]=sides.map(s=>s.filter(i=>hit.includes(i)))
- const v=[3,1,0,2][l.length],f=formations[v]
- const chosen=[l[0]??r[1],r[0]??l[1],(l.length>=2?l:r).at(-1)]
- const slots=ids.filter(i=>pad(f[0][i])<0)
- const free=ids.filter(i=>!hit.includes(i))
- // Prefer the closest free teammates for each standby position.
- const choices=perm(free).map(order=>{
-  const map=ids.map(i=>pad(f[0][i])>=0?chosen[pad(f[0][i])]:order[slots.indexOf(i)])
-  const cost=slots.reduce((n,i)=>n+dist(startV[map[i]],f[0][i])**2+Math.max(0,dist(startV[map[i]],f[0][i])-319)**3,0)
-  return {map,cost}
- }).sort((x,y)=>x.cost-y.cost)
- plans.push({hit,v,choices})
+let currentPlan
+function matchingPlans(v,job){
+ return plans.filter(p=>(v<0||p.v===v)&&(!job||[p.primary,p.reserve,p.outside][job-1].includes(me)))
 }
 function randomize(){
  const v=+$('pattern').value-1,job=+$('job').value
- const valid=plans.filter(p=>(v<0||p.v===v)&&(!job||p.hit.includes(me)===(job===1)))
- if(!valid.length){$('pattern').value='';return randomize()}
- const plan=one(valid);pattern=plan.v
- const f=formations[pattern]
- const usable=plan.choices.filter(({map})=>job<2||(pad(f[1][map.indexOf(me)])>=0)===(job===2))
- const longest=({map})=>Math.max(...map.map((i,k)=>dist(startV[i],f[0][k])))
- const {map}=usable.find(c=>longest(c)<326)||usable.sort((a,b)=>longest(a)-longest(b))[0]
- const phase=f.map(row=>ids.map(i=>row[map.indexOf(i)]))
- // The outer waiting position has no fixed marker. Keep it within walking range.
- phase[0]=phase[0].map((p,i)=>dist(p,startV[i])>335?mix(startV[i],p,335/dist(p,startV[i])):p)
- ;[first,second]=phase.map(row=>pads.map((_,k)=>row.findIndex(p=>pad(p)===k)))
+ let valid=matchingPlans(v,job)
+ if(!valid.length){
+  if(matchingPlans(-1,job).length)$('pattern').value=''
+  else $('job').value=''
+  valid=matchingPlans(+$('pattern').value-1,+$('job').value)
+ }
+ loadPlan(one(valid))
+}
+function loadPlan(plan){
+ currentPlan=plan
+ pattern=plan.v
+ first=plan.primary
+ second=plan.reserve
+ const phase=plan.paths.map(row=>row[4][1])
  const forced=+$('wave').value,other=ids.filter(i=>i!==me)
  const yellow=forced===1?[me,...pick(other,3)]:pick(forced?other:ids,4)
- const arrange=(group,k)=>perm(group).map(order=>({order,cost:order.reduce((s,i,j)=>s+dist(phase[1][i],shakeFrames[0][j+k])**2,0)})).sort((a,b)=>a.cost-b.cost)[0].order
+ const arrange=(group,k)=>perm(group).map(order=>({order,cost:order.reduce((s,i,j)=>s+dist(phase[i],shakeFrames[0][j+k])**2,0)})).sort((a,b)=>a.cost-b.cost)[0].order
  wave=[...arrange(yellow,0),...arrange(ids.filter(i=>!yellow.includes(i)),4)]
  meteors=pick(other,7);meteors.splice(+$('meteor').value-1>=0?+$('meteor').value-1:one(ids),0,me)
  route=ids.map(i=>{
-  const [a,b]=phase.map(row=>row[i]),[x,y,z]=shakeFrames.map(row=>row[wave.indexOf(i)])
+  const b=phase[i],[x,y,z]=shakeFrames.map(row=>row[wave.indexOf(i)])
   const gather=mix(b,O,Math.min(.55,76/dist(b)))
   const regroup=20.2+(25.45-20.2)*dist(gather,x)/(dist(gather,x)+dist(x,y))
   const mid=dist(gather,x)+dist(x,y)>449?mix(gather,y,.48):x
-  return [[0,startV[i]],[8.3,startV[i]],[12.22,a],[14.3,a],[17.6,b],[19.3,b],[20.2,gather],[mid===x?regroup:22.72,mid],[25.45,y],[25.5,y],[29.15,z],[30.5,z],[33.8,O],[39.2,O]]
+  return [...plan.paths[i],[20.2,gather],[mid===x?regroup:22.72,mid],[25.45,y],[25.5,y],[29.15,z],[30.5,z],[33.8,O],[39.2,O]]
  })
  reset(0);recenter()
 }
 for(const id of ['job','pattern','wave','meteor'])$(id).onchange=()=>{
- if(id==='pattern'&&+$('job').value===1&&+$('pattern').value===(sides[0].includes(me)?4:3))$('job').value=''
+ if(id==='pattern'&&!matchingPlans(+$(id).value-1,+$('job').value).length)$('job').value=''
  randomize();$(id).blur()
 }
-function path(i,s){
- const row=route[i],k=row.findIndex(([at])=>at>s)
- if(k<0)return O
- const [a,p]=row[k-1],[b,q]=row[k]
- return mix(p,q,clamp((s-a)/(b-a)))
-}
+function path(i,s){return routePoint(route[i],s)}
 function goal(i){
  if(t<8.3)return startV[i]
  if(t<14.3)return route[i][2][1]

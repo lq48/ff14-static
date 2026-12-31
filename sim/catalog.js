@@ -44,9 +44,10 @@ const practiceCatalog = new Map([
     title: '連擊的三重奏', duty: '絕巴哈姆特', phase: 'P3 · 05', strategy: 'Minto 三補',
     summary: '面向 A 排 V 字，判斷紫標、換人接球與隕石流分散，再練兩輪大地搖動。',
     art: 'sim/ucob/floor.png', scene: 'sim/ucob/scene.js', script: 'sim/ucob/tenstrike/fight.js',
+    setup: ['sim/ucob/tenstrike/plan.js'],
     roles: ['MT','ST','H1','H2','H3','D1','D2','D3'], composition: '2 T　3 H　3 D',
     start: 0, end: 39.2, radius: 21, template: 'tenstrikeTemplate',
-    controls: ['sim/ucob/tenstrike/view.js','sim/ucob/tenstrike/controls.js']
+    controls: ['sim/ucob/tenstrike/view.js','sim/ucob/tenstrike/routes.js','sim/ucob/tenstrike/controls.js']
   }],
   ['ucob-p3-grand-octet', {
     title:'群龍的八重奏', duty:'絕巴哈姆特', phase:'P3 · 06', strategy:'Minto 三補 · 坦 LB3',
@@ -102,7 +103,7 @@ function showMenu(message) {
 function loadScript(path) {
   return new Promise((resolve,reject)=>{
     const script = document.createElement('script')
-    const version = drillID === 'ucob-p3-heavensfall' ? 23 :
+    const version = drillID === 'ucob-p3-tenstrike' ? 24 : drillID === 'ucob-p3-heavensfall' ? 23 :
       path === 'sim/ucob/nael/view.js' ? 22 : drillID === 'ucob-p4-adds' ? 21 : 20
     script.src = path+'?v='+version
     script.onload = resolve
@@ -133,6 +134,7 @@ async function enterPractice(){
     const url = new URL('sim.html',location.href)
     url.searchParams.set('drill',drillID)
     url.searchParams.set('role',practice.roles[me])
+    if(drillID==='ucob-p3-tenstrike')url.searchParams.set('purple',currentPlan.primary.map(i=>practice.roles[i]).join(','))
     try {
       await navigator.clipboard.writeText(url.href)
       ui('share').textContent = '已複製 '+practice.roles[me]+' 連結'

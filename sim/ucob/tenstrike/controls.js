@@ -44,8 +44,38 @@ function loop(now){
  if(stamp!==id){update();draw();stamp=id}
  requestAnimationFrame(loop)
 }
+function installRoutePreview(){
+ const dialog=document.createElement('dialog')
+ dialog.id='tsRoutes'
+ dialog.setAttribute('aria-labelledby','tsRouteTitle')
+ document.body.append(dialog)
+ const open=document.createElement('button')
+ open.id='tsOpen';open.textContent='八人路線 · 指定紫標'
+ $('choices').before(open)
+ function launch(plan,focus,demo){
+  if(focus>=0){me=focus;selectRole(me)}
+  $('pattern').value=String(plan.v+1)
+  $('job').value=''
+  dialog.close()
+  loadPlan(plan)
+  reset(8.3,false);recenter()
+  if(demo){setMode(true);$('demo').click()}
+  else $('help').checked=true
+  revision++;update()
+ }
+ const preview=mountTenstrikeRoutes(dialog,{launch})
+ open.onclick=()=>{
+  run=false;keys.clear();stopEffects();update()
+  dialog.showModal()
+  preview.show(currentPlan)
+ }
+ const requested=tenstrikeModel.fromNames(query.get('purple'))
+ if(requested)launch(requested,-1,query.get('start')==='demo'&&!query.has('routes'))
+ else randomize()
+ if(query.get('routes')==='1')open.click()
+}
 function startPractice(){
- randomize()
+ installRoutePreview()
  zoom=wanted
  new ResizeObserver(()=>{resize();revision++;draw()}).observe(view);resize()
  requestAnimationFrame(loop)
