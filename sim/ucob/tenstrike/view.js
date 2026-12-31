@@ -69,6 +69,20 @@ function draw(){
    if(t>12.3&&t<14.3||t>16.4)ring(c,...p,unit*8,'#deaeff',1.6)
   }
  })
+ if(auto&&overhead&&t>=8.3&&t<18.3){
+  // Same waypoints as the route viewer. Only show the current leg.
+  for(const i of ids){
+   const a=route[i][t<14.3?1:3][1],b=goal(i),p=pos[i]
+   const col=first.includes(i)?'#e0a0ff':second.includes(i)?'#64e0ff':'#ffd38c'
+   if(dist(a,b)<1)continue
+   line(a,p,col+'a8',2.5)
+   if(dist(p,b)>18){
+    c.setLineDash([7,5]);line(p,b,col,2.5);c.setLineDash([])
+    c.save();c.translate(...b);c.rotate(Math.atan2(b[1]-p[1],b[0]-p[0]))
+    line([-10,-5],O,col,3);line([-10,5],O,col,3);c.restore()
+   }
+  }
+ }
  if(help&&t>=11.4&&t<19.3)for(const p of pos)ring(c,...p,4*unit,'#ff8768a8',1.2)
  for(const f of mud){
   const active=t>=f.active
@@ -88,11 +102,11 @@ function draw(){
   for(let i=0;i<8;i++)label(rot([0,317],i*pi/4-ang),['N','NE','E','SE','S','SW','W','NW'][i]+' '+i*45+'°',gold,0,12)
   bosses.forEach(({p,h},i)=>{if(trio[i].visible)label(p,['雙塔','巴哈','奈爾'][i],gold,0,15,h+55)})
  }
+ const tags=t>=8.3&&t<11.4||t>=12.4&&t<15.5?first:t>=20.2&&t<25.5?wave.slice(0,4):t>=25.5&&t<30.5?wave.slice(4):[]
  for(const i of [...ids.filter(j=>j!==me),me]){
   if(i===me&&death||i!==me&&(dist(pos[i],pos[me])<15||ids.some(j=>j<i&&dist(pos[i],pos[j])<12)))continue
-  label(pos[i],(i===me?'◆ ':'')+names[i],i===me?gold:colors[i],-12,14,39)
+  label(pos[i],(i===me?'◆ ':'')+names[i],i===me?gold:colors[i],overhead&&tags.includes(i)?29:-12,14,39)
  }
- const tags=t>=8.3&&t<11.4||t>=12.4&&t<15.5?first:t>=20.2&&t<25.5?wave.slice(0,4):t>=25.5&&t<30.5?wave.slice(4):[]
  for(const i of tags){
   const purple=t<19
   const [x,y]=screen(pos[i],70)
@@ -112,10 +126,12 @@ function update(){
  updateSprint()
  const help=auto||$('help').checked,done=t>=practice.end
  const k=first.indexOf(me),j=second.indexOf(me),n=wave.indexOf(me)
+ const spot=route[me][2][1],edge=spot[0]<0?'左':'右'
+ const standby=j>=0?edge+(j===2?'下':'上')+'方等待，第一球炸完再進 '+(j+1)+' 號圈。':edge+'側'+(spot[1]>0?'靠東西軸':'偏南')+'分散，不接球。'
  const side=['左','左上','右上','右','左','左下','右下','右'][n]
  const list=[
  [8.3,'面向 A 排 V 字','左側 H1、MT、ST、H2，右側 D1、D2、D3、H3。'],
- [14.3,'第一輪黑球',k>=0?'你中紫標，進 '+(k+1)+' 號拘束器。等爆炸後直退。':j>=0?'你補 '+(j+1)+' 號。先在外圍等第一球炸開。':'外圈分散，離黑球 8 米以上。'],
+ [14.3,'第一輪黑球',k>=0?'你中紫標，進 '+(k+1)+' 號拘束器。等爆炸後直退。':standby+' 離接球者超過 8 米。'],
  [18.3,'第二輪黑球',k>=0?'沿原方向退到場邊，不要橫移。':j>=0?'斜進 '+(j+1)+' 號拘束器，留到黑球爆炸。':'留在外側，不要碰到球路。'],
  [19.3,'最後一次隕石流','等第八次炸完再往內靠。'],
  [20.2,'集合吃補','向場中靠攏，等黃標。'],
@@ -158,7 +174,7 @@ function mapLayout(){
  const r=Math.min(73,Math.max(39,W*.087),H*.13),margin=r+22
  const w=Math.max(1,W-2*margin),h=Math.max(1,H-2*margin-34)
  let x=margin+w*(mapPosition?.x??1)
- const y=margin+34+h*(mapPosition?.y??(W<550?1-42/h:12/h))
+ const y=margin+34+h*(mapPosition?.y??(W<550?1-42/h:overhead&&W>=887?Math.min(1,72/h):12/h))
  const style=mapHandle.style
  style.width=style.height=2*(r+16)+'px'
  style.left=x+'px';style.top=y+'px'

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>連擊三重奏｜黑球補位與八人路線 · 光之戰士．飛地</title>
+<meta name="description" content="絕巴哈姆特 P3 新 Minto 三補團版。選三位紫標，查看兩輪接球順位、外側待命點與八人移動路線。">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#091221}
+body{margin:0;color:#edf4ff;font:16px/1.65 'Noto Sans TC','Microsoft JhengHei',sans-serif}
+main{width:min(1020px,94%);margin:auto;padding:0 0 30px}
+button,select,.link{border:1px solid #3a4f69;border-radius:8px;background:#16263a;color:#e5efff;font:inherit;cursor:pointer;padding:8px 12px}
+.link{display:inline-flex;align-items:center;justify-content:center;line-height:1.5;font-weight:600;font-size:14px;text-decoration:none}
+button:hover,select:hover,.link:hover{border-color:#f2c978}
+input{accent-color:#ffda91}
+a{color:#96e9f5;text-underline-offset:4px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #ffda91;outline-offset:3px}
+nav,.hero,.actions,.cols,.scenarios,.share{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+nav{padding:16px 0;border-bottom:1px solid #33465c;font-size:14px;justify-content:space-between}
+nav a{color:#b7c8e0;text-decoration:none}nav a:hover{text-decoration:underline}
+.hero{padding:22px 0 18px;justify-content:space-between}.eyebrow{color:#ffda91;letter-spacing:1.2px;font-size:14px;font-weight:bold}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,3.3vw,36px);line-height:1.4;margin:4px 0}
+h1 span{color:#85e5f0}p{color:#bdcfe6}.actions{gap:7px}
+.scenarios{gap:6px;margin-bottom:12px}.scenarios button{font-size:14px;padding:6px 12px}
+.scenarios button[aria-pressed=true]{color:#e9d0ff;border-color:#c693fa;background:#352347}
+.scenarios b{font-size:14px;color:#bdcfe6;margin-right:4px}
+#page #tsRoutes{margin:0;width:100%;max-height:none;overflow:hidden}
+#page #tsRoutes .tsHead{display:none}
+#page #tsRoutes .tsLeft{padding-top:14px}
+#page #tsRoutes svg{height:clamp(395px,55vw,512px)}
+#page #tsRoutes button,#page #tsRoutes select{line-height:1.45}
+#page #tsRoutes #tsSeek{min-height:20px}
+#page #tsRoutes .tsRail{gap:14px}
+#page #tsRoutes .tsBelow{gap:11px}
+#page #tsRoutes #tsRoles button{min-height:36px}
+.share{margin:14px 0 24px;justify-content:space-between;gap:8px}
+#handoff{font-size:16px;letter-spacing:.4px;color:#cbdff3}
+.share button{font-size:14px}.share button:disabled{opacity:.5}
+.section{border-top:1px solid #30435d;padding:24px 0}
+h2{font-size:22px;margin:0 0 9px}h2 span{color:#ffda91;padding-right:10px;font-size:17px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:24px;align-items:start}
+.poster{display:block}.poster img{width:100%;height:auto;display:block;border-radius:10px;border:1px solid #395373}
+.poster span{display:block;text-align:center;margin-top:5px;font-size:14px}
+table{width:100%;border-spacing:0;text-align:left;font-size:15px;line-height:1.65;margin-top:15px;background:#101e32;border-radius:10px;overflow:hidden}
+th,td{padding:12px;border-bottom:1px solid #263b55}tr:last-child td,tbody tr:last-child th{border:none}
+thead th{background:#1c3049;font-weight:600}thead th:nth-child(2){color:#e0a0ff}thead th:nth-child(3){color:#64e0ff}
+th:first-child{width:16%;text-align:center}td{width:42%}
+tbody th{color:#e0a0ff;font-size:18px}tbody tr:last-child{background:#22233a}
+strong{color:#ffda91}ol{margin:10px 0 0;padding-left:24px}li{margin:7px 0;color:#ccdbed}li::marker{color:#85e5f0;font-weight:bold}
+footer{color:#9db1cb;font-size:13px;border-top:1px solid #30435d;padding:18px 0}
+[hidden],.embedded nav,.embedded footer,.embedded .hero>div:first-child{display:none!important}
+.embedded main{width:100%;padding:0 10px}.embedded .hero{padding:12px 0}
+@media(max-width:800px){
+ body{font-size:15px}.cols{grid-template-columns:1fr;gap:15px}.poster{max-width:290px;margin:auto}
+ .scenarios b{display:none}.scenarios button{flex:1;min-width:58px;padding:8px 2px}
+ .hero{padding-top:14px}.actions{width:100%}.actions .link{flex:1;white-space:nowrap;padding:8px 5px}
+ #page #tsRoutes svg{height:min(90vw,500px)}
+ #page #tsRoutes .tsLeft{padding:10px 4px}
+ #page #tsRoutes .tsRow{padding:0 4px}
+ #page #tsRoutes .tsPhases{gap:4px}#page #tsRoutes .tsPhases button,#page #tsRoutes .tsPhases select{padding:9px 7px}
+ #page #tsRoutes #tsPlay{min-width:55px}#page #tsRoutes .tsLaunch{gap:6px}
+ #page #tsRoutes #tsApply{padding:9px 6px}
+ #page #tsRoutes #tsLegend{gap:4px 8px;font-size:12px}
+ th,td{padding:10px 6px;vertical-align:top;font-size:14px}
+ #handoff{font-size:14px}.share{margin-bottom:16px}.section{padding:16px 0}
+}
+@media(max-width:420px){h1 span{display:block}.scenarios button,.link{font-size:13px}}
+</style>
+<script src="sim/ucob/tenstrike/plan.js?v=24"></script>
+<script src="sim/ucob/tenstrike/routes.js?v=24"></script>
+</head>
+<body id="page">
+<main>
+<nav><a href="index.html">光之戰士．飛地</a><a href="sim.html">3D 機制練習場 ↗</a></nav>
+<header class="hero">
+ <div><div class="eyebrow">絕巴哈姆特　P3 · 05　／　新 Minto 三補</div>
+ <h1>連擊三重奏　<span>黑球補位與八人路線</span></h1>
+ <p>面向 A 排 V 字，先數自己這一排有幾個紫標。兩輪都按起站順位判斷。</p></div>
+ <div class="actions"><a class="link" href="#rules">查補位順位</a>
+ <a class="link" target="_blank" rel="noopener" href="arena/tenstrike.svg">放大圖解 ↗</a>
+ <a class="link" download="連擊-黑球補位優先級.png" href="arena/tenstrike.png">下載 PNG</a></div>
+</header>
+<div class="scenarios" aria-label="紫標分布範例" role="group"><b>紫標範例</b>
+ <button data-trio="H1,D2,ST">左二右一</button><button data-trio="MT,D1,H3">左一右二</button>
+ <button data-trio="H1,MT,ST">左三右零</button><button data-trio="D1,D3,H3">左零右三</button>
+</div>
+<section id="tsRoutes" aria-label="八人路線與紫標分配"><p>載入路線中…</p></section>
+<div class="share"><div id="handoff" aria-live="polite"></div><button id="copyPick">複製這組連結</button></div>
+<div class="section cols" id="rules">
+ <section>
+ <h2><span>01</span>兩輪怎麼分？</h2>
+ <p>左排 H1 → MT → ST → H2，北圈是 ① 左上。<br>右排 D1 → D2 → D3 → H3，北圈是 ② 右上。<br>③ 正南兩排共用，每輪只進一人。<br>比南北時，第一球只看紫標，第二球只看沒紫標的人。</p>
+ <table aria-label="依同側紫標數分配兩輪黑球"><thead><tr><th>同側<br>紫標</th><th>第一球<br>有紫標的人</th><th>第二球<br>沒紫標的人</th></tr></thead>
+ <tbody>
+ <tr><th scope="row">0</th><td>這排不用接第一球</td><td>最北補本側北圈，最南補 ③。中間兩人外側分散。</td></tr>
+ <tr><th scope="row">1</th><td>唯一紫標接本側北圈</td><td>最北補本側北圈，另兩人外側分散。</td></tr>
+ <tr><th scope="row">2</th><td>偏北接本側北圈，偏南接 ③。</td><td>偏北補本側北圈，偏南補 ③。</td></tr>
+ <tr><th scope="row">3</th><td>最北接本側北圈，最南接 ③。<strong>中間跨去對面北圈。</strong></td><td>唯一沒紫標的人<strong>補本側北圈</strong>，即使起站在最南邊。</td></tr>
+ </tbody></table>
+ </section>
+ <a class="poster" href="arena/tenstrike.svg" target="_blank" rel="noopener"><img src="arena/tenstrike.svg" width="1320" height="2190" loading="lazy" alt="V 字站位、零至三紫標順位，以及 H1、MT、ST 同時點名的換位圖"><span>點圖看完整順位與站位 ↗</span></a>
+</div>
+<section class="section">
+ <h2><span>02</span>先報圈，再換位</h2>
+ <ol>
+  <li><strong>第一球前</strong>　補位的人先喊「我補 1、2 或 3」，確認三圈各有一人。站在 8 米爆炸範圍外，別擋在雙塔尼亞和拘束器之間。</li>
+  <li><strong>第一球炸開</strong>　紫標沿原球路直退，讓第二球繼續穿過拘束器。補位的人從側面進圈，等第二球炸完。兩位不接球的人留在外側分散。</li>
+  <li><strong>最後一次隕石流落地</strong>　確認自己不再被砸，再往中間靠攏吃補。不要把隕石流當成黑球爆炸，提前離開拘束器。</li>
+ </ol>
+</section>
+<section class="section">
+ <h2><span>03</span>接大地搖動</h2>
+ <p>第一輪黃標四人往北半場散開，沒標的人先站 3 號四角表明方向。第一輪扇形落地後，先出的人回 A，另四人往南半場展開。避開地面汙泥，第二輪結束回 4 號集合，準備十億火光。</p>
+</section>
+<footer>飛地三補團版　·　時間從連擊讀條起算。等待點與路線供練習，實戰依拘束器和隊友位置微調。<br>FINAL FANTASY XIV © SQUARE ENIX CO., LTD. All Rights Reserved.</footer>
+</main>
+<script>
+(()=>{
+ const query=new URLSearchParams(location.search),embedded=window.self!==window.top
+ if(embedded)document.body.classList.add('embedded')
+ const {names,fromNames}=tenstrikeModel,copy=document.getElementById('copyPick')
+ const presets=[...document.querySelectorAll('[data-trio]')]
+ let link
+ function params(plan,role){
+  const qs=new URLSearchParams({purple:plan.primary.map(i=>names[i]).join(',')})
+  if(role>=0)qs.set('role',names[role])
+  return qs
+ }
+ const viewer=mountTenstrikeRoutes(document.getElementById('tsRoutes'),{
+  onChange(plan,role){
+   copy.disabled=!plan;copy.textContent='複製這組連結'
+   presets.forEach(b=>b.setAttribute('aria-pressed',String(!!plan&&fromNames(b.dataset.trio)===plan)))
+   document.getElementById('handoff').textContent=plan?
+    '接手順序　'+plan.primary.map((i,k)=>['①','②','③'][k]+' '+names[i]+' → '+names[plan.reserve[k]]).join('　'):'請選滿三個紫標。'
+   if(plan)link=new URL('tenstrike.html?'+params(plan,role),location.href).href
+  },
+  launch(plan,role,demo){
+   const qs=params(plan,role)
+   qs.set('drill','ucob-p3-tenstrike')
+   if(role<0)qs.set('role','H1')
+   if(demo)qs.set('start','demo')
+   window.open('sim.html?'+qs,'_blank','noopener')
+  }
+ })
+ presets.forEach(b=>b.onclick=()=>viewer.show(fromNames(b.dataset.trio)))
+ viewer.show(fromNames(query.get('purple'))||fromNames('H1,MT,ST'),names.indexOf(query.get('role')))
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(link);copy.textContent='已複製連結'}
+  catch{window.prompt('複製這組路線',link)}
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)viewer.pause()})
+ if(embedded){
+  const frame=window.frameElement
+  if(frame)new ResizeObserver(()=>{frame.style.height=Math.ceil(document.querySelector('main').getBoundingClientRect().height+2)+'px'}).observe(document.querySelector('main'))
+ }
+})()
+</script>
+</body></html>

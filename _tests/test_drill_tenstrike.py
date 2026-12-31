@@ -4,6 +4,7 @@ import subprocess
 
 CHECK = r"""
 import fs from 'node:fs';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {validateDrill,resolveDrill,drawAssignment} from './arena-drill.js';
 const load=n=>JSON.parse(fs.readFileSync('data/drills/ucob-'+n+'.json'));
@@ -14,6 +15,35 @@ assert.equal(d.meta.floor,'ucob-p3');
 assert.ok(fs.readFileSync('guide.html','utf8').includes('drillTemplate("ucob-p3-tenstrike"'));
 const meters=([x,y],[u,v]=[0,0])=>.07*Math.hypot(x-u,y-v);
 const near=(a,b)=>Math.abs(a-b)<.001;
+const model=vm.runInNewContext(fs.readFileSync('sim/ucob/tenstrike/plan.js','utf8')+'\n;tenstrikeModel');
+assert.equal(model.plans.length,56);
+assert.equal(model.fromNames('H1,H1,MT'),undefined);
+for(const plan of model.plans){
+  const {primary,reserve,outside,paths}=plan;
+  assert.equal(new Set([...primary,...reserve,...outside]).size,8);
+  assert.equal(model.fromNames(primary.map(i=>model.names[i]).reverse().join(',')),plan);
+  for(const [side,row] of model.sides.entries()){
+    const marked=row.filter(i=>plan.hit.includes(i)), free=row.filter(i=>!plan.hit.includes(i));
+    if(marked.length)assert.equal(primary[side],marked[0]);
+    if(marked.length>=2)assert.equal(primary[2],marked.at(-1));
+    if(marked.length===3)assert.equal(primary[1-side],marked[1]);
+    assert.equal(reserve[side],free[0]);
+    if(free.length===2||free.length===4)assert.equal(reserve[2],free.at(-1));
+  }
+  for(const row of paths)for(let j=1;j<row.length;j++){
+    assert.ok(meters(row[j][1],row[j-1][1]) <= 6.001*(row[j][0]-row[j-1][0]));
+  }
+  for(let tick=123;tick<=193;tick++){
+    const points=paths.map(row=>model.routePoint(row,tick/10));
+    for(const [i,p] of points.entries())for(let j=0;j<i;j++)assert.ok(meters(p,points[j])>4);
+    if(tick===143||tick===183)for(const [k,pad] of model.pads.entries()){
+      const player=(tick===143?primary:reserve)[k];
+      assert.ok(meters(points[player],pad)<.001);
+      assert.ok(points.every((p,i)=>i===player||meters(p,pad)>8));
+    }
+  }
+}
+console.log('PASS 全部 56 組紫標的補位、跑速、隕石流與兩輪黑球間距');
 const cases=d.options.reduce((a,o)=>a.flatMap(v=>o.choices.map(c=>({...v,[o.id]:c.id}))),[{}]);
 assert.equal(cases.length,8);
 for (const options of cases) {
@@ -51,6 +81,11 @@ for (const options of cases) {
     }
   }
   assert.equal(new Set(caught).size,6);
+  const plan=model.fromNames(first.join(','));
+  assert.equal(caught.join(),[...plan.primary,...plan.reserve].map(i=>model.names[i]).join());
+  for(const t of [255.5,259.5])for(const [i,row] of plan.paths.entries()){
+    assert.ok(meters(at(t)[model.names[i]],model.routePoint(row,t-241.2))<.1);
+  }
   if(west.length===3)assert.ok(left.includes(caught[3]));
   if(east.length===3)assert.ok(right.includes(caught[4]));
   const meteors=[];
