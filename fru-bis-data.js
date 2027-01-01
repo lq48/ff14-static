@@ -2,7 +2,16 @@
 // 資料列欄位依序為物品 ID、繁中、簡中、部位、職業、裝等、圖示、取得途徑、孔數、天道、強化素材、裝備箱、基礎能力。
 export const slots = ["武器","盾牌","頭部","身體","手部","腿部","腳部","耳飾","項鍊","手鐲","戒指 1","戒指 2","食物"];
 export const materia = {"PIE":{"stat":"信仰","name":"信力魔晶石拾貳型","id":41770,"value":54},"DH":{"stat":"直擊","name":"神眼魔晶石拾貳型","id":41771,"value":54},"CRT":{"stat":"暴擊","name":"武略魔晶石拾貳型","id":41772,"value":54},"DET":{"stat":"信念","name":"雄略魔晶石拾貳型","id":41773,"value":54},"TEN":{"stat":"堅韌","name":"剛柔魔晶石拾貳型","id":41774,"value":54},"SKS":{"stat":"技能速度","name":"戰技魔晶石拾貳型","id":41781,"value":54},"SPS":{"stat":"詠唱速度","name":"詠唱魔晶石拾貳型","id":41782,"value":54}};
-export const pldLink = "https://bis.xivtc.com/?job=PLD&duty=FRU&clan=0&ilvl=735&lv=100&food=46003&patch=7.31&tg=2.50&mode=priority&pri=CRT.DH.DET.TEN.PIE.SKS&set=1.0.43101-DH_DET.47890.47108-CRT_DH.43047-DH_DH.43125-CRT_DH.47111-DH_DH.47112-CRT_DH.43081-CRT_DH.43163-DH_DH.43091-DH_DET.43096-DH_DET.43173-DH_CRT";
+// 依固定團 7.31 配裝圖逐件記錄。XIVTC 順序為武器、副手、五件防具、五件飾品，0 為無副手。
+export const jobSets = {
+  PLD: {gcd:"2.50",food:46003,pieces:"43101-DH_DET.47890.47108-CRT_DH.43047-DH_DH.43125-CRT_DH.47111-DH_DH.47112-CRT_DH.43081-CRT_DH.43163-DH_DH.43091-DH_DET.43096-DH_DET.43173-DH_CRT"},
+  DRK: {gcd:"2.50",food:46003,pieces:"47879.0.47108-CRT_DH.43047-DH_DH.43125-CRT_DH.47111-DH_DH.47112-CRT_DH.43081-CRT_DH.43163-DH_DH.43091-DH_DH.43096-DH_DH.43173-DH_CRT"},
+  WHM: {gcd:"2.50",food:46003,pieces:"47874.0.43071-CRT_DH.43149-DH_DET.47135-CRT_CRT.47136-CRT_CRT.43152-CRT_CRT.43161-CRT_DH.43089-DH_DET.43171-DH_DH.46705.43176-CRT_DH"},
+  SCH: {gcd:"2.40",food:46007,pieces:"43109-CRT_CRT.0.43071-SPS_SPS.43149-SPS_SPS.47135-CRT_CRT.47136-CRT_CRT.47137-CRT_CRT.43161-CRT_SPS.43089-SPS_SPS.43171-SPS_SPS.46705.43176-CRT_SPS"},
+  MNK: {gcd:"1.94",food:46002,pieces:"47870.0.47118-CRT_SKS.47119-CRT_CRT.47120-CRT_CRT.47121-DET_SKS.47122-CRT_DET.43082-CRT_CRT.43087-DET_SKS.43169-DET_DET.43097-CRT_CRT.43174-CRT_DH"},
+  RDM: {gcd:"2.50",food:46003,pieces:"43115-DH_DH.0.43076-DET_DH.43154-DET_DET.47140-CRT_CRT.47141-DET_DET.47142-CRT_CRT.43162-CRT_DH.43090-DET_DET.43172-CRT_DET.43100-DET_DH.43177-CRT_DET"},
+  PCT: {gcd:"2.50",food:46003,pieces:"47889.0.43076-DET_DH.43154-DET_DET.47140-CRT_CRT.47141-DET_DET.47142-CRT_CRT.43162-CRT_DH.43090-DET_DET.43172-CRT_DET.43100-DET_DH.43177-CRT_DET"}
+};
 export const routes = {
   "m1": {
     "category": "零式",
@@ -56,6 +65,19 @@ export const routes = {
       "也可以用第4頁輕量級斷章 ×8，向九號解決方案的希灰（X 8.7，Y 13.4）兌換。"
     ]
   },
+  "m5": {
+    "category": "零式",
+    "label": "次重量級 1 層",
+    "title": "阿卡狄亞零式登天鬥技場 次重量級1",
+    "badge": "M5S",
+    "book": 1,
+    "count": 3,
+    "link": "https://www.ffxiv.com.tw/web/special/patchnote_log/patch_7.2_notes.html",
+    "steps": [
+      "通關 M5S，切換至治療職業再開啟天選冠軍指環裝備箱。",
+      "也可帶第1頁次重量級斷章 ×3，找九號解決方案的希灰（X 8.7，Y 13.4）兌換。"
+    ]
+  },
   "meso": {
     "category": "四人迷宮",
     "label": "永久幽界中央終端",
@@ -106,7 +128,7 @@ export const routes = {
     "label": "市場佈告欄／製作",
     "title": "高品質料理（HQ）",
     "badge": "料理",
-    "link": "https://www.epicurean-expedition.com/item/46003",
+    "link": "https://www.epicurean-expedition.com/item/",
     "steps": [
       "可在市場佈告欄搜尋品名，或由烹調師使用《烹調秘笈第十二卷》的配方製作。",
       "選擇高品質（HQ）版本。料理是消耗品，另行記錄，不納入裝備件數。"
@@ -291,6 +313,7 @@ export const gear = [
   [46007,"烤乳酪莫雷特","奶酪莫雷特",12,"PLD WAR DRK GNB WHM SCH AST SGE MNK DRG NIN SAM RPR VPR BRD MCH DNC BLM SMN RDM PCT",740,24049,"food",0,0,"","",{"暴擊":142,"耐力":246,"詠唱速度":85}],
   [46008,"鬃背獸漢堡","鬃背兽肉饼",12,"PLD WAR DRK GNB WHM SCH AST SGE MNK DRG NIN SAM RPR VPR BRD MCH DNC BLM SMN RDM PCT",740,24356,"food",0,0,"","",{"堅韌":142,"耐力":246,"信念":85}],
   [46009,"鬃背獸肉排","鬃背兽肉排",12,"PLD WAR DRK GNB WHM SCH AST SGE MNK DRG NIN SAM RPR VPR BRD MCH DNC BLM SMN RDM PCT",740,24355,"food",0,0,"","",{"信念":142,"耐力":246,"堅韌":85}],
+  [46705,"天選冠軍治癒戒指","正派冠军治愈戒指",10,"WHM SCH AST SGE",760,54751,"m5",0,0,"","天選冠軍指環裝備箱（品級760）",{"精神":343,"耐力":336,"暴擊":198,"信念":139}],
   [47108,"霧憶禦敵角盔","雾忆御敌角盔",2,"PLD WAR DRK GNB",735,56877,"meso",2,0,"","",{"力量":381,"耐力":405,"堅韌":239,"暴擊":167}],
   [47109,"霧憶禦敵戰鎧","雾忆御敌战铠",3,"PLD WAR DRK GNB",735,57298,"meso",2,0,"","",{"力量":605,"耐力":643,"技能速度":379,"暴擊":265}],
   [47110,"霧憶禦敵臂甲","雾忆御敌臂甲",4,"PLD WAR DRK GNB",735,56383,"meso",2,0,"","",{"力量":381,"耐力":405,"堅韌":239,"信念":167}],
