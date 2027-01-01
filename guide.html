@@ -238,7 +238,7 @@ a.btn{text-decoration:none;color:inherit}
 }
 </style>
 <link rel="stylesheet" href="cozy.css?v=27">
-<link rel="stylesheet" href="./guide-desk.css?v=10">
+<link rel="stylesheet" href="./guide-desk.css?v=11">
 <link rel="stylesheet" href="./guide-dragons.css?v=3">
 <link rel="stylesheet" href="./arena-nael.css?v=11">
 <link rel="stylesheet" href="./arena.css?v=4">
@@ -249,7 +249,7 @@ a.btn{text-decoration:none;color:inherit}
 <script type="module">
 import { lazyAction } from "./lazy-action.js?v=1";
 import { enhanceDragons } from "./guide-dragons.js?v=4";
-import { createDesk, cleanMarks, templates, prose } from "./guide-desk.js?v=14";
+import { createDesk, cleanMarks, templates, prose, quickBlocks } from "./guide-desk.js?v=15";
 import { FIREBASE_CONFIG, OWNER_EMAIL, OWNER_DISCORD_ID } from "./config.js";
 import { mountNav } from "./nav.js?v=15";
 import { safeUrl } from "./common.js?v=5";
@@ -529,10 +529,10 @@ function practiceLink(b, compact = false) {
     label = "3D 練習 · 連擊（Minto 三補） ↗";
   } else if (b.src === "ucob-p3-grand-octet") {
     url = "sim.html?drill=ucob-p3-grand-octet";
-    label = "3D 練習 · 群龍（Minto 三補） ↗";
+    label = "3D 練習 · 群龍（Minto 分塔，只練跑位） ↗";
   } else if (b.src === "ucob-p4-adds") {
     url = "sim.html?drill=ucob-p4-adds";
-    label = "3D 練習 · 雙體階段（Minto 三補 · H2 地火） ↗";
+    label = "3D 練習 · 雙體階段（Minto 三補 · H2 液體地獄） ↗";
   } else if (b.src !== "ucob-p3-quickmarch") return "";
   const link = `<a class="${compact ? "g-toc-sim" : "btn"}" href="${url}" target="_blank" rel="noopener" aria-label="${label}">${compact ? "3D 練習 ↗" : label}</a>`;
   return compact ? link : `<p>${link}</p>`;
@@ -548,10 +548,22 @@ function tenstrikeGuide() {
     <details><summary>黑球補位順位與八人路線 · 可指定紫標</summary></details>
   </div>`;
 }
+// 自訂演練顯示自己的標題，同一範本改出的多份演練才分得清。
+const drillTitles = new Map();
+function drillName(b) {
+  const base = drills.get(b.src)?.name || "動態演練";
+  if (!isCustom(b)) return base;
+  if (!drillTitles.has(b.data)) {
+    let title = "";
+    try { title = JSON.parse(b.data).meta?.title; } catch { /* 格式錯誤由載入時回報 */ }
+    drillTitles.set(b.data, typeof title === "string" ? title.trim().slice(0, 80) : "");
+  }
+  return drillTitles.get(b.data) || base;
+}
 function drillView(b) {
   const entry = drills.get(b.src);
   const error = drillError(b) || (!entry && "找不到這個演練，請聯絡攻略作者。");
-  const name = entry?.name || "動態演練";
+  const name = drillName(b);
   return `<section class="g-drill" aria-label="${esc(name)}">
     <div class="g-drill-head">
       <div><strong>${esc(name)}</strong> <span class="hint">${isCustom(b) ? "自訂資料" : "範本"}</span>
@@ -752,7 +764,7 @@ let startNael=runParams.get("run")==="nael1"?runParams.get("g"):"";
 const deskRoles=()=>st?.comp==="233"?[...SLOTS.slice(0,4),"H3","D1","D2","D3"]:SLOTS;
 const desk = createDesk({
   esc, uid, rich, parseVideo, toast, render, touch, cleanBlocks, xpEntries, rowXp,
-  drillName: b => drills.get(b.src)?.name || "動態演練",
+  drillName,
   practiceLink: b => practiceLink(b, true),
   ctx: () => ({ key: [me?.uid, tid, did, gid].join("/"), g: curGuide(), draft, editing,
     canWrite: canView() && canEdit(curGuide()) && !saving, user: me?.uid, lastB,
@@ -845,7 +857,9 @@ function tocHTML(list, g) {
   const book = did === "ucob" && !editing && !sorting && deskRoles().includes("H3")
     ? '<a class="ts-book" target="_blank" rel="noopener" href="tenstrike.html">P3 連擊 · 補位圖解與八人路線 ↗</a>' : "";
   if (!list.length) return book + '<p class="hint" style="padding:6px">還沒有文章</p>' + (canOwn() && did && !editing ? '<button class="btn newg" data-a="newg">' + IC.plus + '新增文章</button>' : "");
-  let h = book, last = null;
+  // 連擊圖解跟著有連擊演練的那篇，找不到才放在最上面。
+  const bookAt = book && list.find(x => x.blocks?.some(b => b?.t === "drill" && b.src === "ucob-p3-tenstrike"));
+  let h = bookAt ? "" : book, last = null;
   if (sorting && canAll() && !editing) {
     /* 調整順序：同一個階段裡拖曳或用 ↑↓（只有能編輯全部的人；存的是每篇的 order） */
     h += '<p class="sorthint">拖曳或按 ↑↓ 調整順序，只能在同一個階段裡移動，改了就存。</p>';
@@ -866,6 +880,7 @@ function tocHTML(list, g) {
     const on = g && x.id === g.id, cls = [sn ? "" : "top", on ? "on" : ""].filter(Boolean).join(" ");
     h += '<a href="' + esc(gHref(x.id)) + '" data-g="' + esc(x.id) + '"' + (cls ? ' class="' + cls + '"' : "") + (on ? ' aria-current="page"' : "") + '>' + esc(x.title || "未命名") + '</a>';
     if (on) ((editing && draft ? draft.blocks : x.blocks) || []).filter(b => b.t === "h" && String(b.text || "").trim()).forEach(b => { h += '<a class="sub' + (b.sub ? " sub2" : "") + '" href="#b-' + esc(b.id) + '">' + esc(b.text) + '</a>'; });
+    if (x === bookAt) h += book;
   });
   if (canAll() && !editing && list.length > 1) h += '<div class="sortbar"><button class="btn" data-a="sortg">調整順序</button></div>';
   return h;
@@ -908,7 +923,7 @@ function moveGuide(id, to) {
   const [g] = list.splice(i, 1); list.splice(j, 0, g); saveOrder(list);
 }
 function viewHTML(g) {
-  const bs = cleanBlocks(g.blocks), BL = backlinks(g);
+  const bs = cleanBlocks(g.blocks), BL = backlinks(g), brief = quickBlocks(bs);
   let h = '<article class="art"><h2>' + esc(g.title || "未命名") + '</h2><div class="meta"><span>' + esc(userName(g.by)) + ' 寫' + (g.updatedAt ? "・" + new Date(g.updatedAt).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) + " 更新" : "") + '</span><span class="sp"></span>' + (bs.some(b => b.t === "img") ? '<button class="btn" data-a="imgall" aria-pressed="' + imgAll + '">' + (imgAll ? "收起全部圖片" : "展開全部圖片（" + bs.filter(b => b.t === "img").length + "）") + '</button>' : "") + (!desk.preview && canEdit(g) ? '<button class="btn" data-a="edit">' + IC.edit + '編輯</button>' : "") + '</div>';
   h += blHTML(BL[""]);
   if (!bs.length) h += '<p class="hint">這篇還沒有內容。</p>';
@@ -918,7 +933,7 @@ function viewHTML(g) {
     b.items.some(x => /drill=ucob-(p3-(heavensfall|tenstrike|grand-octet)|p4-adds)/.test(x)));
   const missingTools = ["p3-tenstrike","p3-grand-octet","p4-adds"].filter(key =>
     !bs.some(b => [b.text,...(b.items || [])].some(x => x?.includes("drill=ucob-"+key))));
-  const one = b => '<div class="vb" data-vb="' + esc(b.id) + '">' + blockView(b, b === toolList ? missingTools : []) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
+  const one = b => '<div class="vb" data-vb="' + esc(b.id) + '">' + blockView(b, b === toolList ? missingTools : [], !!brief?.has(b.id)) + (b.t === "h" ? blHTML(BL[b.id]) : "") + pen(b) + '</div>';
   let wide = false;
   for (let i = 0; i < bs.length; i++) {
     const b = bs[i];
@@ -932,7 +947,8 @@ function viewHTML(g) {
   if (wide) h = h.replace('<article class="art">', '<article class="art wide">');
   return h + '</article>';
 }
-function blockView(b, missingTools = []) {
+// keep：速查範圍的圖片直接展開，不受圖片收合影響。
+function blockView(b, missingTools = [], keep = false) {
   const cap = b.cap ? '<figcaption>' + esc(b.cap) + '</figcaption>' : "";
   if (b.t === "h") { const tg = b.sub ? "h4" : "h3"; return '<' + tg + ' class="bh' + (b.sub ? " sub" : "") + '" id="b-' + esc(b.id) + '">' + esc(b.text) + '<a class="anc" href="#b-' + esc(b.id) + '" aria-label="這一段的連結" data-a="copylink" data-b="' + esc(b.id) + '">#</a></' + tg + '>'; }
   if (b.t === "p") return prose(b.text, rich, esc);
@@ -957,8 +973,8 @@ function blockView(b, missingTools = []) {
     return '<ul class="bul blk">' + items.join("") + '</ul>';
   }
   if (b.t === "img") {
-    if (!imgAll && !imgOpen.has(b.id)) return '<figure class="bimg cl"><button type="button" class="imgtg" data-a="imgopen" data-b="' + esc(b.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>顯示圖片' + (b.cap ? "：" + esc(b.cap) : "") + '</button></figure>';
-    return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + (imgAll ? "" : '<button type="button" class="imgclose" data-a="imgclose" data-b="' + esc(b.id) + '">收起圖片</button>') + '</figure>';
+    if (!keep && !imgAll && !imgOpen.has(b.id)) return '<figure class="bimg cl"><button type="button" class="imgtg" data-a="imgopen" data-b="' + esc(b.id) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg>顯示圖片' + (b.cap ? "：" + esc(b.cap) : "") + '</button></figure>';
+    return '<figure class="bimg al-' + (b.al || "c") + '"><span class="ld" data-gimg="' + esc(b.img) + '" data-alt="' + esc(b.cap || "攻略圖片") + '"></span>' + cap + (keep || imgAll ? "" : '<button type="button" class="imgclose" data-a="imgclose" data-b="' + esc(b.id) + '">收起圖片</button>') + '</figure>';
   }
   if (b.t === "drill") return drillView(b);
   if (b.t === "xp") return '<figure class="bxp"><div class="xpm" data-xp="' + esc(b.id) + '"></div>' + cap + '</figure>';
