@@ -214,5 +214,17 @@
  "review-personal.js": {
   "v": 1,
   "sha": "18484618cfe197f2"
+ },
+ "fru-bis.js": {
+  "v": 1,
+  "sha": "1e653f1560543e74"
+ },
+ "fru-bis-data.js": {
+  "v": 1,
+  "sha": "5aabb1c668e480b5"
+ },
+ "fru-bis.css": {
+  "v": 1,
+  "sha": "5d361b2b1b374932"
  }
 }
