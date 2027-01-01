@@ -4,7 +4,8 @@ T="document.querySelector('#memFrame .mf-cap b').textContent"
 async def m():
   async with async_playwright() as pw:
     b=await browser(pw)
-    ctx,p,errs,calls=await open_page(b,"index.html?mock=member",1180,900);await p.wait_for_timeout(800)
+    # 指定季節主題，不受活動期間影響
+    ctx,p,errs,calls=await open_page(b,"index.html?mock=member&season=christmas",1180,900);await p.wait_for_timeout(800)
     ok(await p.is_visible("#memFrame") and await p.evaluate("document.querySelectorAll('#memFrame img').length")==1,"右欄有一張回憶照片")
     r=await p.evaluate("(()=>{const a=document.querySelector('.lc-main').getBoundingClientRect(),f=document.querySelector('.lc-side').getBoundingClientRect(),m=document.getElementById('memFrame').getBoundingClientRect();return[a.left<m.left,Math.abs(a.top-f.top),a.width/(a.width+f.width)]})()")
     ok(r[0] and r[1]<2 and 0.56<r[2]<0.64,f"桌面左右雙欄（約 60:40）、頂部對齊，回憶在右欄（左欄 {r[2]:.0%}）")
