@@ -1373,7 +1373,7 @@ function bisSubscribe(tid){
   const start=async()=>{
     if(tid===FRU_TEAM){
       try{
-        const mod=await import("./fru-bis.js?v=1");
+        const mod=await import("./fru-bis.js?v=2");
         if(bisFor!==tid||stopped)return;
         initFru(mod);
       }catch(e){console.error(e);toast("絕伊甸裝備表載入失敗，暫時使用原有 BiS 介面");}
@@ -1403,7 +1403,8 @@ const bisTier=()=>bisTiers.find(t=>t.id===bisTierId)||null;
 const recId=uid=>bisTierId+"__"+uid;
 const recOf=uid=>{
   const raw=bisRecs[recId(uid)]||{};
-  return fruActive()?fruModule.withPreset(raw,teamJob(curTid,uid)):raw;
+  // D3 留待本人決定配裝，不套用職業範例，也不清除先前填寫的部位。
+  return fruActive()&&cur().roles?.D3!==uid?fruModule.withPreset(raw,teamJob(curTid,uid)):raw;
 };
 /* BiS 紀錄讀進來時先清理：規則只檢查是誰在改，不檢查內容；
    來源、狀態會被拿來組 HTML 的 class，所以只接受已知的值，不認得的部位直接略過 */

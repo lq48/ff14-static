@@ -1,7 +1,7 @@
 /* 絕伊甸固定團的 BiS 檢視。沿用飛地的 final 部位、登入身分、權限與即時訂閱。 */
 import { esc, safeUrl, JOBS, jobIcon } from "./common.js?v=5";
 import { icon } from "./icons.js?v=8";
-import { slots, materia, pldLink, routes, gear } from "./fru-bis-data.js?v=1";
+import { slots, materia, jobSets, routes, gear } from "./fru-bis-data.js?v=2";
 
 const css = document.createElement("link");
 css.rel = "stylesheet";
@@ -13,7 +13,8 @@ const jobs = new Map(JOBS.map(j=>[j.k,j.n]));
 const byId = new Map(gear.map(g=>[g.id,g]));
 const fits = (g,job,i)=>g && g.slot===(i===11?10:i) && g.jobs.includes(job);
 const validStone = s=>typeof s==="string" && (s==="" || Object.hasOwn(materia,s));
-const source = g=>routes[g.route].book ? "raid" : g.route==="tome" ? "tome" : g.route==="food" ? "craft" : "other";
+// 既有分裝表的 raid 專指本期輕量級。次重量級戒指不可列入 M1S 需求或自動分裝。
+const source = g=>/^m[1-4]$/.test(g.route) ? "raid" : g.route==="tome" ? "tome" : g.route==="food" ? "craft" : "other";
 const legacy = {raid:"零式",tome:"點數",craft:"製作",other:"其他"};
 const selected = yes=>yes?" selected":"";
 const num = (a,f)=>a.filter(f).length;
@@ -56,16 +57,31 @@ function parseLink(text,job) {
   return set;
 }
 
-const preset=parseLink(pldLink,"PLD");
+const presets=new Map(),localIcons=new Set();
+for(const [job,{gcd,food,pieces}] of Object.entries(jobSets)){
+  const link="https://bis.xivtc.com/?"+new URLSearchParams({
+    job,duty:"FRU",clan:"0",ilvl:"735",lv:"100",food,patch:"7.31",tg:gcd,mode:"priority",
+    ...(job==="PLD"?{pri:"CRT.DH.DET.TEN.PIE.SKS"}:{}),set:"1.0."+pieces
+  });
+  const set=parseLink(link,job);
+  for(const part of set)if(part)localIcons.add(part.item.id);
+  presets.set(job,{set,link,gcd,food:String(food),pieces});
+}
 function slotValue(g,melds,st="none") {
   return {name:g.name,src:source(g),aug:g.route==="tome",st,fruId:g.id,melds};
 }
 export function withPreset(raw,job) {
-  if(job!=="PLD")return raw;
+  const preset=presets.get(job);
+  if(!preset)return raw;
   const final={...raw.final};
-  preset.forEach(({item,melds},i)=>{
-    // 若已手動填寫部位，保留本人選擇及強化狀態。
-    if(!Object.hasOwn(final,keys[i]))final[keys[i]]=slotValue(item,melds);
+  preset.set.forEach((part,i)=>{
+    if(!part||Object.hasOwn(final,keys[i]))return;
+    // 兩枚戒指順序可以對調。已手填其中一枚時，不能再預填相同的唯一裝備。
+    if(i===10||i===11){
+      const other=i===10?11:10;
+      if(resolve(final[keys[other]]||{},job,other).g===part.item)part=preset.set[other];
+    }
+    final[keys[i]]=slotValue(part.item,part.melds);
   });
   return {...raw,final};
 }
@@ -84,14 +100,15 @@ function xivLink(job,rows) {
   for(const {i,g,melds} of rows)if(g&&i<12)parts[i]=String(g.id)+(melds.length?"-"+melds.map(x=>x||"0").join("_"):"");
   const food=String(rows.find(r=>r.i===12)?.g?.id||"auto");
   const set=["1","0",...parts].join(".");
-  if(job==="PLD"&&food==="46003"&&set===new URL(pldLink).searchParams.get("set"))return pldLink;
+  const preset=presets.get(job);
+  if(preset&&food===preset.food&&parts.join(".")===preset.pieces)return preset.link;
   return "https://bis.xivtc.com/?"+new URLSearchParams({job,duty:"FRU",clan:"0",ilvl:"735",lv:"100",food,patch:"7.31",mode:"priority",set});
 }
 function itemIcon(g,i) {
   const fallback=icon(i===0?"sword":i===12?"gift":"shield",19);
   if(!g)return `<span class="fr-icon">${fallback}</span>`;
   const file=String(g.icon).padStart(6,"0"),folder=file.slice(0,-3)+"000";
-  const url=preset.some(p=>p.item===g)?`./icons/fru/${g.id}.png`:`https://v2.xivapi.com/api/asset/ui/icon/${folder}/${file}_hr1.tex?format=png`;
+  const url=localIcons.has(g.id)?`./icons/fru/${g.id}.png`:`https://v2.xivapi.com/api/asset/ui/icon/${folder}/${file}_hr1.tex?format=png`;
   return `<span class="fr-icon">${fallback}<span style="background-image:url(${url})"></span></span>`;
 }
 function gem(s,qty="") {
@@ -148,17 +165,17 @@ export function heading() {
 }
 
 export function createTracker(api) {
-  let missing=false,filter="",modal;
+  let missing=false,filter="",modal,exampleJob="PLD";
   const close=()=>{if(modal){modal.close();modal.remove();modal=null;}};
   function current(){
     const ms=api.members(),me=ms.find(m=>m.id===api.me);
     let member=ms.find(m=>m.id===api.who());
     if(!member && api.who()!==""){
-      // 優先顯示本人有配裝的角色。沒有騎士時仍可檢視範例，不建立假團員。
-      member=(me&&keys.some(k=>me.rec.final?.[k]?.src)?me:null) || ms.find(m=>m.job==="PLD");
+      // 包括尚未選裝的 D3 都先看到自己的進度。職業範例與真正的團員分開。
+      member=me||ms.find(m=>keys.some(k=>m.rec.final?.[k]?.src));
       api.select(member?.id||"");
     }
-    const m=member||{id:"",name:"騎士範例",job:"PLD",rec:withPreset({},"PLD"),edit:false};
+    const m=member||{id:"",name:jobs.get(exampleJob)+"範例",job:exampleJob,rec:withPreset({},exampleJob),edit:false};
     const rows=keys.map((k,i)=>{
       const sl=m.rec.final?.[k]||{};
       return {i,k,sl,done:api.done(sl),part:api.partial(sl),...resolve(sl,m.job,i)};
@@ -174,7 +191,7 @@ export function createTracker(api) {
     const shown=rows.filter(r=>(!missing||!r.done)&&(!filter||filter===(r.g?.route||"manual")));
     const tally={};
     rows.forEach(r=>r.melds.filter(Boolean).forEach(s=>tally[s]=(tally[s]||0)+1));
-    const link=xivLink(job,rows);
+    const link=xivLink(job,rows),preset=presets.get(job);
     const status=!id?"範例僅供檢視，從上方選擇團員即可查看個人進度。":!edit?"":
       !jobs.has(job)?"請先在固定團設定職業，或使用「手動配裝」。":
       !rows.some(r=>r.sl.src)?"還沒有配裝。可匯入 XIVTC 的絕伊甸連結，或點部位逐件挑選。":"";
@@ -183,7 +200,7 @@ export function createTracker(api) {
         <div class="fr-member">${jobs.has(job)?jobIcon(job,30):icon("users",25)}
           <select class="sel" data-fr-member aria-label="選擇團員">${ms.map(m=>opt(m.id,
             [m.slot||"替補",m.name,jobs.get(m.job)].filter(Boolean).join(" ・ ")+(m.id===api.me?"（我）":""),id===m.id)).join("")}
-            ${opt("","騎士範例",!id)}</select>
+            <optgroup label="職業範例（唯讀）">${[...presets].map(([code,p])=>opt("preview/"+code,jobs.get(code)+"範例 ・ "+p.gcd+"s",!id&&job===code)).join("")}</optgroup></select>
         </div>
         ${me&&me.id!==id?'<button class="linkbtn" data-fr-self>我的配裝</button>':""}
         <div class="fr-progress"><span>裝備進度 <b>${got}</b> / ${armor.length}</span><progress value="${got}" max="${armor.length}" aria-label="裝備進度"></progress></div>
@@ -197,7 +214,7 @@ export function createTracker(api) {
       ${status?`<p class="fr-hint">${esc(status)}</p>`:""}
       ${!shown.length?`<div class="fr-clear">${icon("check",22)} 此篩選下沒有裝備 <button class="linkbtn" data-fr-reset>顯示全部</button></div>`:
         byRoute?routesHTML(shown,edit):gearHTML(shown,edit)}
-      <footer class="fr-foot"><div>${Object.keys(tally).length?"整套魔晶石 "+Object.entries(tally).map(([s,n])=>gem(s," ×"+n)).join(""):""}</div>
+      <footer class="fr-foot"><div>${preset&&link===preset.link?`<b>GCD ${preset.gcd}s</b>`:""}${Object.keys(tally).length?"整套魔晶石 "+Object.entries(tally).map(([s,n])=>gem(s," ×"+n)).join(""):""}</div>
         ${link?ext(link,"在 XIVTC 開啟"):""}</footer>
     </section><p class="fr-note">${job==="PLD"?"個人進度含盾牌，全團總表依共通的 11 個部位統計。":""}食物另計。點裝備查看取得步驟${edit?"或修改配裝":""}。</p>`;
   }
@@ -243,13 +260,13 @@ export function createTracker(api) {
     const d=dialog("匯入 XIVTC 配裝",`<p>${esc(m.name)} ・ ${esc(jobs.get(m.job))} ・ 絕伊甸</p>
       <label>分享網址<textarea class="sel" rows="4" maxlength="4096" placeholder="https://bis.xivtc.com/?job=…" aria-label="XIVTC 分享網址"></textarea></label>
       <p class="muted small">先預覽再套用。只更新網址裡有裝備的部位，同一件裝備保留進度，換裝後重新計算。</p>
-      <div class="fr-preview"></div><div class="fr-actions">${m.job==="PLD"?'<button class="btn sm" data-fr-preset>填入騎士範例</button>':""}
+      <div class="fr-preview"></div><div class="fr-actions">${presets.has(m.job)?`<button class="btn sm" data-fr-preset>填入${esc(jobs.get(m.job))}範例</button>`:""}
       <button class="btn primary" data-fr-apply>預覽配裝</button></div>`);
     const text=d.querySelector("textarea"),preview=d.querySelector(".fr-preview"),btn=d.querySelector("[data-fr-apply]");
     let patch=null;
     text.oninput=()=>{patch=null;preview.textContent="";btn.textContent="預覽配裝";};
     const fill=d.querySelector("[data-fr-preset]");
-    if(fill)fill.onclick=()=>{text.value=pldLink;text.oninput();};
+    if(fill)fill.onclick=()=>{text.value=presets.get(m.job).link;text.oninput();};
     action(d,"[data-fr-apply]",async()=>{
       if(patch)return save(d,m,patch,"已匯入 "+Object.keys(patch).length+" 件配裝");
       const set=parseLink(text.value,m.job),next={};
@@ -275,7 +292,7 @@ export function createTracker(api) {
         <h3>${esc(s.title)}</h3>${g.coffer?`<p>${esc(g.coffer)}</p>`:""}
         ${g.cost?`<p>天道神典石 ×${g.cost} ＋ ${esc(g.upgrade)} ×1</p>`:""}
         <ol>${s.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
-        ${s.link?ext(s.link,"版本更新說明"):""}`:
+        ${g.route==="food"?ext(s.link+g.id,"查看料理資料"):s.link?ext(s.link,"版本更新說明"):""}`:
         `<p>${sl.src?"取得途徑 ・ "+esc(legacy[sl.src]):"尚未指定裝備。"}${m.edit?"也可以在「手動配裝」編輯。":""}</p>`}
       ${m.edit&&sl.src==="tome"&&sl.aug?`<button class="btn sm fr-augment" data-fr-part>${r.part?"取消待強化":"標記為已取得原裝，待強化"}</button>`:""}
       ${choices.length?`<details class="fr-change"${g?"":" open"}><summary>${g?"更換裝備與魔晶石":"選擇裝備"}</summary>
@@ -316,7 +333,12 @@ export function createTracker(api) {
   function reset(){missing=false;filter="";api.render();}
   async function change(t){
     if(!t.closest(".fr-panel"))return false;
-    if(t.hasAttribute("data-fr-member")){api.select(t.value);reset();}
+    if(t.hasAttribute("data-fr-member")){
+      if(t.value.startsWith("preview/")&&presets.has(t.value.slice(8))){
+        exampleJob=t.value.slice(8);api.select("");
+      }else api.select(t.value);
+      reset();
+    }
     else if(t.hasAttribute("data-fr-filter")){filter=t.value;api.render();}
     else if(t.hasAttribute("data-fr-missing")){missing=t.checked;api.render();}
     else if(t.dataset.frGot){
