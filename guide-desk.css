@@ -37,6 +37,11 @@
 .g-tools>.gd.sel{background:var(--accent);border-color:var(--accent);color:var(--surface)}
 .g-tools .g-picker{border:0;padding:0;display:flex;gap:8px;align-items:center}
 .g-maponly .g-txt{display:none}
+.g-mode{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+.g-mode .gd{min-height:30px;padding:4px 14px;background:none;color:var(--muted)}
+.g-mode .gd.sel{background:var(--accent);color:var(--accent-ink)}
+.g-quick .g-detail,.g-quick .g-prereqs,#app a.g-quick-off,#app .g-toc-row:has(>a.g-quick-off){display:none}
+.g-quick .bimg img{max-height:58vh;width:auto;max-width:100%}
 .g-shell>.art{margin:0;width:100%;max-width:none;min-width:0;background:var(--surface);padding:clamp(18px,2.1vw,40px);border:1px solid var(--line);border-radius:18px;box-shadow:var(--lift);overflow-wrap:anywhere}
 .g-shell>.art>h2{font-size:clamp(26px,2.1vw,38px);color:var(--ink);line-height:1.42}
 .g-head,.g-actions,.g-preview,.g-picker,.g-row,.g-dialog header,.g-dialog footer,.g-rt,.g-move{display:flex;gap:9px;align-items:center;justify-content:space-between;flex-wrap:wrap}

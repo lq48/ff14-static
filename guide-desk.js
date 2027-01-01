@@ -43,10 +43,21 @@ function sections(bs) {
   }
   return out;
 }
+// 速查範圍：第一個標題前的總覽，以及每個階段標題到第一個子標題之間的內容。影片、演練與前置知識只在通讀出現。
+// 沿用原有標題欄位，不另存資料。沒有階段的文章回傳 null。
+export function quickBlocks(bs){
+  if(!bs.some(b=>b.t==="h"&&b.phase))return null;
+  const ids=new Set();let on=true;
+  for(const b of bs){
+    if(b.t==="h")on=!!b.phase;
+    if(on&&!["video","drill"].includes(b.t))ids.add(b.id);
+  }
+  return ids;
+}
 export function createDesk(api){
   const {esc,ctx,touch,render,toast}=api;
   let key="",preview=false,mode="full",index=0,parts=[],tab="outline",prevY=0,observer,chosen="",saved=null;
-  let closed=new Set(),role="",partyMode="auto",showMarks=true,navY=0,railY=0,mapOnly=false;
+  let closed=new Set(),role="",partyMode="auto",showMarks=true,navY=0,railY=0,mapOnly=false,quick=read("guide-quick",false)===true,brief=null;
   const button=(a,t,c="",more="")=>`<button type="button" class="gd ${c}" data-desk="${a}" ${more}>${t}</button>`;
   const full=()=>{mode="full";index=0};
   function beforeRender(){
@@ -62,6 +73,7 @@ export function createDesk(api){
   function install(){
     const c=ctx(),art=one("#main .art");if(!art)return;
     const edit=c.editing&&!preview,bs=c.editing?c.draft.blocks:api.cleanBlocks(c.g.blocks);
+    brief=quickBlocks(bs);
     parts=sections(bs);
     index=Math.min(index,Math.max(0,parts.length-1));
     decorateNav();
@@ -111,10 +123,12 @@ export function createDesk(api){
   function reader(art,mark,bs,c){
     const has=parts.some(x=>x.map),step=parts[index],show=!!step&&mode!=="full";
     if(!show)mode="full";
+    const quickOn=!show&&quick&&!!brief;
     const opts=c.roles.map(x=>`<option>${x}</option>`).join("");
     const picker=has?`<div class="g-picker"><label>視角 <select class="g-role" aria-label="站位視角"><option value="">依團隊設定</option><option value="all">全隊</option>${opts}</select></label><label>小隊列表 <select class="g-partymode" aria-label="小隊列表">${[["auto","有狀態時顯示"],["on","一律顯示"],["off","隱藏"]].map(([k,t])=>`<option value="${k}"${k===partyMode?" selected":""}>${t}</option>`).join("")}</select></label></div>`:"";
-    const tools=(parts.length?(show?button("full","✕ 結束逐步閱讀","sel"):button("study","逐步閱讀","",'title="從目前讀到的段落開始，一次一節（← → 切換、Esc 結束）"')):"")
-      +(!show&&bs.some(b=>hasStage(b)||b.t==="drill")?button("maponly",mapOnly?"顯示全文":"只看圖",mapOnly?"sel":"",'aria-pressed="'+mapOnly+'"'):"");
+    const switcher=!show&&brief?`<div class="g-mode" role="group" aria-label="閱讀模式">${[["long","通讀","開打前完整看一遍"],["quick","速查","打本時只看口訣、分工與站位圖"]].map(([k,t,tip])=>button(k,t,(k==="quick")===quick?"sel":"",`title="${tip}" aria-pressed="${(k==="quick")===quick}"`)).join("")}</div>`:"";
+    const tools=switcher+(quickOn?"":parts.length?(show?button("full","✕ 結束逐步閱讀","sel"):button("study","逐步閱讀","",'title="從目前讀到的段落開始，一次一節（← → 切換、Esc 結束）"')):"")
+      +(!show&&!quickOn&&bs.some(b=>hasStage(b)||b.t==="drill")?button("maponly",mapOnly?"顯示全文":"只看圖",mapOnly?"sel":"",'aria-pressed="'+mapOnly+'"'):"");
     art.insertAdjacentHTML("afterbegin",`<div class="g-head">${mark}<div class="g-tools">${tools}${picker}</div></div>`);
     if(preview)art.insertAdjacentHTML("afterbegin",`<div class="g-preview">團員預覽 · 尚未發布${button("back","返回編輯","solid")}</div>`);
     if(!parts.length)return;
@@ -123,7 +137,12 @@ export function createDesk(api){
     if(!show){
       const kinds=new Map(bs.map(b=>[b.id,b.t]));
       all(".vb",art).forEach(el=>el.classList.toggle("g-txt",["p","ul"].includes(kinds.get(el.dataset.vb))));
-      art.classList.toggle("g-maponly",mapOnly);
+      art.classList.toggle("g-maponly",mapOnly&&!quickOn);
+      if(quickOn){
+        art.classList.add("g-quick");
+        all(".vb",art).forEach(el=>{if(!brief.has(el.dataset.vb))el.classList.add("g-detail")});
+        all(".toc a.sub,.tocm a.sub").forEach(a=>{if(!brief.has(a.hash.slice(3)))a.classList.add("g-quick-off")});
+      }
       // 捲動時記住讀到哪一節（標題已捲過視窗上方三成的最後一節），左欄目錄同步標示；「逐步閱讀」從這一節開始。
       const heads=parts.map(p=>one('[data-vb="'+p.id+'"]',art));
       let raf=0,selected;
@@ -245,11 +264,14 @@ export function createDesk(api){
     all(".toc a.sub,.tocm a.sub").forEach(a=>a.classList.toggle("cur",!!id&&a.hash==="#b-"+id));
   }
   let scrollWatch,lastDraft,entry=null,phases=null;
+  // 從目錄、連結或演練按鈕前往速查沒有的內容時，先回到通讀。
   function reveal(id,section=id){
+    if(quick&&mode==="full"&&brief&&!brief.has(id)&&parts.some(p=>p.items.some(b=>b.id===id)))setQuick(false);
     if(!phases)return;
     phases.reveal(id);
     scrollWatch?.select(section);
   }
+  function setQuick(on){quick=on;write("guide-quick",on);render()}
   function goHeading(id){
     if(mode==="study"){
       const i=parts.findIndex(p=>p.id===id);
@@ -378,6 +400,16 @@ export function createDesk(api){
     if(a==="full"){if(mode!=="full")exitStudy();return}
     if(a==="part"||a==="start"||a==="study")return jump(a==="part"?n:a==="start"?0:index);
     if(a==="prev"||a==="next")return step(a==="next"?1:-1);
+    if(a==="long"||a==="quick"){
+      if((a==="quick")===quick)return;
+      // 切換後停在同一個階段，還沒讀到第一階段就回到文章開頭。
+      const line=innerHeight*.3;
+      const phase=all("#main .art .vb").filter(el=>el.querySelector(".bh")&&c.g.blocks.some(b=>b.phase&&b.id===el.dataset.vb)&&el.getBoundingClientRect().top<=line).at(-1)?.dataset.vb;
+      setQuick(a==="quick");
+      if(phase)goHeading(phase);else scrollTo(0,0);
+      one(`[data-desk="${a}"]`)?.focus({preventScroll:true});
+      return;
+    }
     if(a==="maponly"){
       // 以畫面上第一個切換後仍會顯示的區塊（標題、圖、演練）為錨點，切換後維持它在畫面上的位置。
       const vbs=all("#main .art .vb"),top=96;
