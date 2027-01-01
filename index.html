@@ -1353,32 +1353,67 @@ const FINAL_TEMPLATE={weapon:["raid"],head:["raid"],body:["raid"],hands:["tome",
 
 let bisTiers=[],bisRecs={},bisLoot=[],bisTierId=null,bisTab="mine",bisSet="final",bisWho=null,bisFloor=0,bisUnsub=[],bisFor=null,bisDraft=null,bisPending=false;
 
+// 只在指定固定團的 BiS 入口載入絕伊甸配裝表。其餘期別保留原本的介面。
+const FRU_TEAM="t69YnvuCgp076yhqyegA";
+let fruModule=null,fruTracker=null,fruTier=null;
+const fruActive=()=>!!fruTracker && bisFor===FRU_TEAM && curTid===FRU_TEAM && bisTierId===fruTier;
+function initFru(mod){
+  fruModule=mod;
+  fruTracker=mod.createTracker({
+    me:me.uid,who:()=>bisWho,select:id=>{bisWho=id;},
+    members:()=>bisMembers().map(m=>({...m,name:nameOf(users[m.id]),job:teamJob(curTid,m.id),
+      rec:recOf(m.id),edit:!isArch(cur())&&bisCanEdit(m.id)})),
+    active:fruActive,done:slotDone,partial:slotPartial,render,
+    save:(uid,patch,msg)=>bisBulk(null,uid,patch,msg)
+  });
+}
 function bisSubscribe(tid){
   if(bisFor===tid)return;bisStop();bisFor=tid;
   const err2=e=>{console.error(e);toast(e&&e.code==="permission-denied"?"沒有權限讀取 BiS（請確認規則已更新、功能開放狀態）":"讀取 BiS 失敗");};
-  bisUnsub.push(onSnapshot(collection(db,"statics",tid,"bisTiers"),s=>{
-    bisTiers=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-    if(!bisTiers.some(t=>t.id===bisTierId))bisTierId=bisTiers[0]?bisTiers[0].id:null;
-    bisReady.tiers=true;render(true);
-  },err2));
+  const start=async()=>{
+    if(tid===FRU_TEAM){
+      try{
+        const mod=await import("./fru-bis.js?v=1");
+        if(bisFor!==tid||stopped)return;
+        initFru(mod);
+      }catch(e){console.error(e);toast("絕伊甸裝備表載入失敗，暫時使用原有 BiS 介面");}
+    }
+    if(stopped)return;
+    bisUnsub.push(onSnapshot(collection(db,"statics",tid,"bisTiers"),s=>{
+      bisTiers=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+      if(fruTracker)fruTier=fruModule.prepareTiers(bisTiers);
+      if(!bisTiers.some(t=>t.id===bisTierId))bisTierId=fruTier||bisTiers[0]?.id||null;
+      bisReady.tiers=true;render(true);
+    },err2));
+  };
+  let stopped=false;bisUnsub.push(()=>{stopped=true;});start();
   bisUnsub.push(onSnapshot(collection(db,"statics",tid,"bis"),s=>{bisRecs={};s.docs.forEach(d=>bisRecs[d.id]=cleanBisRec(d.data()));bisReady.recs=true;render(true);},err2));
   bisUnsub.push(onSnapshot(collection(db,"statics",tid,"loot"),s=>{bisLoot=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));render(true);},err2));
 }
 let bisReady={tiers:false,recs:false};
-function bisStop(){bisUnsub.forEach(f=>f());bisUnsub=[];bisFor=null;bisTiers=[];bisRecs={};bisLoot=[];bisReady={tiers:false,recs:false};}
+function bisStop(){
+  if(bisFor===FRU_TEAM||curTid===FRU_TEAM){
+    fruTracker?.close();fruTracker=fruTier=null;bisTierId=bisWho=bisDraft=null;bisTab="mine";bisSet="final";bisFloor=0;
+  }
+  bisUnsub.forEach(f=>f());bisUnsub=[];bisFor=null;bisTiers=[];bisRecs={};bisLoot=[];bisReady={tiers:false,recs:false};
+}
 
 /* ---- 判斷 ---- */
 const bisTier=()=>bisTiers.find(t=>t.id===bisTierId)||null;
 const recId=uid=>bisTierId+"__"+uid;
-const recOf=uid=>bisRecs[recId(uid)]||{};
+const recOf=uid=>{
+  const raw=bisRecs[recId(uid)]||{};
+  return fruActive()?fruModule.withPreset(raw,teamJob(curTid,uid)):raw;
+};
 /* BiS 紀錄讀進來時先清理：規則只檢查是誰在改，不檢查內容；
    來源、狀態會被拿來組 HTML 的 class，所以只接受已知的值，不認得的部位直接略過 */
 const BIS_ST_OK=new Set(["none","got","aug"]);
 function cleanBisRec(r){
   const c={...(r&&typeof r==="object"?r:{})},keys=new Set(BIS_SLOTS.map(x=>x.k));
+  if(bisFor===FRU_TEAM){keys.add("shield");keys.add("food");}
   ["final","prog"].forEach(set=>{const src=c[set]&&typeof c[set]==="object"?c[set]:{},o={};
     Object.keys(src).forEach(k=>{if(!keys.has(k))return;const v=src[k]&&typeof src[k]==="object"?{...src[k]}:{};
-      if(v.src!==undefined&&!BIS_SRC[v.src])v.src="";if(v.st!==undefined&&!BIS_ST_OK.has(v.st))v.st="none";
+      if(v.src!==undefined&&(!Object.hasOwn(BIS_SRC,v.src)||typeof v.src!=="string"))v.src="";if(v.st!==undefined&&!BIS_ST_OK.has(v.st))v.st="none";
       if(v.name!==undefined)v.name=String(v.name);v.aug=!!v.aug;if(v.same!==undefined)v.same=!!v.same;o[k]=v;});
     c[set]=o;});
   return c;
@@ -1457,10 +1492,10 @@ function bisParse(text,t){
 async function bisBulk(btn,who,patch,msg){
   const rec=recOf(who),prev={};
   Object.keys(patch).forEach(k=>{const[set,slot]=k.split(".");prev[k]=((rec[set]||{})[slot])||{};});
-  const tierAt=bisTierId;if(btn){btn.disabled=true;btn.dataset.label=btn.textContent;btn.textContent="處理中…";}
+  const tierAt=bisTierId,teamAt=curTid;if(btn){btn.disabled=true;btn.dataset.label=btn.textContent;btn.textContent="處理中…";}
   try{await bisPatch(who,patch);}
   finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=btn.dataset.label||btn.textContent;}}
-  undoToast(msg,async()=>{if(bisTierId!==tierAt)throw new Error("tier changed");await bisPatch(who,prev);});
+  undoToast(msg,async()=>{if(curTid!==teamAt||bisTierId!==tierAt||!bisCanEdit(who))throw new Error("tier changed");await bisPatch(who,prev);});
 }
 async function ensureRec(uid){
   const id=recId(uid);if(bisRecs[id])return;
@@ -1468,6 +1503,14 @@ async function ensureRec(uid){
   await setDoc(doc(db,"statics",curTid,"bis",id),base);bisRecs[id]=base;
 }
 async function bisPatch(uid,patch){
+  if(fruActive()&&!bisRecs[recId(uid)]){
+    // 初次勾選只合併變更的欄位，避免建空文件覆蓋同時在別處填寫的進度。
+    const now=Date.now(),data={tier:bisTierId,uid,createdAt:now,updatedAt:now,updatedBy:me.uid};
+    for(const [path,v] of Object.entries(patch)){
+      const [set,k]=path.split(".");(data[set]??={})[k]=v;
+    }
+    return setDoc(doc(db,"statics",curTid,"bis",recId(uid)),data,{merge:true});
+  }
   await ensureRec(uid);
   const p={...patch,updatedAt:Date.now(),updatedBy:me.uid};
   await updateDoc(doc(db,"statics",curTid,"bis",recId(uid)),p);
@@ -1523,7 +1566,11 @@ function bisTeamSumHTML(t){
         (sm.unset===11?'<span class="stp">BiS 未設定</span>':'<span class="bc-n">'+sm.done+'<small>/11</small></span>')+'</span>'+
         (sm.unset===11?'':bisBar(sm))+
         '<span class="bc-f"><span class="stp '+({done:"good",part:"soft",need:"warm",unset:""})[sm.slots.weapon]+'">武器'+({done:"✓",part:"待強化",need:"缺",unset:"未設定"})[sm.slots.weapon]+'</span>'+
-        (sm.unset&&sm.unset<11?'<span class="stp">未設定 '+sm.unset+'</span>':'')+
+      (fruActive()?["shield","food"].filter(k=>k!=="shield"||j?.k==="PLD").map(k=>{
+        const sl=bslot(recOf(m.id),"final",k),done=slotDone(sl);
+        return '<span class="stp '+(done?'good':'')+'">'+(k==="food"?"食物":"盾牌")+(done?"✓":sl.src?"缺":"未設定")+'</span>';
+      }).join(""):"")+
+      (sm.unset&&sm.unset<11?'<span class="stp">未設定 '+sm.unset+'</span>':'')+
         (miss.length&&sm.unset<11?'<span class="bc-miss">缺：'+esc(miss.map(s=>s.n).join("、"))+'</span>':sm.done===11?'<span class="bc-miss">畢業了</span>':'')+'</span></button>';}).join("")+'</div>';
   const fl=t.floors||[];
   const floorRows=fl.map((f,i)=>{const keys=((t.drops||{})["f"+i])||[];const parts=keys.map(k=>{const n=needers(t,k).reduce((a,x)=>a+x.count,0);return n?esc(dropLabel(t,k))+' ×'+n:"";}).filter(Boolean);
@@ -1537,16 +1584,18 @@ function bisHTML(st){
   const back='<div style="margin-bottom:12px"><button class="linkbtn" data-act="team">← 回 '+esc(st.name)+'</button></div>';
   if(!bisReady.tiers||!bisReady.recs)return back+'<div class="loadbox" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>載入 BiS 資料中…</span></div>';
   const t=bisTier();
-  let h=back+'<div class="bishead"><h1>BiS 裝備獲取表</h1>';
-  if(bisTiers.length>1)h+='<select class="sel" data-bistier style="max-width:200px">'+bisTiers.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===bisTierId?' selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>';
-  else if(t)h+='<span class="target main">'+esc(t.name)+'</span>';
-  h+='</div>';
+  const picker=bisTiers.length>1?'<select class="sel" data-bistier aria-label="切換期別" style="max-width:200px">'+bisTiers.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===bisTierId?' selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>':"";
+  const fru=fruActive();
+  let h=fru?'<div class="fr-back">'+back+picker+'</div>'+fruModule.heading():
+    back+'<div class="bishead"><h1>BiS 裝備獲取表</h1>'+(picker||(t?'<span class="target main">'+esc(t.name)+'</span>':''))+'</div>';
   if(!t){
     return h+(bisCanEditAll()?'<div class="panel"><h2>建立第一期零式</h2><p class="muted">會預填「次重量級」：M5S～M8S、預設掉落表、坐騎「飛梭C9」與名稱關鍵字，建立後可以在「設定」修改。</p><button class="btn primary" data-act="bisCreateTier">建立「次重量級」</button></div>'
       :'<div class="panel"><p class="muted">團長還沒有設定要追蹤的零式。</p></div>');
   }
-  const tabs=[["mine","我的 BiS"],["all","全團總表"],["drops","掉落查詢"],["loot","分裝紀錄"]];if(bisCanEditAll())tabs.push(["settings","設定"]);
-  h+='<nav class="tabs">'+tabs.map(([k,n])=>'<button class="tab" data-bistab="'+esc(k)+'" aria-selected="'+(bisTab===k)+'">'+n+'</button>').join("")+'</nav>';
+  const tabs=fru?[["mine","裝備一覽"],["routes","取得途徑"],["all","全團總表"],["manual","手動配裝"]]:[["mine","我的 BiS"],["all","全團總表"]];
+  tabs.push(["drops","掉落查詢"],["loot","分裝紀錄"]);if(bisCanEditAll())tabs.push(["settings","設定"]);
+  h+='<nav class="tabs'+(fru?' fr-tabs':'')+'">'+tabs.map(([k,n])=>'<button class="tab" data-bistab="'+esc(k)+'" aria-selected="'+(bisTab===k)+'">'+n+'</button>').join("")+'</nav>';
+  if(fru&&(bisTab==="mine"||bisTab==="routes"))return h+fruTracker.html(bisTab==="routes");
   if(!t.confirmed&&(bisTab==="drops"||bisTab==="loot"))h+='<div class="notice small">掉落表為預填內容，尚待確認。'+(bisCanEditAll()?'請到「設定」核對後勾選「掉落表已確認」。':'')+'</div>';
   if(bisTab==="all")h+=bisAllHTML(t);
   else if(bisTab==="drops")h+=bisDropsHTML(t);
@@ -1685,13 +1734,14 @@ function bisSettingsHTML(t){
 
 /* ---- 動作 ---- */
 async function bisClick(t,e){
+  if(fruActive()&&fruTracker.click(t))return true;
   const T=bisTier();
   const go2=x=>t.closest(x);
   let el;
   if((el=go2("[data-bistab]"))){if(bisTab==="settings"&&el.dataset.bistab!=="settings"&&!leaveOk())return true;bisTab=el.dataset.bistab;bisDraft=null;render();return true;}
   if((el=go2("[data-bisset]"))){bisSet=el.dataset.bisset;render();return true;}
   if((el=go2("[data-bisfloor]"))){bisFloor=+el.dataset.bisfloor;render();return true;}
-  if((el=go2("[data-bisgo]"))){bisWho=el.dataset.bisgo;bisTab="mine";render();return true;}
+  if((el=go2("[data-bisgo]"))){bisWho=el.dataset.bisgo;bisTab="mine";if(fruActive())fruTracker.reset();else render();return true;}
   if((el=go2("[data-bissrc]"))){
     const k=el.dataset.bissrc;if(!bisCanEdit(bisWho))return true;
     const sl=bslot(recOf(bisWho),bisSet,k);const order=["raid","tome","craft","other"];
@@ -1751,14 +1801,20 @@ async function bisClick(t,e){
     const d=bisDraft;const btn=go2("[data-act]");btn.disabled=true;
     const colls=d.colls.filter(c=>c.n.trim()).map(c=>({id:c.id,n:c.n.trim()}));const ids=colls.map(c=>"c:"+c.id);
     const drops={};d.floors.forEach((f,i)=>drops["f"+i]=((d.drops["f"+i])||[]).filter(k=>!k.startsWith("c:")||ids.includes(k)));
-    await updateDoc(doc(db,"statics",curTid,"bisTiers",T.id),{name:d.name.trim()||"零式",floors:d.floors.map(f=>f.trim()||"?"),drops,mats:d.mats,colls,kw:d.kw,confirmed:!!d.confirmed});
+    const ref=doc(db,"statics",curTid,"bisTiers",T.id),changes={name:d.name.trim()||"零式",floors:d.floors.map(f=>f.trim()||"?"),drops,mats:d.mats,colls,kw:d.kw,confirmed:!!d.confirmed};
+    if(fruActive()&&T.builtin)await setDoc(ref,{...changes,createdAt:Date.now()},{merge:true});
+    else await updateDoc(ref,changes);
     bisDraft=null;formDirty=false;toast("已儲存設定");render();return true;
   }
   if((el=go2("[data-bcollrm]"))){bisDraft.colls.splice(+el.dataset.bcollrm,1);render();return true;}
   return false;
 }
 async function bisChange(t){
-  if(t.dataset.bistier!==undefined){bisTierId=t.value;bisDraft=null;render();return true;}
+  if(fruActive()&&await fruTracker.change(t))return true;
+  if(t.dataset.bistier!==undefined){
+    if(fruTracker&&bisTab==="settings"&&!leaveOk()){t.value=bisTierId;return true;}
+    bisTierId=t.value;bisDraft=null;if(fruTracker){bisTab="mine";bisWho=null;bisFloor=0;}render();return true;
+  }
   if(t.dataset.biswho!==undefined){bisWho=t.value;render();return true;}
   if(t.dataset.bislink!==undefined){const v=t.value.trim();if(v&&!/^https:\/\//.test(v)){toast("連結要以 https:// 開頭");return true;}await bisPatch(bisWho,{["links."+bisSet]:v});toast("已儲存配裝連結");return true;}
   if(t.dataset.bisname!==undefined){const k=t.dataset.bisname;await bisPatch(bisWho,{[bisSet+"."+k]:{...bslot(recOf(bisWho),bisSet,k),name:t.value.trim().slice(0,40)}});return true;}
